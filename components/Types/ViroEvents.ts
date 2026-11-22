@@ -835,6 +835,71 @@ export type ViroRecordingOptions = {
    * @default false
    */
   depth?: boolean;
+  /**
+   * Longest sensor exposure while recording, in seconds (for example `1 / 60`). In low
+   * light the camera exposes for up to a whole frame (1/30 s), and turning the phone then
+   * smears every photo; a cap trades that blur for noise, which ViroScan filters. iOS 16
+   * and later; ARCore cannot set the exposure, so Android ignores it.
+   */
+  maxExposure?: number;
+  /**
+   * Turn the torch on while recording. It lights only a few metres and moves with the
+   * phone, which changes the shading between photos: it helps close-up scans in the dark
+   * and hurts wide ones. On Android it reconfigures ARCore once, before the first frame.
+   *
+   * @default false
+   */
+  torch?: boolean;
+  /**
+   * Video codec. `"hevc"` keeps more detail of noisy low-light video at the same bitrate,
+   * where the device has an HEVC encoder; otherwise the recording falls back to H.264 and
+   * its header says so.
+   *
+   * @default "h264"
+   */
+  codec?: "h264" | "hevc";
+  /**
+   * Video bitrate in bits per second.
+   *
+   * @default 11000000
+   */
+  bitrate?: number;
+  /**
+   * Also capture high-resolution stills while the camera moves (every 20 cm or 8 degrees,
+   * at most twice a second) under `stills/`, which ViroScan prefers to video frames for
+   * photogrammetry. iOS 16 and later; ignored on Android.
+   *
+   * @default false
+   */
+  stills?: boolean;
+};
+
+/**
+ * The camera's conditions for a scan at the last frame, from
+ * `ViroARSceneNavigator.getCaptureConditions()`: use it to tell the user to add light or
+ * move slower while recording. Fields the platform cannot give are left out.
+ */
+export type ViroCaptureConditions = {
+  /** False until the AR session has delivered a frame; every other field is then absent. */
+  valid: boolean;
+  /** Sensor exposure of the last frame, in seconds. */
+  exposureSec?: number;
+  /** Sensor sensitivity (ISO). iOS 16 and later, and Android. */
+  iso?: number;
+  /** Ambient light estimate, in `lightUnit`. */
+  lightIntensity?: number;
+  /** `"lumen"`: ARKit's ambient intensity (about 1000 when well lit). `"pixel"`: ARCore's pixel intensity (0 to 1, about 0.5 when well lit). */
+  lightUnit?: "lumen" | "pixel";
+  trackingNormal?: boolean;
+  /** How fast the camera is turning, smoothed over about 0.3 s. */
+  angularSpeedDegPerSec?: number;
+  /**
+   * Motion blur the current turning speed gives at this exposure, in pixels of a 1440 px
+   * wide photo (the width ViroScan uses). Above about 3 px photos lose detail.
+   */
+  predictedBlurPx?: number;
+  /** Exposure (1/45 s or longer) or the light estimate says the scene is dark. */
+  dark?: boolean;
 };
 
 /**
@@ -854,6 +919,8 @@ export type ViroRecordingResult = {
   depthFrames: number;
   /** `pose` lines carrying a GPS fix. */
   gpsFixes: number;
+  /** High-resolution stills written under `stills/` (iOS, with `stills: true`). */
+  stills?: number;
   /** Size in bytes of every file the recording wrote, when known. */
   bytes?: number;
 };

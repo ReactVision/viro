@@ -680,12 +680,18 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
      * startVideoRecording/stopVideoRecording above, which capture the rendered screen only.
      */
     public void startRecording(String outputDir, boolean depth, RecordingCallback callback) {
+        ARScene.RecordingOptions options = new ARScene.RecordingOptions();
+        options.depth = depth;
+        startRecording(outputDir, options, callback);
+    }
+
+    public void startRecording(String outputDir, ARScene.RecordingOptions options, RecordingCallback callback) {
         ARScene arScene = getCurrentARScene();
         if (arScene == null) {
             callback.onFailure("AR scene not available");
             return;
         }
-        arScene.startRecording(outputDir, getContext(), depth, new ARScene.RecordingStartListener() {
+        arScene.startRecording(outputDir, getContext(), options, new ARScene.RecordingStartListener() {
             @Override
             public void onSuccess() {
                 callback.onSuccess();
@@ -714,6 +720,12 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
             return;
         }
         new Thread(() -> listener.onStopped(arScene.stopRecording()), "ViroStopRecording").start();
+    }
+
+    /** Null when there is no AR scene. */
+    public ARScene.CaptureConditions getCaptureConditions() {
+        ARScene arScene = getCurrentARScene();
+        return arScene != null ? arScene.getCaptureConditions() : null;
     }
 
     public boolean isRecordingSupported(boolean depth) {

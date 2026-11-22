@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+
+- **Scans in low light: `startRecording` options and `getCaptureConditions()` on `ViroARSceneNavigator`.**
+  - `maxExposure` caps the sensor's exposure while recording (seconds, iOS 16 and later), so turning the phone in a dark room smears the photos less.
+  - `torch` turns the torch on for the recording.
+  - `codec: "hevc"` and `bitrate` set the video encoding; HEVC keeps more of noisy low-light detail at the same bitrate.
+  - `stills` (iOS 16 and later) also takes high-resolution stills while the camera moves, which ViroScan prefers to video frames.
+  - `getCaptureConditions()` answers, at any time, the exposure, ISO, light estimate, tracking, turning speed, the motion blur that gives at a 1440 px photo, and whether the scene is dark, so a scan screen can tell the user to add light or move slower. See `ViroCaptureConditions`.
+  - Every recording now writes the exposure, light and tracking state of each frame into session.jsonl, which ViroScan uses to drop blurred frames and to recognise a dark scan.
+
 ## v3.2.3 — 21 November 2026
 
 Needs `@reactvision/viro-web-renderer` 1.3.0 for the web build (the peer range is now `^1.3.0`). Each web change that needs new renderer API checks for it, and on 1.2.0 keeps the old behaviour with a one-time warning. iOS and Android behave as in 3.2.2, apart from the R8 fix below.

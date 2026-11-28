@@ -52,13 +52,36 @@ Then the click reached React Native and no handler was called, which points at R
 than ViroReact. Shooting worked in Soak Squad on ViroReact 3.1.1 with React Native 0.86 and broke
 in the commit that moved to 3.2.3 and React Native 0.88 together, and 0.88 turned on a new event
 dispatcher (`enableNativeEventTargetEventDispatching`, a JavaScript feature flag). To test it, turn
-the flag off before anything reads it, in the app's entry file ahead of every other import:
+the flag off and run again.
+
+The override cannot go in the app's entry file. React Native throws `Feature flags were accessed
+before being overridden` once any flag has been read, and its own setup (`InitializeCore`, which
+Metro runs before the entry file) reads several. It has to run before that. Put it in a file of
+its own:
 
 ```js
+// disableEventTargetDispatch.js
 require("react-native/src/private/featureflags/ReactNativeFeatureFlags").override({
   enableNativeEventTargetEventDispatching: () => false,
 });
 ```
+
+and have Metro run that file first, in `metro.config.js`:
+
+```js
+const { getDefaultConfig } = require("expo/metro-config");
+const config = getDefaultConfig(__dirname);
+const runBeforeMain = config.serializer.getModulesRunBeforeMainModule;
+config.serializer.getModulesRunBeforeMainModule = (...args) => [
+  require.resolve("./disableEventTargetDispatch.js"),
+  ...(runBeforeMain ? runBeforeMain(...args) : []),
+];
+module.exports = config;
+```
+
+**This has not been run.** Check that it took before reading anything into the result: the scene
+logs `EventTarget dispatching: false` when it mounts. If it logs `true`, or the app fails at start
+with the error above, the override did not apply and the run says nothing about the dispatcher.
 
 If `onClickState via ViroController` then arrives, the new dispatcher is what drops it. Reading
 React Native 0.88.1 did not show why it would: `onClickViro` is registered as a direct event for

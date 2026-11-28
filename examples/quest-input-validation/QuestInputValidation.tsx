@@ -77,6 +77,16 @@ function ValidationScene() {
 
   React.useEffect(traceRawClicks, []);
 
+  // Which event dispatcher React Native is using; see the README's flag-off check.
+  React.useEffect(() => {
+    const enabled = (globalThis as any).RN$isNativeEventTargetEventDispatchingEnabled;
+    console.log(
+      TAG,
+      "EventTarget dispatching:",
+      typeof enabled === "function" ? enabled() : "unknown (not React Native 0.88?)"
+    );
+  }, []);
+
   // Asks for a ray in the same tick as mount and keeps asking, with no settling
   // delay. Every request must settle: the early ones reject with
   // E_CONTROLLER_NOT_READY, the later ones resolve.

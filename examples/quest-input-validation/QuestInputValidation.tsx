@@ -39,6 +39,31 @@ const SOURCES: Record<number, string> = {
 
 let mounts = 0;
 
+// React Native emits every native event here as it reaches JavaScript, before it looks
+// for a handler, whichever event dispatcher is in use. A click logged here that no
+// onClickState handler then reports was lost inside React Native, not in ViroReact:
+// React Native 0.88 turned on a new dispatcher (enableNativeEventTargetEventDispatching).
+// A private module, so it is looked up defensively.
+function traceRawClicks(): () => void {
+  try {
+    const RawEventEmitter =
+      require("react-native/Libraries/Core/RawEventEmitter").default;
+    const sub = RawEventEmitter.addListener("topClickViro", (event: any) =>
+      console.log(
+        TAG,
+        "raw topClickViro reached JS, source",
+        event?.nativeEvent?.source,
+        "state",
+        event?.nativeEvent?.clickState
+      )
+    );
+    return () => sub.remove();
+  } catch (error) {
+    console.log(TAG, "RawEventEmitter is not available:", String(error));
+    return () => {};
+  }
+}
+
 function ValidationScene() {
   const controller = React.useRef<ViroController>(null);
   const [renders, setRenders] = React.useState(0);
@@ -49,6 +74,8 @@ function ValidationScene() {
     console.log(TAG, "scene mounted, now", ++mounts);
     return () => console.log(TAG, "scene unmounted, now", --mounts);
   }, []);
+
+  React.useEffect(traceRawClicks, []);
 
   // Asks for a ray in the same tick as mount and keeps asking, with no settling
   // delay. Every request must settle: the early ones reject with

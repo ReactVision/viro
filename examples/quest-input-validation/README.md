@@ -39,7 +39,30 @@ present says where it stopped:
    `EventDelegate onClick … -> Java`.
 2. `ViroEventEmitter onClickViro tag N dispatched`: handed to React Native. `dropped: …` here means
    the view's tag did not resolve.
-3. `onClickState via ViroController` from JavaScript.
+3. `raw topClickViro reached JS, source … state …` from JavaScript: React Native received the event
+   and is about to look for a handler.
+4. `onClickState via ViroController` from JavaScript.
+
+Each press sends the event twice when both routes work: once for the `ViroController` and once for
+the scene root, so expect two `raw topClickViro` lines and both `onClickState via …` lines.
+
+### If line 2 or 3 is there and line 4 is not
+
+Then the click reached React Native and no handler was called, which points at React Native rather
+than ViroReact. Shooting worked in Soak Squad on ViroReact 3.1.1 with React Native 0.86 and broke
+in the commit that moved to 3.2.3 and React Native 0.88 together, and 0.88 turned on a new event
+dispatcher (`enableNativeEventTargetEventDispatching`, a JavaScript feature flag). To test it, turn
+the flag off before anything reads it, in the app's entry file ahead of every other import:
+
+```js
+require("react-native/src/private/featureflags/ReactNativeFeatureFlags").override({
+  enableNativeEventTargetEventDispatching: () => false,
+});
+```
+
+If `onClickState via ViroController` then arrives, the new dispatcher is what drops it. Reading
+React Native 0.88.1 did not show why it would: `onClickViro` is registered as a direct event for
+every Viro view alike, and `ViroARScene` received it on the run where `ViroController` did not.
 
 `VRTController [tag N, …] setViroContext`, `canClick=` and `onTearDown` lines show when the
 delegate was set, whether clicks were enabled on it, and whether it was disposed while mounted. A

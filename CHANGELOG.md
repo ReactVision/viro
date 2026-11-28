@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Unreleased
+
+Needs a renderer built from [virocore#477](https://github.com/ReactVision/virocore/pull/477): the bridge calls `SoundData.playOneShot`, which the `viro_renderer-release.aar` in this repository does not have yet, so the Android bridge does not compile until that AAR is rebuilt. Not run on a headset: `examples/quest-sound-one-shots` is the scene to check it with.
+
+### Added
+
+- **Android: `ViroSpatialSound.playOneShot(name, position, options)` and `ViroSound.playOneShot(name, options)` (`viroreact-quest-spatial-one-shots`).** They play a clip preloaded with `ViroSound.preloadSounds` once, at a world position or head-locked, with no component mounted for it. A `ViroSpatialSound` or `ViroSound` per cue created a native sound, copied the clip out of the app and prepared a player each time, on the main thread, which is what made a game with many cues lag on Quest. A one-shot decodes its clip into the audio engine the first time and plays from memory after that; up to 8 plays of one clip sound at once, and one more ends the oldest. Nothing runs on the main thread. `options` takes `volume`, and for a positioned clip `rolloffModel` (`"none"`, `"linear"`, `"logarithmic"`), `minDistance` and `maxDistance`. Both resolve `true` when the clip was handed to the audio engine and `false` when it was not (not preloaded, or no scene mounted), and never reject. On iOS and the web they resolve `false`: there is no one-shot path there yet. `ViroSoundOneShotOptions` and `ViroSpatialSoundOneShotOptions` are exported.
+
 ## v3.3.0 — 26 November 2026
 
 Needs `@reactvision/viro-web-renderer` 1.4.0 for the web build (the peer range is now `^1.4.0`). Each web change that needs new renderer API checks for it, and on 1.3.0 keeps the old behaviour with a one-time warning. iOS behaves as in 3.2.3.

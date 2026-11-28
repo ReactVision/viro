@@ -80,3 +80,6 @@ ViroSound.preloadSounds = async (
 ViroSound.unloadSounds = (soundKeys: string[]) => {
   for (const key of soundKeys) unloadSound(key);
 };
+
+/** Not on the web yet: resolves false, as on any platform without a one-shot path. */
+ViroSound.playOneShot = (..._args: unknown[]): Promise<boolean> => Promise.resolve(false);

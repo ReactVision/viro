@@ -322,6 +322,10 @@ import { ViroQuad } from "./components/ViroQuad";
 import { ViroScene } from "./components/ViroScene";
 import { ViroSkyBox } from "./components/ViroSkyBox";
 import { ViroSound } from "./components/ViroSound";
+import type {
+  ViroSoundOneShotOptions,
+  ViroSpatialSoundOneShotOptions,
+} from "./components/Utilities/ViroSoundOneShot";
 import { ViroSoundField } from "./components/ViroSoundField";
 import { ViroSpatialSound } from "./components/ViroSpatialSound";
 import { ViroSphere } from "./components/ViroSphere";
@@ -758,6 +762,7 @@ export {
 };
 
 export type { VRModuleOpenXRType, ViroCaptureResult, ViroPassthroughStyle };
+export type { ViroSoundOneShotOptions, ViroSpatialSoundOneShotOptions };
 export type {
   ImmersiveSpaceStyle,
   ViroInputTuning,

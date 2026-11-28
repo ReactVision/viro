@@ -33,10 +33,17 @@ import com.facebook.react.bridge.ReadableType;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.module.annotations.ReactModule;
 import com.viro.core.SoundData;
+import com.viro.core.Vector;
+import com.viro.core.ViroContext;
+import com.viromedia.bridge.utility.ViroLog;
+
+import java.lang.ref.WeakReference;
 import java.util.HashMap;
 
 @ReactModule(name = "VRTSoundModule")
 public class SoundModule extends ReactContextBaseJavaModule {
+
+    private static final String TAG = ViroLog.getTag(SoundModule.class);
 
     private final HashMap<String, SoundData> mSoundDataMap = new HashMap<>();
 
@@ -115,6 +122,80 @@ public class SoundModule extends ReactContextBaseJavaModule {
                 mSoundDataMap.remove(keyToRemove);
             }
         }
+    }
+
+    /**
+     * The ViroContext whose audio plays one-shots: that of the scene mounted most
+     * recently. Held weakly, so a renderer that is gone is not kept alive.
+     */
+    private static volatile WeakReference<ViroContext> sActiveViroContext = new WeakReference<>(null);
+
+    /** Called by a scene when it is given its ViroContext. */
+    public static void setActiveViroContext(ViroContext context) {
+        if (context != null) {
+            sActiveViroContext = new WeakReference<>(context);
+        }
+    }
+
+    /**
+     * Plays a preloaded clip once, with no component and nothing to dispose. Resolves
+     * true when the clip was handed to the audio engine, false with a logged reason
+     * when it could not be: the name was not preloaded, or no scene is mounted.
+     *
+     * Runs on the native modules thread and returns at once: the renderer does the
+     * rest on a background thread. Nothing here touches the main thread.
+     *
+     * @param name     A key given to preloadSounds.
+     * @param position World position [x, y, z], or null to play it head-locked.
+     * @param options  volume (0 to 1, default 1) and, for a positioned clip,
+     *                 rolloffModel ("none", "linear" or "logarithmic"; default "none"),
+     *                 minDistance (default 0) and maxDistance (default 10).
+     */
+    @ReactMethod
+    public void playOneShot(String name, ReadableArray position, ReadableMap options, Promise promise) {
+        try {
+            SoundData data = name == null ? null : mSoundDataMap.get(name);
+            if (data == null) {
+                ViroLog.warn(TAG, "playOneShot: no sound named [" + name + "] has been preloaded");
+                promise.resolve(false);
+                return;
+            }
+            ViroContext context = sActiveViroContext.get();
+            if (context == null) {
+                ViroLog.warn(TAG, "playOneShot: no scene is mounted to play [" + name + "] through");
+                promise.resolve(false);
+                return;
+            }
+            Vector where = null;
+            if (position != null && position.size() >= 3) {
+                where = new Vector((float) position.getDouble(0), (float) position.getDouble(1),
+                        (float) position.getDouble(2));
+            }
+            float volume = number(options, "volume", 1f);
+            float minDistance = number(options, "minDistance", 0f);
+            float maxDistance = number(options, "maxDistance", 10f);
+            int rolloff = SoundData.ROLLOFF_NONE;
+            if (options != null && options.hasKey("rolloffModel")
+                    && options.getType("rolloffModel") == ReadableType.String) {
+                String model = options.getString("rolloffModel");
+                if ("linear".equalsIgnoreCase(model)) {
+                    rolloff = SoundData.ROLLOFF_LINEAR;
+                } else if ("logarithmic".equalsIgnoreCase(model)) {
+                    rolloff = SoundData.ROLLOFF_LOGARITHMIC;
+                }
+            }
+            promise.resolve(data.playOneShot(context, where, volume, rolloff, minDistance, maxDistance));
+        } catch (RuntimeException e) {
+            ViroLog.warn(TAG, "playOneShot failed for [" + name + "]: " + e.getMessage());
+            promise.resolve(false);
+        }
+    }
+
+    private static float number(ReadableMap map, String key, float fallback) {
+        if (map != null && map.hasKey(key) && map.getType(key) == ReadableType.Number) {
+            return (float) map.getDouble(key);
+        }
+        return fallback;
     }
 
     public SoundData getSoundData(String name) {

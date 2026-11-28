@@ -4,13 +4,66 @@ import { VRQuestNavigatorBridge } from "./VRQuestNavigatorBridge";
 import { ViroRecordingErrorConstants } from "../ViroConstants";
 
 /**
+ * What {@link exitVRScene} did.
+ *
+ * - `finished`: how many VRActivities were finished. 0 means none was found, and the
+ *   wearer is still wherever they were.
+ * - `panel`: how the app's panel was brought forward. `"home"`: through Horizon Home,
+ *   which places the panel where the wearer left it. `"started"`: started directly.
+ *   `"failed"`: neither could be started; the headset view was still closed.
+ *   `"none"`: nothing was done, because no VRActivity was found.
+ *   `"unknown"`: the native module is older than this result, or absent.
+ */
+export type ViroExitVRResult = {
+  finished: number;
+  panel: "home" | "started" | "failed" | "none" | "unknown";
+};
+
+export type ViroExitVROptions = {
+  /**
+   * The route back to the panel that is tried first. `"home"` (the default) goes
+   * through Horizon Home, as Meta's hybrid-app sample does. `"direct"` starts the
+   * panel activity itself and skips Home. The other is tried if the first cannot be
+   * started.
+   */
+  panel?: "home" | "direct";
+};
+
+type VRLauncherExit = {
+  exitVRScene?: () => void;
+  exitVRSceneWithResult?: (panelRoute: string) => Promise<ViroExitVRResult>;
+};
+
+/**
  * Finishes VRActivity and returns the user to the panel (MainActivity).
  * Safe to call on any platform — no-op when VRLauncher is unavailable.
+ *
+ * Resolves with what happened, and never rejects. The call can still be made and
+ * forgotten, as before.
  */
-export function exitVRScene(): void {
+export function exitVRScene(options?: ViroExitVROptions): Promise<ViroExitVRResult> {
   VRQuestNavigatorBridge.setVRActive(false);
-  (NativeModules.VRLauncher as { exitVRScene?: () => void } | undefined)
-    ?.exitVRScene?.();
+  const launcher = NativeModules.VRLauncher as VRLauncherExit | undefined;
+  const unknown: ViroExitVRResult = { finished: 0, panel: "unknown" };
+  if (launcher?.exitVRSceneWithResult) {
+    try {
+      return Promise.resolve(
+        launcher.exitVRSceneWithResult(options?.panel === "direct" ? "direct" : "home")
+      ).then(
+        (result) => result ?? unknown,
+        () => unknown
+      );
+    } catch {
+      // Fall through to the call without a result.
+    }
+  }
+  // A native build from before the result existed.
+  try {
+    launcher?.exitVRScene?.();
+  } catch {
+    // Nothing more to try.
+  }
+  return Promise.resolve(unknown);
 }
 
 /** What the native shared-frame calls resolve to. Never rejects — see the module. */

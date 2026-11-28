@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## Unreleased
+
+Not run on a headset yet: `examples/quest-exit-validation` is the scene to check it with. The change is in the bridge sources, so `android/react_viro/react_viro-release.aar` has to be rebuilt (`prepare_release.sh`) before it reaches an app.
+
+### Changed
+
+- **Quest: `exitVRScene()` says what it did (`viroreact-quest-exit-vr-scene`).** It returns a promise that resolves, and never rejects, with `{ finished, panel }`: how many VRActivities were finished, and how the panel was brought forward (`"home"`, `"started"`, `"failed"`, or `"none"` when no VRActivity was found). It can still be called and forgotten. `exitVRScene({ panel: "direct" })` starts the panel activity itself and skips Horizon Home. Home stays the default, because it is what puts the panel back where the wearer left it; whichever route is asked for, the other is tried if it cannot be started. `ViroExitVRResult` and `ViroExitVROptions` are exported.
+
+### Fixed
+
+- **Quest: `exitVRScene()` no longer does nothing in silence when it cannot find the VRActivity (`viroreact-quest-exit-vr-scene`).** It found VRActivities by reflecting into `ActivityThread.mActivities`, a hidden API, and returned without a word when that came back empty: the wearer stayed in the headset view and nothing was logged. VRActivities are now tracked through the application's activity lifecycle callbacks, with the React context's current activity and then the old lookup as fallbacks, and an exit that finds none logs a warning and resolves `finished: 0`. Screen capture and the permission prompt on Quest find the VRActivity the same way. Whether this is what kept Soak Squad's wearer in the headset view is not known: there was no log from that run.
+
 ## v3.3.0 — 26 November 2026
 
 Needs `@reactvision/viro-web-renderer` 1.4.0 for the web build (the peer range is now `^1.4.0`). Each web change that needs new renderer API checks for it, and on 1.3.0 keeps the old behaviour with a one-time warning. iOS behaves as in 3.2.3.

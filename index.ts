@@ -51,6 +51,10 @@ import {
   normaliseJoinCode,
 } from "./components/AR/ViroColocationRooms";
 import { ViroReplicationClient } from "./components/AR/ViroReplication";
+import {
+  ViroPhysicsReplicator,
+  extrapolatePhysicsSample,
+} from "./components/AR/ViroPhysicsReplication";
 import { useViroReplicatedState } from "./components/hooks/useViroReplicatedState";
 import {
   useViroSmoothedEntities,
@@ -271,6 +275,12 @@ export type {
   ViroReplicationRejectReason,
   ViroWriteOptions,
 } from "./components/AR/ViroReplication";
+export type {
+  ViroPhysicsSample,
+  ViroPhysicsPose,
+  ViroPhysicsBodyBinding,
+  ViroPhysicsReplicationOptions,
+} from "./components/AR/ViroPhysicsReplication";
 export type {
   UseViroReplicatedStateResult,
   UseViroReplicatedStateOptions,
@@ -499,6 +509,8 @@ export {
   normaliseJoinCode,
   formatJoinCode,
   ViroReplicationClient,
+  ViroPhysicsReplicator,
+  extrapolatePhysicsSample,
   useViroReplicatedState,
   useViroSmoothedPeers,
   useViroSmoothedEntities,

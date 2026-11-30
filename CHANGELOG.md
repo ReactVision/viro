@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## Unreleased
+
+Needs rebuilt bridge binaries before it ships: `android/react_viro/react_viro-release.aar` and `ios/dist/lib/ViroReact.xcframework` are built from the sources changed here, and until they are rebuilt the two new commands are not declared on Android or iOS (visionOS compiles the bridge from source).
+
+### Added
+
+- **`ViroGameLoopUtils.playAnimation` and `stopAnimation`: play, switch or stop a node's animation without a React render.** They sit beside `setPosition`, `setRotation` and `setScale` and work the same way: a view-manager command on the shared node manager, so no `setState`, no render and no Fabric commit. `playAnimation(nodeRef, name, { loop, delay, duration, ifRunning })` resolves `name` as the `animation` prop does (a clip in a `Viro3DObject`'s own model first, then a name registered with `ViroAnimations`) and replaces whatever the node is playing; `ifRunning: "keep"` leaves a clip that is already playing alone, where the default `"restart"` plays it from the start. `stopAnimation(nodeRef, { mode })` pauses and keeps the pose, or with `"reset"` ends the clip so the next play starts it over. Android, iOS and visionOS.
+  - The `animation` prop is still the right tool for an animation that is set once. A command is for a clip that changes many times a second, where each prop change costs a render.
+  - A command is not written back to React. It holds while the node's `animation` prop keeps its value, however often the component renders, and the next change to that value wins. The prop's `onStart` and `onFinish` are not called for a clip a command played; there is no finish event for a command yet, so time a one-shot clip yourself.
+  - An unknown name is a warning in the native log and changes nothing, and a call for a node that is not mounted is dropped. A model's own clips are known once it has loaded.
+  - `"reset"` ends the clip where it is. Returning a skinned model to its rest pose needs renderer API that virocore does not have yet.
+  - On the web both do nothing and warn once; use the `animation` prop there.
+- **`PlayAnimationOptions` and `StopAnimationOptions` types.**
+
+### Fixed
+
+- **Web: `ViroGameLoopUtils.setPosition`, `setRotation` and `setScale` no longer throw.** They called `findNodeHandle`, which react-native-web does not implement, so every call threw, `useViroMapCamera` included. On the web they now write through the node's `setNativeProps`.
+- **iOS: a `ViroGameLoopUtils` command for a node that has just unmounted is dropped,** where it logged an error (a redbox in a debug build).
+
 ## v3.3.0 — 26 November 2026
 
 Needs `@reactvision/viro-web-renderer` 1.4.0 for the web build (the peer range is now `^1.4.0`). Each web change that needs new renderer API checks for it, and on 1.3.0 keeps the old behaviour with a one-time warning. iOS behaves as in 3.2.3.

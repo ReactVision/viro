@@ -92,6 +92,8 @@ public class VRTObjectDetectorView extends FrameLayout {
 
     // --- Props ---
     private String       mModel               = "yoloe-26s";
+    // Local file for an http(s) model, once downloaded; null for asset names and paths.
+    private volatile String mResolvedModel;
     private String       mMode                = "prompt-free";
     private List<String> mCategories          = new ArrayList<>();
     private float        mConfidenceThreshold = DEFAULT_CONFIDENCE;
@@ -159,6 +161,7 @@ public class VRTObjectDetectorView extends FrameLayout {
     public void setModel(String model) {
         mModel = model;
         mModelLoaded = false;
+        mResolvedModel = null;
         restartIfRunning();
     }
 
@@ -227,6 +230,19 @@ public class VRTObjectDetectorView extends FrameLayout {
                 emitError("No ONNX inference provider registered — install "
                     + "@reactvision/react-viro-onnx.");
                 return;
+            }
+            // A model given as an http(s) URL is downloaded once and cached; inference then
+            // reads the cached file like any other path.
+            String model = mModel;
+            if (isRemoteModel(model)) {
+                try {
+                    String path = downloadModel(model);
+                    if (!model.equals(mModel)) return;   // superseded by a newer model prop
+                    mResolvedModel = path;
+                } catch (Exception e) {
+                    emitError("Model download failed: " + e.getMessage());
+                    return;
+                }
             }
             mModelLoaded = true;
             mMainHandler.post(this::startARMode);
@@ -469,9 +485,10 @@ public class VRTObjectDetectorView extends FrameLayout {
         List<WritableMap> results = new ArrayList<>();
         if (nchwData == null || sInferenceProvider == null) return results;
 
-        String modelPath = mModel.startsWith("/") || mModel.startsWith("file://")
-            ? mModel.replace("file://", "")
-            : mModel;
+        String model = mResolvedModel != null ? mResolvedModel : mModel;
+        String modelPath = model.startsWith("/") || model.startsWith("file://")
+            ? model.replace("file://", "")
+            : model;
         List<java.util.Map<String, Object>> dets =
             sInferenceProvider.infer(modelPath, nchwData, MODEL_INPUT_SIZE, mConfidenceThreshold);
         for (java.util.Map<String, Object> d : dets) {
@@ -617,6 +634,57 @@ public class VRTObjectDetectorView extends FrameLayout {
 
     private void emitReady() {
         emitEvent(ViroEvents.ON_DETECTOR_READY, Arguments.createMap());
+    }
+
+    private static boolean isRemoteModel(String model) {
+        return model != null && (model.startsWith("https://") || model.startsWith("http://"));
+    }
+
+    /**
+     * Downloads the model at url into cache/viro-models/<sha256 of the url>.onnx, unless it is
+     * already there, and returns the file's path. Blocks: call it off the main thread.
+     */
+    private String downloadModel(String url) throws Exception {
+        java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+        StringBuilder hex = new StringBuilder();
+        for (byte b : sha.digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            hex.append(String.format("%02x", b));
+        }
+        java.io.File dir = new java.io.File(getContext().getCacheDir(), "viro-models");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            throw new java.io.IOException("cannot create " + dir);
+        }
+        java.io.File target = new java.io.File(dir, hex + ".onnx");
+        if (target.isFile() && target.length() > 0) {
+            return target.getAbsolutePath();
+        }
+
+        java.io.File partial = new java.io.File(dir, hex + ".part");
+        java.net.HttpURLConnection connection =
+            (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(60000);
+        try {
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                throw new java.io.IOException("HTTP " + status);
+            }
+            try (java.io.InputStream in = connection.getInputStream();
+                 java.io.OutputStream out = new java.io.FileOutputStream(partial)) {
+                byte[] buffer = new byte[1 << 16];
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, n);
+                }
+            }
+        } finally {
+            connection.disconnect();
+        }
+        if (!partial.renameTo(target)) {
+            partial.delete();
+            throw new java.io.IOException("cannot move the download into " + target);
+        }
+        return target.getAbsolutePath();
     }
 
     private void emitError(String message) {

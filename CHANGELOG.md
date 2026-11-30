@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- **Web: warnings for scenes that cannot work as written,** each logged once with the `[Viro web]` prefix:
+  - a `ViroARPlaneSelector` that has received none of the planes the scene reported within 3 s, because the scene's `onAnchorFound`, `onAnchorUpdated` and `onAnchorRemoved` are not forwarded to it through a ref;
+  - a `position`, `rotation`, `scale`, `rotationPivot` or `scalePivot` that is not an array of 3 finite numbers;
+  - a `physicsBody` `type` other than Static, Dynamic or Kinematic, which is treated as Static;
+  - a `ViroText` drawn smaller than 3 cm by 3 cm (`width` and `height` times `scale`), which looks like a dot;
+  - a Dynamic body that has fallen more than 5 m below the top of the lowest Static body, or below -20 m when there is none, with its `viroTag` and where it started.
+
 ### Fixed
 
 - **Types: an `onCollision` handler that takes `(viroTag, collidedPoint, collidedNormal)` type-checks on the components built on `ViroBase` (`ViroBox`, `ViroNode`, `ViroSphere`, `ViroAnimatedImage` and the rest), `ViroButton` and `ViroController`.** `ViroObjectProps` declared it as `() => void`, and the intersection with `ViroCommonProps` rejected any handler with arguments.

@@ -118,4 +118,18 @@ describe("ViroText on the web", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("extrusionDepth"));
     warn.mockRestore();
   });
+
+  it("warns once when text shrunk with scale would draw as a dot", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    mount(<ViroText text="Label" width={2} height={0.5} scale={[0.1, 0.1, 0.1]} />);
+    mount(<ViroText text="Hidden" scale={[0, 0, 0]} />);
+    expect(warn).not.toHaveBeenCalled();
+    mount(<ViroText text="Strike!" style={{ fontSize: 48 }} scale={[0.008, 0.008, 0.008]} />);
+    mount(<ViroText text="Spare" scale={[0.01, 0.01, 0.01]} />);
+    expect(warn.mock.calls.map((c) => c[0])).toEqual([
+      '[Viro web] ViroText "Strike!" is drawn 0.008 x 0.008 m (width x height times scale) and will look like a dot. ' +
+        "Set width and height in metres and the glyph size with style.fontSize, instead of shrinking the text with scale.",
+    ]);
+    warn.mockRestore();
+  });
 });

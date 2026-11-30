@@ -34,6 +34,8 @@ import { PLACEHOLDER_MODEL_URL } from "./placeholderAssets";
 import { set3DNavigatorDefaults, setARNavigatorDefaults } from "./viroWebComponents";
 import { ViroTelemetry } from "../components/Utilities/ViroUsagePing";
 import { VIRO_VERSION } from "../components/Utilities/ViroVersion";
+import { resetUnsupportedWarnings } from "../components/Utilities/ViroUnsupported";
+import { resetWebWarnings } from "../components/Web/viroWarnOnce";
 
 type PreviewInput = {
   code: string;
@@ -150,6 +152,7 @@ let startPose = "";
 const waitingSelectors = new Set<ViroARPlaneSelector>();
 class PreviewPlaneSelector extends ViroARPlaneSelector {
   componentDidMount() {
+    super.componentDidMount();
     this.componentDidUpdate();
   }
   componentDidUpdate() {
@@ -159,6 +162,7 @@ class PreviewPlaneSelector extends ViroARPlaneSelector {
     else waitingSelectors.delete(this);
   }
   componentWillUnmount() {
+    super.componentWillUnmount();
     waitingSelectors.delete(this);
   }
 }
@@ -2303,6 +2307,8 @@ function Preview({ input, expired }: { input: PreviewInput; expired: boolean }) 
       renderState.ready = false;
       renderState.error = null;
       renderState.warnings.length = 0;
+      resetWebWarnings();
+      resetUnsupportedWarnings();
       keptPose = cameraControls?.pose() ?? keptPose;
       cameraControls = null;
     }

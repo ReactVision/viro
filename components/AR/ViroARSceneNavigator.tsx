@@ -16,6 +16,7 @@ import * as React from "react";
 import {
   findNodeHandle,
   NativeModules,
+  NativeSyntheticEvent,
   Platform,
   requireNativeComponent,
   StyleSheet,
@@ -84,6 +85,7 @@ import {
   ViroVPSLocalizationResult,
   ViroTrackingReason,
   ViroTrackingState,
+  ViroARSessionError,
 } from "../Types/ViroEvents";
 import { ViroARTrackingRelayContext } from "./ViroARScene";
 import {
@@ -363,6 +365,14 @@ type Props = ViewProps & {
     state: ViroTrackingState,
     reason: ViroTrackingReason
   ) => void;
+
+  /**
+   * The AR session could not start, so the view would otherwise stay blank: the
+   * camera is denied, ARCore is missing, declined or out of date, or the device
+   * cannot track. `error` is one of {@link ViroARSessionErrorCode}. Check
+   * `isARSupportedOnDevice()` before mounting to avoid most of these.
+   */
+  onARSessionError?: (error: ViroARSessionError) => void;
 };
 
 type State = {
@@ -439,6 +449,10 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
    * This is called automatically when the native view detects it was reattached
    * to the window after being detached (tab switching scenario).
    */
+  _onARSessionError = (event: NativeSyntheticEvent<ViroARSessionError>) => {
+    this.props.onARSessionError?.(event.nativeEvent);
+  };
+
   _onTabSwitch = () => {
     if (require('react-native').Platform.OS === 'android') {
       // Increment internal key to force a remount with fresh GL context
@@ -2347,6 +2361,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
           style={styles.container}
           key={this.state.internalRemountKey}
           onTabSwitch={this._onTabSwitch}
+          onARSessionError={this._onARSessionError}
         >
           {items}
         </VRTARSceneNavigator>

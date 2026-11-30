@@ -59,6 +59,7 @@ RCT_EXPORT_VIEW_PROPERTY(geospatialAnchorProvider, NSString)
 RCT_EXPORT_VIEW_PROPERTY(worldMeshEnabled, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(worldMeshConfig, NSDictionary)
 RCT_EXPORT_VIEW_PROPERTY(onWorldMeshUpdated, RCTDirectEventBlock)
+RCT_EXPORT_VIEW_PROPERTY(onARSessionError, RCTDirectEventBlock)
 
 - (VRTARSceneNavigator *)view
 {

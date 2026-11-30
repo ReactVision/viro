@@ -399,6 +399,28 @@ export type ViroARPointCloudUpdateEvent = {
 
 export type ViroARPointCloud = any;
 
+/**
+ * Why an AR session could not start (ViroARSceneNavigator's onARSessionError).
+ * Android reports ARCore's startup errors; iOS reports a denied camera and a
+ * device without world tracking.
+ */
+export type ViroARSessionErrorCode =
+  | "CAMERA_PERMISSIONS_NOT_GRANTED"
+  | "AR_NOT_SUPPORTED"
+  | "ARCORE_NOT_SUPPORTED"
+  | "ARCORE_NOT_INSTALLED"
+  | "ARCORE_USER_DECLINED_INSTALL"
+  | "ARCORE_NEEDS_UPDATE"
+  | "ARCORE_SDK_NEEDS_UPDATE"
+  | "ARCORE_TRANSIENT"
+  | "ARCORE_UNKNOWN";
+
+export type ViroARSessionError = {
+  error: ViroARSessionErrorCode;
+  /** The platform's own description, for logs; may be empty. */
+  message: string;
+};
+
 export type ViroTrackingUpdatedEvent = {
   state: ViroTrackingState;
   reason: ViroTrackingReason;

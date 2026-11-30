@@ -63,6 +63,8 @@
 @property (nonatomic, assign) BOOL worldMeshEnabled;
 @property (nonatomic, copy, nullable) NSDictionary *worldMeshConfig;
 @property (nonatomic, copy, nullable) RCTDirectEventBlock onWorldMeshUpdated;
+// The AR session could not start: { error, message }, with the error names Android uses.
+@property (nonatomic, copy, nullable) RCTDirectEventBlock onARSessionError;
 
 - (instancetype)initWithBridge:(RCTBridge *)bridge;
 - (void)insertReactSubview:(UIView *)subview atIndex:(NSInteger)atIndex;

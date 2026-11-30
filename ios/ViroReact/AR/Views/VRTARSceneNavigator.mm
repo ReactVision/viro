@@ -26,6 +26,8 @@
 //
 
 #import <ViroKit/ViroKit.h>
+#import <ARKit/ARKit.h>
+#import <AVFoundation/AVFoundation.h>
 #import <ViroKit/VROARSessioniOS.h>
 #import "VRTARSceneNavigator.h"
 #import "RVStudioWatermarkState.h"
@@ -142,6 +144,41 @@ static NSString * const kRVWatermarkURL =
     }
 }
 
+/*
+ ARKit fails quietly when the camera is denied or the device cannot track: the view stays
+ black and JS hears nothing. Report both as onARSessionError, with the error names Android
+ uses, and ask for the camera first when nobody has yet.
+ */
+- (void)checkARSessionCanStart {
+    if (![ARWorldTrackingConfiguration isSupported]) {
+        [self emitARSessionError:@"AR_NOT_SUPPORTED"
+                         message:@"This device does not support ARKit world tracking."];
+        return;
+    }
+    AVAuthorizationStatus status = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo];
+    if (status == AVAuthorizationStatusDenied || status == AVAuthorizationStatusRestricted) {
+        [self emitARSessionError:@"CAMERA_PERMISSIONS_NOT_GRANTED"
+                         message:@"Camera access is denied or restricted for this app."];
+    } else if (status == AVAuthorizationStatusNotDetermined) {
+        __weak VRTARSceneNavigator *weakSelf = self;
+        [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted) {
+            if (granted) {
+                return;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf emitARSessionError:@"CAMERA_PERMISSIONS_NOT_GRANTED"
+                                     message:@"Camera access was not granted."];
+            });
+        }];
+    }
+}
+
+- (void)emitARSessionError:(NSString *)error message:(NSString *)message {
+    if (self.onARSessionError) {
+        self.onARSessionError(@{ @"error" : error, @"message" : message ?: @"" });
+    }
+}
+
 - (void)didSetProps:(NSArray<NSString *> *)changedProps {
     // if we haven't created the VROView, then create it now that
     // all the props have been set.
@@ -185,6 +222,8 @@ static NSString * const kRVWatermarkURL =
 
         // Added after _vroView so it layers above the AR surface.
         [self setupWatermarkOverlay];
+
+        [self checkARSessionCanStart];
 
         [_bridge.perfMonitor setView:_vroView];
 

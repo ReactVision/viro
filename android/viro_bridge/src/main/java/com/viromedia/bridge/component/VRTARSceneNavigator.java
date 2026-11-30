@@ -177,7 +177,20 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         @Override
         public void onFailure(ViroViewARCore.StartupError error, String errorMessage) {
             Log.e("Viro", "onRendererFailed [error: " + error + "], message [" + errorMessage + "]");
-            // No-op
+            // Tell JS, which otherwise sees a blank view for good: a denied camera, ARCore
+            // missing or declined, or a device ARCore does not support.
+            final VRTARSceneNavigator navigator = mNavigator.get();
+            if (navigator == null) {
+                return;
+            }
+            final String code = error != null ? error.name() : "ARCORE_UNKNOWN";
+            final String message = errorMessage != null ? errorMessage : "";
+            (new Handler(Looper.getMainLooper())).post(new Runnable() {
+                @Override
+                public void run() {
+                    navigator.emitARSessionError(code, message);
+                }
+            });
         }
     }
 
@@ -338,6 +351,22 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
             android.util.Log.i(TAG, "  Tab switch event emitted to React");
         } catch (Exception e) {
             android.util.Log.e(TAG, "  Failed to emit tab switch event: " + e.getMessage());
+        }
+    }
+
+    /**
+     * onARSessionError: the AR session could not start. {@code error} is one of
+     * ViroViewARCore.StartupError's names (CAMERA_PERMISSIONS_NOT_GRANTED, ARCORE_NOT_SUPPORTED,
+     * ARCORE_NOT_INSTALLED, ARCORE_USER_DECLINED_INSTALL, ...).
+     */
+    void emitARSessionError(String error, String message) {
+        WritableMap event = Arguments.createMap();
+        event.putString("error", error);
+        event.putString("message", message);
+        try {
+            ViroEventEmitter.emit(mReactContext, getId(), "onARSessionError", event);
+        } catch (Exception e) {
+            android.util.Log.e(TAG, "Failed to emit onARSessionError: " + e.getMessage());
         }
     }
 

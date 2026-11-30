@@ -100,6 +100,7 @@ import { StudioQuestAlertOverlay } from "./StudioQuestAlertOverlay";
 import { StudioQuestLoadScene } from "./StudioQuestLoadScene";
 import { StudioQuestSceneHudOverlay } from "./StudioQuestSceneHudOverlay";
 import { StudioQuestText } from "./StudioQuestText";
+import { StudioQuestWatermark } from "./StudioQuestWatermark";
 import { registerStudioMaterialsForAssets } from "./domain/studioMaterials";
 import {
   STUDIO_AMBIENT_INTENSITY,
@@ -2332,6 +2333,12 @@ const StudioARSceneInner: React.FC<StudioARSceneInnerProps> = (props) => {
         </ViroNode>
       )}
       {isQuest && <StudioQuestAlertOverlay cameraPose={questHeadLockedPose} />}
+      {isQuest && (
+        <StudioQuestWatermark
+          cameraPose={questHeadLockedPose}
+          freeTier={!!sceneData.is_free_tier}
+        />
+      )}
       {isQuest && (
         <StudioQuestSceneHudOverlay
           cameraPose={questHeadLockedPose}

@@ -44,6 +44,7 @@ import {
   ViroVPSScanUploadOptions,
 } from "./ViroVPSScanUpload";
 import { bytesToBase64 } from "./ViroVPSMapDownload";
+import { decodeDepthMapResult } from "./ViroDepthMap";
 import { withMissingModuleFallback } from "../Utilities/ViroNativeModule";
 import {
   sendViroUsagePing,
@@ -73,6 +74,7 @@ import {
   ViroQuaternion,
   ViroSemanticSupportResult,
   ViroSemanticLabelFractionsResult,
+  ViroDepthMapResult,
   ViroSemanticLabelFractionResult,
   ViroSemanticLabel,
   ViroMonocularDepthSupportResult,
@@ -1917,6 +1919,32 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     };
 
   /**
+   * Copy the current frame's whole depth map, and its confidence map when the
+   * source gives one: LiDAR on iOS, the on-device depth model on iOS without
+   * LiDAR (or with setPreferMonocularDepth), and the ARCore Depth API on
+   * Android. Depth must be running (occlusionMode "depthBased" or depth capture).
+   *
+   * @returns Promise resolving to the depth map, or success false when the
+   * frame has no depth.
+   */
+  _getDepthMap = async (): Promise<ViroDepthMapResult> => {
+    const nodeHandle = findNodeHandle(this._component);
+    if (!nodeHandle) {
+      return { success: false, error: "Component not mounted" };
+    }
+    if (typeof ViroARSceneNavigatorModule.getDepthMap !== "function") {
+      return { success: false, error: "getDepthMap is not available on this platform" };
+    }
+    try {
+      return decodeDepthMapResult(
+        await ViroARSceneNavigatorModule.getDepthMap(nodeHandle)
+      );
+    } catch (e: any) {
+      return { success: false, error: e?.message ?? String(e) };
+    }
+  };
+
+  /**
    * Get the fraction of pixels for a specific semantic label.
    *
    * @param label - The semantic label name (e.g., "sky", "building", "road")
@@ -2181,6 +2209,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     setSemanticModeEnabled: this._setSemanticModeEnabled,
     getSemanticLabelFractions: this._getSemanticLabelFractions,
     getSemanticLabelFraction: this._getSemanticLabelFraction,
+    getDepthMap: this._getDepthMap,
     // Monocular Depth Estimation API
     setPreferMonocularDepth: this._setPreferMonocularDepth,
     isPreferMonocularDepth: this._isPreferMonocularDepth,
@@ -2267,6 +2296,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     setSemanticModeEnabled: this._setSemanticModeEnabled,
     getSemanticLabelFractions: this._getSemanticLabelFractions,
     getSemanticLabelFraction: this._getSemanticLabelFraction,
+    getDepthMap: this._getDepthMap,
     // Monocular Depth Estimation API
     setPreferMonocularDepth: this._setPreferMonocularDepth,
     isPreferMonocularDepth: this._isPreferMonocularDepth,

@@ -2389,6 +2389,51 @@ static NSArray *rvParseAnchorArrayJson(NSString *json) {
     return fractions;
 }
 
+/*
+ The current frame's whole depth map, with float buffers as base64 Float32 (little-endian),
+ or nil when the frame has no depth.
+ */
+- (NSDictionary *)getDepthMap {
+    if (!_vroView) {
+        return nil;
+    }
+    VROViewAR *viewAR = (VROViewAR *) _vroView;
+    std::shared_ptr<VROARSession> arSession = [viewAR getARSession];
+    if (!arSession) {
+        return nil;
+    }
+    std::unique_ptr<VROARFrame> &frame = arSession->getLastFrame();
+    VROARDepthMap map;
+    if (!frame || !frame->getDepthMap(&map) || map.depth.empty()) {
+        return nil;
+    }
+
+    NSMutableDictionary *result = [NSMutableDictionary new];
+    result[@"source"] = [NSString stringWithUTF8String:map.source.c_str()];
+    result[@"width"] = @(map.width);
+    result[@"height"] = @(map.height);
+    result[@"depth"] = [[NSData dataWithBytes:map.depth.data() length:map.depth.size() * sizeof(float)]
+                        base64EncodedStringWithOptions:0];
+    bool hasConfidence = !map.confidence.empty();
+    result[@"confidenceWidth"] = @(hasConfidence ? map.confidenceWidth : 0);
+    result[@"confidenceHeight"] = @(hasConfidence ? map.confidenceHeight : 0);
+    if (hasConfidence) {
+        result[@"confidence"] = [[NSData dataWithBytes:map.confidence.data()
+                                                length:map.confidence.size() * sizeof(float)]
+                                 base64EncodedStringWithOptions:0];
+    }
+    result[@"fx"] = @(map.fx);
+    result[@"fy"] = @(map.fy);
+    result[@"cx"] = @(map.cx);
+    result[@"cy"] = @(map.cy);
+    NSMutableArray *pose = [NSMutableArray arrayWithCapacity:16];
+    for (int i = 0; i < 16; i++) {
+        [pose addObject:@(map.cameraToWorld[i])];
+    }
+    result[@"cameraToWorld"] = pose;
+    return result;
+}
+
 - (float)getSemanticLabelFraction:(NSString *)label {
     if (!_vroView) {
         return 0.0f;

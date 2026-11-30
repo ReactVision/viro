@@ -1878,6 +1878,48 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
     }
 
     /**
+     * The current frame's whole depth map, with float buffers as base64 little-endian Float32,
+     * or null when the frame has no depth.
+     */
+    public WritableMap getDepthMap() {
+        ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            return null;
+        }
+        ARScene.DepthMap map = arScene.getDepthMap();
+        if (map == null || map.depth == null) {
+            return null;
+        }
+        WritableMap result = Arguments.createMap();
+        result.putString("source", "arcore");
+        result.putInt("width", map.width);
+        result.putInt("height", map.height);
+        result.putString("depth", encodeFloats(map.depth));
+        result.putInt("confidenceWidth", map.confidence != null ? map.confidenceWidth : 0);
+        result.putInt("confidenceHeight", map.confidence != null ? map.confidenceHeight : 0);
+        if (map.confidence != null) {
+            result.putString("confidence", encodeFloats(map.confidence));
+        }
+        result.putDouble("fx", map.fx);
+        result.putDouble("fy", map.fy);
+        result.putDouble("cx", map.cx);
+        result.putDouble("cy", map.cy);
+        com.facebook.react.bridge.WritableArray pose = Arguments.createArray();
+        for (float v : map.cameraToWorld) {
+            pose.pushDouble(v);
+        }
+        result.putArray("cameraToWorld", pose);
+        return result;
+    }
+
+    private static String encodeFloats(float[] values) {
+        java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(values.length * 4)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        buffer.asFloatBuffer().put(values);
+        return android.util.Base64.encodeToString(buffer.array(), android.util.Base64.NO_WRAP);
+    }
+
+    /**
      * Get the fraction of pixels for a specific semantic label.
      * @param label The semantic label name (e.g., "sky", "building", "road")
      * @return The fraction of pixels with that label (0.0-1.0)

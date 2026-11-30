@@ -441,6 +441,8 @@ import {
   ViroMonocularDepthSupportResult,
   ViroMonocularDepthModelAvailableResult,
   ViroMonocularDepthPreferenceResult,
+  ViroDepthMap,
+  ViroDepthMapResult,
   // Quest / OpenXR Hand Tracking Types
   ViroJoint,
   ViroHandJoints,
@@ -733,6 +735,8 @@ export {
   ViroMonocularDepthSupportResult,
   ViroMonocularDepthModelAvailableResult,
   ViroMonocularDepthPreferenceResult,
+  ViroDepthMap,
+  ViroDepthMapResult,
   // Quest / OpenXR Hand Tracking Types
   ViroJoint,
   ViroHandJoints,

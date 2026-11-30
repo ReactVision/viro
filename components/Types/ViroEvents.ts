@@ -1089,6 +1089,37 @@ export type ViroMonocularDepthPreferenceResult = {
 };
 
 /**
+ * A CPU copy of the current AR frame's whole depth map. Pixels are row-major
+ * in the depth image's own axes (+x along a row, +y down the image), which
+ * cover the same field of view as the camera image.
+ */
+export type ViroDepthMap = {
+  /** "lidar" (iOS LiDAR), "monocular" (on-device depth model) or "arcore" (ARCore Depth API). */
+  source: "lidar" | "monocular" | "arcore";
+  width: number;
+  height: number;
+  /** Metres along the optical axis, width * height values; 0 means no estimate. */
+  depth: Float32Array;
+  confidenceWidth: number;
+  confidenceHeight: number;
+  /** Confidence in [0, 1], confidenceWidth * confidenceHeight values. Absent when the source gives none. */
+  confidence?: Float32Array;
+  /** Pinhole intrinsics in depth-image pixels; absent when unknown (monocular). */
+  intrinsics?: { fx: number; fy: number; cx: number; cy: number };
+  /** Column-major 4x4 camera pose (+y up, -z forward) of the image the depth belongs to. */
+  cameraToWorld: number[];
+};
+
+/**
+ * Result of getDepthMap().
+ */
+export type ViroDepthMapResult = {
+  success: boolean;
+  depthMap?: ViroDepthMap;
+  error?: string;
+};
+
+/**
  * Result of checking if depth occlusion is supported on this device.
  */
 export type ViroDepthOcclusionSupportResult = {

@@ -351,6 +351,7 @@ typedef void (^GeospatialAnchorCompletionHandler)(BOOL success,
 // Get the fraction of pixels for each semantic label
 // Returns a dictionary with label names (sky, building, etc.) as keys
 - (NSDictionary *)getSemanticLabelFractions;
+- (NSDictionary *)getDepthMap;
 
 // Get the fraction of pixels for a specific semantic label
 // @param label The semantic label name (e.g., "sky", "building", "road")

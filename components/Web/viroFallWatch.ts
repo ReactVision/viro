@@ -37,10 +37,14 @@ function sampleSpawn(scene: ViroSceneApi, watch: Watch, node: ViroHandle, body: 
   let frames = 0;
   const step = () => {
     if (watch.bodies.get(node) !== body) return;
-    body.spawn = drawnPosition(scene, node);
-    if (!body.spawn && ++frames < SPAWN_FRAMES && typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(step);
+    const at = drawnPosition(scene, node);
+    // A node under an anchor (a plane selector's content) reads the origin until the anchor's transform reaches it.
+    if (at && at.some((c) => c !== 0)) {
+      body.spawn = at;
+      return;
     }
+    if (++frames < SPAWN_FRAMES && typeof requestAnimationFrame === "function") requestAnimationFrame(step);
+    else body.spawn = at;
   };
   step();
 }

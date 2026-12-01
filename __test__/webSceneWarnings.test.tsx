@@ -158,6 +158,21 @@ describe("a Dynamic body leaving the scene", () => {
     ]);
   });
 
+  it("takes the start from where an anchor moves the body, not the origin it reads first", () => {
+    const raf = (globalThis as any).requestAnimationFrame;
+    (globalThis as any).requestAnimationFrame = (cb: () => void) => setTimeout(cb, 16);
+    try {
+      add(9, "Dynamic", 0, undefined, "ball");
+      world.get(9)!.y = 0.13;
+      act(() => jest.advanceTimersByTime(16));
+      world.get(9)!.y = -21;
+      tick();
+      expect(warnings()[0]).toContain("It started at [0.00, 0.13, 0.00].");
+    } finally {
+      (globalThis as any).requestAnimationFrame = raf;
+    }
+  });
+
   it("uses -20 m when there is no Static body, and ignores Kinematic ones", () => {
     add(1, "Kinematic", 0, 0.05);
     add(4, "Dynamic", 0, undefined);

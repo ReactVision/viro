@@ -60,6 +60,8 @@ type PreviewInput = {
   feedbackUrl?: string;
   /** Where the page reports how it is used; absent where the server does not record it. */
   eventsUrl?: string;
+  /** Where the page sends a problem report with a copy of the scene; only for accounts the server allows. */
+  reportUrl?: string;
   /** Per-platform single-model budgets the inspector compares models against. */
   budgets?: ModelBudget[];
   /** Root-relative paths of the local assets drawn as stand-ins. */
@@ -116,6 +118,7 @@ const framed = window.parent !== window;
 const pageKind = host ? "view" : framed ? "framed" : "page";
 
 const eventsUrl = shot ? undefined : window.__PREVIEW_INPUT__?.eventsUrl;
+const reportUrl = shot ? undefined : window.__PREVIEW_INPUT__?.reportUrl;
 function track(event: string, props: Record<string, string | number | boolean> = {}): void {
   if (!eventsUrl) return;
   // A string body is text/plain, which needs no preflight, and keepalive lets it leave with the page.
@@ -666,10 +669,52 @@ function whenSceneReady(then: () => void, failed: () => void): () => void {
 }
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms / 1000) % 60)).padStart(2, "0")}`;
 
+// The page's console, kept only where a problem report can send it.
+const consoleLines: string[] = [];
+function keepLine(level: string, args: unknown[]): void {
+  if (!reportUrl) return;
+  const text = args.map((a) => (a instanceof Error ? a.stack || a.message : warnText(a))).join(" ");
+  consoleLines.push(`${(performance.now() / 1000).toFixed(1)}s ${level} ${text.slice(0, 1000)}`);
+  if (consoleLines.length > 300) consoleLines.shift();
+}
+if (reportUrl) {
+  for (const level of ["log", "info", "debug"] as const) {
+    const original = console[level].bind(console);
+    console[level] = (...args: unknown[]) => {
+      keepLine(level, args);
+      original(...args);
+    };
+  }
+}
+
+// A WebGL canvas is cleared once its frame is shown, so it is copied in the frame's
+// own callbacks, after the renderer's. A hidden tab runs none, hence the timeout.
+function sceneJpeg(): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const canvas = sceneCanvas();
+    if (!canvas?.width || !canvas.height) return resolve(undefined);
+    const timer = setTimeout(() => resolve(undefined), 1000);
+    requestAnimationFrame(() => {
+      clearTimeout(timer);
+      try {
+        const scale = Math.min(1, 640 / Math.max(canvas.width, canvas.height));
+        const copy = document.createElement("canvas");
+        copy.width = Math.round(canvas.width * scale);
+        copy.height = Math.round(canvas.height * scale);
+        copy.getContext("2d")!.drawImage(canvas, 0, 0, copy.width, copy.height);
+        resolve(copy.toDataURL("image/jpeg", 0.7));
+      } catch {
+        resolve(undefined);
+      }
+    });
+  });
+}
+
 // Emscripten reports an abort only on the console, and the canvas just stops
 // drawing; surface it the way runScene.ts does for the headless path.
 const consoleError = console.error.bind(console);
 console.error = (...args: unknown[]) => {
+  keepLine("error", args);
   const text = args.map((a) => (a instanceof Error ? a.message : String(a))).join(" ");
   const abort = /Aborted\((.*)\)/.exec(text);
   if (abort) markError(new Error(`The renderer aborted: ${abort[1] || "unknown reason"}`));
@@ -687,7 +732,7 @@ window.addEventListener("message", (e) => {
 // image only its <img>; neither says anything on the page. Report both.
 const consoleWarn = console.warn.bind(console);
 // Never throws: a circular object or a BigInt must not break the scene that warned.
-const warnText = (a: unknown): string => {
+function warnText(a: unknown): string {
   if (typeof a === "string") return a;
   try {
     const json = JSON.stringify(a);
@@ -698,8 +743,9 @@ const warnText = (a: unknown): string => {
   } catch {
     return "[object]";
   }
-};
+}
 console.warn = (...args: unknown[]) => {
+  keepLine("warn", args);
   const text = args.map(warnText).join(" ");
   if (text.startsWith("[Viro")) pushWarning(text.slice(0, 500));
   consoleWarn(...args);
@@ -1266,10 +1312,19 @@ type FeedbackContext = { error: string | null; warnings: string[]; scene?: strin
 const FEEDBACK_SENT =
   "Sent with what you write: the error and warnings shown, the scene's file name, the device and surroundings picked, your browser and the Viro version. Not your scene's code.";
 
-function FeedbackPanel({ url, context, onClose }: { url: string; context(): FeedbackContext; onClose(): void }) {
+const REPORT_SENT =
+  "A problem report goes to the ReactVision developers with what you write, a copy of this preview's files, a picture of the view, the camera, the console's last lines, the error and warnings shown, the calls your assistant made on this preview, your browser and the Viro version.";
+
+const reportAsk = (id: string) => `Add this conversation to Viro Live report ${id}`;
+
+/** With `reportUrl`, "Something is wrong" sends a problem report there; the other types go to `url`. */
+function FeedbackPanel({ url, reportUrl, context, onClose }: { url?: string; reportUrl?: string; context(): FeedbackContext; onClose(): void }) {
   const [type, setType] = useState("problem");
   const [message, setMessage] = useState("");
-  const [state, setState] = useState<{ sending?: true; sent?: true; error?: string }>({});
+  const [state, setState] = useState<{ sending?: true; sent?: true; reportId?: string; error?: string }>({});
+  const [copied, setCopied] = useState(false);
+  const reporting = !!reportUrl && type === "problem";
+  const hint = reporting ? REPORT_SENT : FEEDBACK_SENT;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -1279,7 +1334,14 @@ function FeedbackPanel({ url, context, onClose }: { url: string; context(): Feed
     if (!message.trim() || state.sending) return;
     setState({ sending: true });
     try {
-      await api(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type, message, context: context() }) });
+      const headers = { "content-type": "application/json" };
+      if (reporting) {
+        const body = { message, context: context(), console: consoleLines, screenshot: await sceneJpeg(), camera: cameraControls?.pose() };
+        const sent = await api<{ report_id: string }>(reportUrl, { method: "POST", headers, body: JSON.stringify(body) });
+        setState({ sent: true, reportId: sent.report_id });
+        return;
+      }
+      await api(url!, { method: "POST", headers, body: JSON.stringify({ type, message, context: context() }) });
       setState({ sent: true });
     } catch (e) {
       setState({ error: e instanceof Error ? e.message : String(e) });
@@ -1295,16 +1357,26 @@ function FeedbackPanel({ url, context, onClose }: { url: string; context(): Feed
         onClick={(e) => e.stopPropagation()}
         style={{ ...popup, width: 420, maxHeight: "85%" }}
       >
-        <PopupHeader title="Send feedback" hint={FEEDBACK_SENT} onClose={onClose} />
-        {state.sent ? (
+        <PopupHeader title="Send feedback" hint={hint} onClose={onClose} />
+        {state.reportId ? (
+          <>
+            <span>Sent. To add your conversation to the report, ask your assistant:</span>
+            <span style={{ userSelect: "text", fontFamily: "ui-monospace, monospace", fontSize: 12, wordBreak: "break-all" }}>{reportAsk(state.reportId)}</span>
+            <button type="button" style={{ ...button, alignSelf: "flex-start" }} onClick={async () => setCopied(await copyText(reportAsk(state.reportId!)))}>
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </>
+        ) : state.sent ? (
           <span>Sent. Thank you.</span>
         ) : (
           <>
-            <Picker aria-label="Feedback type" style={{ flex: "0 0 auto" }} value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="problem">Something is wrong</option>
-              <option value="idea">An idea</option>
-              <option value="other">Something else</option>
-            </Picker>
+            {url ? (
+              <Picker aria-label="Feedback type" style={{ flex: "0 0 auto" }} value={type} onChange={(e) => setType(e.target.value)}>
+                <option value="problem">Something is wrong</option>
+                <option value="idea">An idea</option>
+                <option value="other">Something else</option>
+              </Picker>
+            ) : null}
             <textarea
               aria-label="Feedback"
               autoFocus
@@ -1318,8 +1390,8 @@ function FeedbackPanel({ url, context, onClose }: { url: string; context(): Feed
             />
             {state.error ? <span style={{ color: "#ff9b9b", fontSize: 13 }}>{state.error}</span> : null}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 12, opacity: 0.7, textDecoration: "underline dotted", cursor: "help" }} title={FEEDBACK_SENT}>
-                What is sent
+              <span style={{ fontSize: 12, opacity: 0.7, textDecoration: "underline dotted", cursor: "help" }} title={hint}>
+                {reporting ? "Sent with a copy of this preview's files" : "What is sent"}
               </span>
               <button type="button" style={button} disabled={!message.trim() || state.sending} onClick={() => void send()}>
                 {state.sending ? "Sending..." : "Send"}
@@ -1576,6 +1648,7 @@ function Chrome({
 }) {
   const [, tick] = useState(0);
   const [feedback, setFeedback] = useState(false);
+  const canSend = !!(feedbackUrl || reportUrl);
   const [showIssues, setShowIssues] = useState(false);
   const [request, setRequest] = useState<"copied" | "manual" | null>(null);
   const [panel, setPanel] = useState(false);
@@ -2000,7 +2073,7 @@ function Chrome({
         />
       ) : null}
       {help && cameraControls ? <ControlsHelp onClose={() => setHelp(false)} /> : null}
-      {feedback && feedbackUrl ? <FeedbackPanel url={feedbackUrl} context={feedbackContext} onClose={() => setFeedback(false)} /> : null}
+      {feedback && canSend ? <FeedbackPanel url={feedbackUrl} reportUrl={reportUrl} context={feedbackContext} onClose={() => setFeedback(false)} /> : null}
       {phone && arUrl ? <PhonePanel url={arUrl} onClose={() => setPhone(false)} /> : null}
       {(inspect || selecting) && !code ? (
         <InspectPanel
@@ -2082,7 +2155,7 @@ function Chrome({
           {renderState.warnings.map((w) => (
             <div key={w} style={{ color: "#ffd27a" }}>{w}</div>
           ))}
-          {feedbackUrl ? (
+          {canSend ? (
             <button type="button" style={{ ...button, marginTop: 8, font: "600 13px system-ui, -apple-system, sans-serif" }} title="Tell us about this. The messages above are sent with it." onClick={openFeedback}>
               Report this
             </button>
@@ -2091,7 +2164,7 @@ function Chrome({
       ) : null}
       <div style={{ display: "flex", gap: 8, alignItems: "flex-end", justifyContent: "space-between" }}>
         <div style={{ display: "flex", gap: 8, alignItems: "flex-end", minWidth: 0 }}>
-        {cameraControls || feedPlaying || feedbackUrl ? (
+        {cameraControls || feedPlaying || canSend ? (
           <div ref={settingsRef} style={{ position: "relative" }}>
             {settings ? (
               <div role="dialog" aria-label="Preview settings" style={{ ...chip, pointerEvents: "auto", position: "absolute", left: 0, bottom: 42, width: 270, maxWidth: "calc(100vw - 20px)", boxSizing: "border-box", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -2187,7 +2260,7 @@ function Chrome({
                     View controls
                   </button>
                 ) : null}
-                {feedbackUrl ? (
+                {canSend ? (
                   <button
                     type="button"
                     style={button}

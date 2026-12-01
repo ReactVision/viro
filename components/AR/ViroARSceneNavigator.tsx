@@ -45,6 +45,11 @@ import {
 } from "./ViroVPSScanUpload";
 import { bytesToBase64 } from "./ViroVPSMapDownload";
 import { decodeDepthMapResult } from "./ViroDepthMap";
+import {
+  ViroScanCapture,
+  type ViroScanCaptureOptions,
+  type ViroScanCaptureResult,
+} from "./ViroScanCapture";
 import { withMissingModuleFallback } from "../Utilities/ViroNativeModule";
 import {
   sendViroUsagePing,
@@ -1003,6 +1008,25 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
    *          `success` is false, with an `error`, when nothing was recording or a file could
    *          not be finished.
    */
+  _scanCapture = new ViroScanCapture({
+    startRecording: (dir, options) => this._startRecording(dir, options),
+    stopRecording: () => this._stopRecording(),
+  });
+
+  /**
+   * Starts a ReactVision Scan capture: a session recording made for ViroScan,
+   * in room mode (walk through the space) or object mode (walk around the
+   * object). Stops by itself after `maxDurationS` (default 180).
+   */
+  _startScanCapture = async (outputDir: string, options?: ViroScanCaptureOptions) =>
+    this._scanCapture.start(outputDir, options);
+
+  /**
+   * Stops the scan capture and finishes its files. `path` is the directory to
+   * zip and upload to ViroScan, with `measure` as the job's measure option.
+   */
+  _stopScanCapture = async (): Promise<ViroScanCaptureResult> => this._scanCapture.stop();
+
   _stopRecording = async (): Promise<ViroRecordingResult> => {
     const result: ViroRecordingResult | null | undefined =
       await ViroARSceneNavigatorModule.stopRecording(findNodeHandle(this._component));
@@ -2141,6 +2165,8 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     stopVideoRecording: this._stopVideoRecording,
     startRecording: this._startRecording,
     stopRecording: this._stopRecording,
+    startScanCapture: this._startScanCapture,
+    stopScanCapture: this._stopScanCapture,
     getRecordingStatus: this._getRecordingStatus,
     isRecordingSupported: this._isRecordingSupported,
     takeScreenshot: this._takeScreenshot,
@@ -2228,6 +2254,8 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     stopVideoRecording: this._stopVideoRecording,
     startRecording: this._startRecording,
     stopRecording: this._stopRecording,
+    startScanCapture: this._startScanCapture,
+    stopScanCapture: this._stopScanCapture,
     getRecordingStatus: this._getRecordingStatus,
     isRecordingSupported: this._isRecordingSupported,
     takeScreenshot: this._takeScreenshot,

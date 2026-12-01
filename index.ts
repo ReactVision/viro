@@ -276,6 +276,11 @@ export type {
   ViroWriteOptions,
 } from "./components/AR/ViroReplication";
 export type {
+  ViroScanCaptureMode,
+  ViroScanCaptureOptions,
+  ViroScanCaptureResult,
+} from "./components/AR/ViroScanCapture";
+export type {
   ViroPhysicsSample,
   ViroPhysicsPose,
   ViroPhysicsBodyBinding,

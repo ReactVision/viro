@@ -128,8 +128,9 @@ export function ViroText(props: Props) {
     warnOnce(
       "ViroText tiny",
       `ViroText "${String(text ?? "").slice(0, 20)}" is drawn ${size(drawnWidth)} x ${size(drawnHeight)} m ` +
-        `(width x height times scale) and will look like a dot. Set width and height in metres and the glyph size ` +
-        `with style.fontSize, instead of shrinking the text with scale.`,
+        `(width x height times scale) and will look like a dot. Each glyph is drawn at style.fontSize pixels, 1 cm a ` +
+        `pixel times scale, so keep fontSize around 40 to 60 for sharp text and set the size with scale: a label about ` +
+        `5 cm tall is fontSize 48 at scale 0.1, with width and height given before scale.`,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawnWidth, drawnHeight]);

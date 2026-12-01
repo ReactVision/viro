@@ -128,7 +128,8 @@ describe("ViroText on the web", () => {
     mount(<ViroText text="Spare" scale={[0.01, 0.01, 0.01]} />);
     expect(warn.mock.calls.map((c) => c[0])).toEqual([
       '[Viro web] ViroText "Strike!" is drawn 0.008 x 0.008 m (width x height times scale) and will look like a dot. ' +
-        "Set width and height in metres and the glyph size with style.fontSize, instead of shrinking the text with scale.",
+        "Each glyph is drawn at style.fontSize pixels, 1 cm a pixel times scale, so keep fontSize around 40 to 60 for sharp " +
+        "text and set the size with scale: a label about 5 cm tall is fontSize 48 at scale 0.1, with width and height given before scale.",
     ]);
     warn.mockRestore();
   });

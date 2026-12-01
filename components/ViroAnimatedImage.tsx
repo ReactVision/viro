@@ -100,7 +100,11 @@ type Props = ViroCommonProps & {
 
   renderingOrder?: number;
   viroTag?: string;
-  onCollision?: () => void;
+  onCollision?: (
+    viroTag: string,
+    collidedPoint: Viro3DPoint,
+    collidedNormal: Viro3DPoint
+  ) => void;
 };
 
 export class ViroAnimatedImage extends ViroBase<Props> {

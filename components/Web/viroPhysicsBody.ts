@@ -16,6 +16,8 @@ import {
   type ViroSceneApi,
 } from "@reactvision/viro-web-renderer";
 import { warnUnsupported } from "../Utilities/ViroUnsupported";
+import { excerpt, warnOnce } from "./viroWarnOnce";
+import { trackPhysicsBody, untrackPhysicsBody } from "./viroFallWatch";
 
 export interface ViroPhysicsShapeProp {
   type?: string;
@@ -48,10 +50,16 @@ export interface ViroPhysicsBodyProp {
 }
 
 function bodyType(type?: string): ViroPhysicsBodyType {
-  switch ((type ?? "").toLowerCase()) {
+  switch (String(type ?? "").toLowerCase()) {
     case "dynamic": return ViroPhysicsBodyType.Dynamic;
     case "kinematic": return ViroPhysicsBodyType.Kinematic;
-    default: return ViroPhysicsBodyType.Static;
+    case "static": case "": return ViroPhysicsBodyType.Static;
+    default:
+      warnOnce(
+        `physicsBody type ${String(type)}`,
+        `physicsBody type ${excerpt(type)} is not Static, Dynamic or Kinematic; it is treated as Static.`,
+      );
+      return ViroPhysicsBodyType.Static;
   }
 }
 
@@ -121,14 +129,18 @@ export function applyPhysicsBody(
   node: ViroHandle,
   body: ViroPhysicsBodyProp | undefined,
   tag: string,
+  // The node's viroTag, for warnings: `tag` is an internal key.
+  viroTag?: () => string | undefined,
 ): void {
   if (!body || body.enabled === false) {
-    scene.clearPhysicsBody(node);
+    clearPhysicsBody(scene, node);
     return;
   }
 
   const shape = resolveShape(body.shape);
-  scene.setPhysicsBody(node, bodyType(body.type), body.mass ?? 0, shape.type, shape.params, tag);
+  const type = bodyType(body.type);
+  scene.setPhysicsBody(node, type, body.mass ?? 0, shape.type, shape.params, tag);
+  trackPhysicsBody(scene, node, type, viroTag);
   scene.setPhysicsBodyProperties(
     node,
     body.restitution ?? 0,
@@ -155,6 +167,11 @@ export function applyPhysicsBody(
       warnUnsupported("physicsBody force and torque", "this version of the web renderer");
     }
   }
+}
+
+export function clearPhysicsBody(scene: ViroSceneApi, node: ViroHandle): void {
+  scene.clearPhysicsBody(node);
+  untrackPhysicsBody(scene, node);
 }
 
 /** `force` and `torque` as native reads them; a force without a 3-value `value` is left out. */

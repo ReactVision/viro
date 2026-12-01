@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+
+- **Web: warnings for scenes that cannot work as written,** each logged once with the `[Viro web]` prefix:
+  - a `ViroARPlaneSelector` that has received none of the planes the scene reported within 3 s, because the scene's `onAnchorFound`, `onAnchorUpdated` and `onAnchorRemoved` are not forwarded to it through a ref;
+  - a `position`, `rotation`, `scale`, `rotationPivot` or `scalePivot` that is not an array of 3 finite numbers;
+  - a `physicsBody` `type` other than Static, Dynamic or Kinematic, which is treated as Static;
+  - a `ViroText` drawn smaller than 3 cm by 3 cm (`width` and `height` times `scale`), which looks like a dot;
+  - a Dynamic body that has fallen more than 5 m below the top of the lowest Static body, or below -20 m when there is none, with its `viroTag` and where it started.
+
+### Fixed
+
+- **Types: an `onCollision` handler that takes `(viroTag, collidedPoint, collidedNormal)` type-checks on the components built on `ViroBase` (`ViroBox`, `ViroNode`, `ViroSphere`, `ViroAnimatedImage` and the rest), `ViroButton` and `ViroController`.** `ViroObjectProps` declared it as `() => void`, and the intersection with `ViroCommonProps` rejected any handler with arguments.
+- **Types: `bloomThreshold` on a `ViroParticleEmitter` `image` is optional,** as iOS, Android and the web already treated it.
+- **Types: a Compound `physicsBody.shape` needs no `params`.** It is built from `children`, or inferred from the node's children when it has none; Box and Sphere still take `params`.
+- **Docs: `physicsBody.velocity` is a constant velocity,** reasserted every physics step, so gravity and collisions cannot change it. A launch or a throw uses `setVelocity` or `applyImpulse` on the node's ref. A Box shape's `params` and a Box in `findCollisionsWithShapeAsync` are the full width, height and length, not half of them.
+
 ## v3.3.0 — 26 November 2026
 
 Needs `@reactvision/viro-web-renderer` 1.4.0 for the web build (the peer range is now `^1.4.0`). Each web change that needs new renderer API checks for it, and on 1.3.0 keeps the old behaviour with a one-time warning. iOS behaves as in 3.2.3.

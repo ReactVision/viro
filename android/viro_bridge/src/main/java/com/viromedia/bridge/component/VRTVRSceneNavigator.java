@@ -274,6 +274,31 @@ public class VRTVRSceneNavigator extends VRT3DSceneNavigator {
         arScene.rvCreateSharedFrame(groupId, callback);
     }
 
+    /**
+     * Records the session the way the AR navigator's startRecording does (video.mp4 +
+     * session.jsonl), with the frames from the left passthrough camera, each posed with the
+     * head pose at its exposure. Needs a mixed-reality scene (ViroARScene root) and a headset
+     * with the Passthrough Camera API (Quest 3 / 3S, Horizon OS v74+). No depth.
+     */
+    public void startRecording(String outputDir, ARScene.RecordingStartListener listener) {
+        ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            listener.onFailure("Recording needs a mixed-reality scene: root it in ViroARScene.");
+            return;
+        }
+        arScene.startRecording(outputDir, getContext(), false, listener);
+    }
+
+    /** Finishing the files can take hundreds of milliseconds: the result comes on a background thread. */
+    public void stopRecording(final java.util.function.Consumer<ARScene.RecordingResult> listener) {
+        final ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            listener.accept(null);
+            return;
+        }
+        new Thread(() -> listener.accept(arScene.stopRecording()), "ViroStopRecording").start();
+    }
+
     /** CL-H: recover the frame another headset published to {@code groupId}. */
     public void rvJoinSharedFrame(String groupId, ARScene.RvSharedFrameCallback callback) {
         ARScene arScene = getCurrentARScene();

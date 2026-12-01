@@ -363,6 +363,22 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
             ),
           stopVideoRecording: () =>
             VRCapture.stopVideoRecording(VRQuestNavigatorBridge.getViewTag()),
+          // Session recording (video.mp4 + session.jsonl), as ViroARSceneNavigator's
+          // startRecording, from the passthrough camera. MR scenes on Quest 3 / 3S; no depth.
+          startRecording: async (outputDir: string) =>
+            VRModuleOpenXR?.startRecording?.(requireViewTag(), outputDir) ?? {
+              success: false,
+              error: "VRModuleOpenXR is unavailable — is this a Quest build?",
+            },
+          stopRecording: async () =>
+            VRModuleOpenXR?.stopRecording?.(requireViewTag()) ?? {
+              success: false,
+              error: "VRModuleOpenXR is unavailable — is this a Quest build?",
+              durationSec: 0,
+              frames: 0,
+              depthFrames: 0,
+              gpsFixes: 0,
+            },
           // CL-H. These are the two names `metaSpatialAnchorFrameSource` looks for,
           // and their absence here is the whole of why co-location did not work on
           // Quest: the native side has driven Meta's group sharing since the OpenXR

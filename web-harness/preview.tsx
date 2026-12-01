@@ -28,7 +28,7 @@ import { rotateByQuaternion } from "../components/Web/viroMath";
 import { ViroScene } from "../components/ViroScene";
 import { contentFraming, InspectorProbe, InspectPanel, noteModelResponse, watchGpu, type ModelBudget, type PinnedSpot } from "./inspector";
 import { qrModules } from "./qr";
-import { CodePanel } from "./codeView";
+import { CodePanel, saveEdits, useEdits } from "./codeView";
 import { playSession, recordSession, type SessionTrack } from "./sessionReplay";
 import { PLACEHOLDER_MODEL_URL } from "./placeholderAssets";
 import { set3DNavigatorDefaults, setARNavigatorDefaults } from "./viroWebComponents";
@@ -68,6 +68,8 @@ type PreviewInput = {
   placeholders?: string[];
   /** Where the page reads the files the scene is built from, for the Code view. */
   sourceUrl?: string;
+  /** Where the Code view saves edits made in it; only with the link the preview was opened with. */
+  editUrl?: string;
 };
 
 type SceneInfo = { path: string; renderRequest?: string };
@@ -81,7 +83,7 @@ type PreviewHost = {
   /** The node selected in the inspector, as a sentence for the assistant, or null. */
   onSelect?(text: string | null): void;
   /** Something else the developer did in the page, as lines for the assistant, or null once it no longer holds. */
-  onContext?(kind: "view" | "pin" | "code", text: string | null): void;
+  onContext?(kind: "view" | "pin" | "code" | "edit", text: string | null): void;
   /** Opens a link outside the view, which the view's own sandbox may not allow. */
   openLink?(url: string): void;
   /** Stores a file as the local asset at `path`; the preview then updates to show it. Rejects with the reason. */
@@ -1628,6 +1630,7 @@ function Chrome({
   placeholders = [],
   feedbackUrl,
   sourceUrl,
+  editUrl,
   version,
   expired = false,
 }: {
@@ -1643,6 +1646,7 @@ function Chrome({
   placeholders?: string[];
   feedbackUrl?: string;
   sourceUrl?: string;
+  editUrl?: string;
   version?: number;
   expired?: boolean;
 }) {
@@ -1655,6 +1659,11 @@ function Chrome({
   const [phone, setPhone] = useState(false);
   const [inspect, setInspect] = useState(false);
   const [code, setCode] = useState(false);
+  const edits = useEdits();
+  const onSaved = (told: string) => {
+    act("code_saved");
+    host?.onContext?.("edit", told);
+  };
   const [codeAt, setCodeAt] = useState<{ file: string; line: number; n: number } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [barBottom, setBarBottom] = useState(52);
@@ -1723,6 +1732,8 @@ function Chrome({
     setRequest(null);
     if (on) act("code");
     else setCodeAt(null);
+    // Back to the preview with edits not saved yet: they are what the developer expects to see there.
+    if (!on && editUrl && !expired) void saveEdits(editUrl, pageFetch, onSaved, true);
     setCode(on);
   };
   const openFeedback = () => {
@@ -2326,6 +2337,23 @@ function Chrome({
           </>
         ) : null}
         {expired ? <span style={chip}>This preview has expired and no longer updates.</span> : null}
+        {!code && edits.saving ? <span style={chip}>Saving your edits...</span> : null}
+        {!code && !edits.saving && !edits.error && edits.unsaved ? (
+          <span style={{ ...chip, display: "inline-flex", alignItems: "center", gap: 8, pointerEvents: "auto" }}>
+            {edits.unsaved === 1 ? "An edited file is" : `${edits.unsaved} edited files are`} not saved, so the preview does not show {edits.unsaved === 1 ? "it" : "them"}.
+            <button type="button" style={{ ...button, fontSize: 12, padding: "2px 8px" }} onClick={() => showCode(true)}>
+              Back to the code
+            </button>
+          </span>
+        ) : null}
+        {!code && edits.error ? (
+          <span style={{ ...chip, display: "inline-flex", alignItems: "center", gap: 8, pointerEvents: "auto" }}>
+            Your edits were not saved, so this is the last version that was.
+            <button type="button" style={{ ...button, fontSize: 12, padding: "2px 8px" }} onClick={() => showCode(true)}>
+              Back to the code
+            </button>
+          </span>
+        ) : null}
         </div>
         {cameraControls ? (
           <button type="button" style={button} title="Runs the scene from its start again, with the camera where it began" onClick={restartScene}>
@@ -2345,6 +2373,8 @@ function Chrome({
           copy={copyText}
           styles={{ chip, button }}
           onSelection={host?.onContext ? (text) => host.onContext!("code", text) : undefined}
+          editUrl={expired ? undefined : editUrl}
+          onSaved={onSaved}
         />
       ) : null}
     </div>
@@ -2443,6 +2473,7 @@ function Preview({ input, expired }: { input: PreviewInput; expired: boolean }) 
           placeholders={input.placeholders}
           feedbackUrl={input.feedbackUrl}
           sourceUrl={input.sourceUrl}
+          editUrl={input.editUrl}
           version={input.version}
           expired={expired}
         />

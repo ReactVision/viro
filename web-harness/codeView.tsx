@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 type Source = { version: number; entry: string; scenes: string[]; files: Record<string, string> };
 
@@ -43,6 +43,99 @@ function changedLinesOf(was: string, now: string): Set<number> {
   }
   return out;
 }
+// Edits not saved yet, by file, with the text each began from. Kept for the page's life, so
+// closing the panel does not lose them.
+const drafts = new Map<string, string>();
+const bases = new Map<string, string>();
+const everSaved = new Set<string>();
+let saving = false;
+let saveError: string | null = null;
+let editRev = 0;
+const editListeners = new Set<() => void>();
+function editsChanged() {
+  editRev++;
+  for (const l of editListeners) l();
+}
+const subscribeEdits = (l: () => void) => (editListeners.add(l), () => void editListeners.delete(l));
+/** Re-renders its component when an edit is made, saved or refused. */
+export function useEdits(): { unsaved: number; saving: boolean; error: string | null } {
+  useSyncExternalStore(subscribeEdits, () => editRev);
+  return { unsaved: drafts.size, saving, error: saveError };
+}
+
+function setDraft(path: string, base: string, text: string) {
+  if (text === base) {
+    drafts.delete(path);
+    bases.delete(path);
+  } else {
+    drafts.set(path, text);
+    if (!bases.has(path)) bases.set(path, base);
+  }
+  editsChanged();
+}
+function dropDraft(path: string) {
+  drafts.delete(path);
+  bases.delete(path);
+  saveError = null;
+  editsChanged();
+}
+
+/** What a save changed, as lines for the assistant. */
+function savedSummary(saved: [path: string, was: string, now: string][]): string {
+  let left = MAX_TOLD_LINES;
+  const parts: string[] = [];
+  for (const [path, was, now] of saved) {
+    const lines = [...changedLinesOf(was, now)].sort((a, b) => a - b);
+    const text = now.split("\n");
+    if (!lines.length) parts.push(`${path}: lines were removed.`);
+    for (let i = 0; i < lines.length && left > 0; ) {
+      let j = i;
+      while (j + 1 < lines.length && lines[j + 1] === lines[j]! + 1 && j + 1 - i < left) j++;
+      left -= j - i + 1;
+      parts.push(`${path}, ${i === j ? `line ${lines[i]}` : `lines ${lines[i]} to ${lines[j]}`} now:\n${text.slice(lines[i]! - 1, lines[j]).join("\n")}`);
+      i = j + 1;
+    }
+  }
+  return `Files edited in the page so far: ${[...everSaved].sort().join(", ")}. The last save:\n${parts.join("\n\n")}`;
+}
+
+/**
+ * Sends the unsaved edits to the server, which builds them into the preview's next version.
+ * Resolves to false when they were refused; `useEdits().error` then says why and the edits are kept.
+ * A call made while another save is in flight sends nothing: `useEdits().unsaved` still counts those edits.
+ */
+export async function saveEdits(url: string, load: typeof fetch, onSaved?: (told: string) => void, onlyCurrent = false): Promise<boolean> {
+  // `onlyCurrent` leaves out an edit to a file that changed under it, which only the developer can choose to save.
+  const sent = new Map([...drafts].filter(([p]) => !onlyCurrent || !last || bases.get(p) === last.files[p]));
+  if (saving || !sent.size) return !saveError;
+  saving = true;
+  saveError = null;
+  editsChanged();
+  try {
+    const res = await load(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ files: Object.fromEntries(sent) }) });
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new Error(body.error ?? `Failed to save the code (HTTP ${res.status}).`);
+    const saved: [string, string, string][] = [];
+    for (const [path, text] of sent) {
+      saved.push([path, bases.get(path) ?? "", text]);
+      everSaved.add(path);
+      // Typed in again while the save was in flight: that edit now starts from what was saved.
+      if (drafts.get(path) === text) drafts.delete(path), bases.delete(path);
+      else bases.set(path, text);
+      // Shown as the file's text until the new version's files arrive.
+      if (last) last = { ...last, files: { ...last.files, [path]: text } };
+    }
+    onSaved?.(savedSummary(saved));
+    return true;
+  } catch (e) {
+    saveError = e instanceof Error ? e.message : String(e);
+    return false;
+  } finally {
+    saving = false;
+    editsChanged();
+  }
+}
+
 // Loaded when the panel first opens, so the page that never shows code does not fetch it.
 let highlighter: typeof import("./codeHighlight") | null = null;
 
@@ -81,6 +174,8 @@ export function CodePanel({
   copy,
   styles,
   onSelection,
+  editUrl,
+  onSaved,
 }: {
   url: string;
   version?: number;
@@ -95,12 +190,18 @@ export function CodePanel({
   styles: { chip: React.CSSProperties; button: React.CSSProperties };
   /** The selected lines, as text for the assistant, or null; undefined where no assistant is listening. */
   onSelection?: (text: string | null) => void;
+  /** Where edits are saved; absent where this page may not change the code. */
+  editUrl?: string;
+  /** A save went through; `told` is what it changed, as lines for the assistant. */
+  onSaved?: (told: string) => void;
 }) {
   const [source, setSource] = useState<Source | null>(last && last.version === version ? last : null);
   const [failed, setFailed] = useState<string | null>(null);
   const [path, setPath] = useState<string | null>(null);
   const [mark, setMark] = useState<{ line: number; tone: "error" | "find" } | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
+  const [editing, setEditing] = useState(false);
+  const edits = useEdits();
   const scroller = useRef<HTMLDivElement>(null);
   const codeEl = useRef<HTMLPreElement>(null);
   const [query, setQuery] = useState("");
@@ -168,19 +269,38 @@ export function CodePanel({
     };
   }, []);
 
-  const text = source && path ? source.files[path] ?? "" : "";
+  const stored = source && path ? source.files[path] ?? "" : "";
+  const draft = editUrl && path ? drafts.get(path) : undefined;
+  const text = draft ?? stored;
+  // The file changed in the preview (an update from the assistant) after this edit began.
+  const stale = draft !== undefined && path !== null && bases.get(path) !== stored;
+  useEffect(() => {
+    if (!source) return;
+    let dropped = false;
+    for (const [p, d] of drafts) {
+      if (source.files[p] === undefined || source.files[p] === d) drafts.delete(p), bases.delete(p), (dropped = true);
+    }
+    if (dropped) editsChanged();
+  }, [source]);
+  // A save puts the saved text in `last` at once; the new version's files arrive later.
+  useEffect(() => {
+    if (last && source && last !== source && last.version === source.version) setSource(last);
+  });
+  const save = () => {
+    if (editUrl) void saveEdits(editUrl, load, onSaved);
+  };
   const colored = useMemo(() => (highlighter && path ? highlighter.highlight(text, path) : null), [text, path, highlighter]);
   const lines = useMemo(() => text.split("\n").length, [text]);
   const at = source ? errorLocation(error, source.files) : null;
   // A mark or a selection made in the text an update replaced no longer names the same lines.
-  const read = useRef({ path, text });
+  const read = useRef({ path, text: stored });
   useEffect(() => {
-    if (read.current.path === path && read.current.text !== text) {
+    if (read.current.path === path && read.current.text !== stored) {
       setMark(null);
       setSel(null);
     }
-    read.current = { path, text };
-  }, [path, text]);
+    read.current = { path, text: stored };
+  }, [path, stored]);
   useEffect(() => {
     if (source) setPicked((was) => Object.fromEntries(Object.entries(was).filter(([p]) => p in source.files && !changed.has(p))));
   }, [source]);
@@ -244,10 +364,10 @@ export function CodePanel({
       if (left <= 0) break;
       const to = Math.min(r.to, r.from + left - 1);
       left -= to - r.from + 1;
-      parts.push(`${r.path}, ${r.from === r.to ? `line ${r.from}` : `lines ${r.from} to ${r.to}`}:\n${(source.files[r.path] ?? "").split("\n").slice(r.from - 1, to).join("\n")}`);
+      parts.push(`${r.path}, ${r.from === r.to ? `line ${r.from}` : `lines ${r.from} to ${r.to}`}:\n${((editUrl ? drafts.get(r.path) : undefined) ?? source.files[r.path] ?? "").split("\n").slice(r.from - 1, to).join("\n")}`);
     }
     return parts.join("\n\n");
-  }, [chosen, source]);
+  }, [chosen, source, text]);
   useEffect(() => {
     if (!onSelection) return;
     const timer = setTimeout(() => onSelection(told), 400);
@@ -308,6 +428,18 @@ export function CodePanel({
           ) : null}
         </div>
       ) : null}
+      {edits.error ? (
+        <div role="alert" style={{ ...mono, color: "#ff9b9b", padding: "8px 12px", borderBottom: "1px solid rgba(255,255,255,0.12)", maxHeight: "25%", overflow: "auto", whiteSpace: "pre-wrap", userSelect: "text" }}>
+          Your edits were not saved. {edits.error}
+          {source && errorLocation(edits.error, source.files) ? (
+            <div>
+              <button type="button" style={{ ...button, marginTop: 6, fontSize: 12 }} onClick={() => goTo(errorLocation(edits.error, source.files)!, "error")}>
+                Go to {errorLocation(edits.error, source.files)!.path}:{errorLocation(edits.error, source.files)!.line}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {!source ? (
         <div style={{ padding: 14, opacity: 0.8, color: failed ? "#ff9b9b" : undefined }}>{failed ?? "Loading the code..."}</div>
       ) : !paths.length ? (
@@ -353,6 +485,7 @@ export function CodePanel({
                   >
                     <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{p.slice(folder.length)}</span>
                     {picked[p]?.length ? <span style={{ flex: "none", fontSize: 11, opacity: 0.7 }}>{picked[p]!.length} selected</span> : null}
+                    {drafts.has(p) ? <span aria-label="Edited, not saved" title="Edited, not saved" style={{ flex: "none", width: 6, height: 6, borderRadius: "50%", background: "#ffc857" }} /> : null}
                     {changed.has(p) ? <span aria-label="Changed" style={{ flex: "none", width: 6, height: 6, borderRadius: "50%", background: "#4cc2ff" }} /> : null}
                   </button>
                   </React.Fragment>
@@ -391,7 +524,37 @@ export function CodePanel({
               >
                 {copied === null ? "Copy" : copied ? "Copied" : "Failed to copy"}
               </button>
+              {editUrl ? (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={editing}
+                    title={editing ? "Stop editing; unsaved edits are kept" : "Edit this file. Saving shows the change in the preview; it does not change the files on your computer."}
+                    style={{ ...button, fontSize: 12, padding: "4px 8px", ...(editing ? { background: "#e8e8ee", color: "#16161b" } : {}) }}
+                    onClick={() => setEditing((v) => !v)}
+                  >
+                    Edit
+                  </button>
+                  {edits.unsaved ? (
+                    <>
+                      <button type="button" disabled={edits.saving} title="Save every edited file and show the result in the preview (Ctrl or Cmd + S)" style={{ ...button, fontSize: 12, padding: "4px 8px", background: "#4cc2ff", color: "#10141a", borderColor: "#4cc2ff" }} onClick={save}>
+                        {edits.saving ? "Saving..." : edits.unsaved > 1 ? `Save ${edits.unsaved} files` : "Save"}
+                      </button>
+                      {draft !== undefined ? (
+                        <button type="button" disabled={edits.saving} title="Drop the unsaved edits to this file" style={{ ...button, fontSize: 12, padding: "4px 8px" }} onClick={() => path && dropDraft(path)}>
+                          Discard
+                        </button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </>
+              ) : null}
             </div>
+            {stale ? (
+              <div style={{ flex: "none", padding: "6px 12px", borderBottom: "1px solid rgba(255,255,255,0.12)", fontSize: 12, color: "#ffc857" }}>
+                This file changed in the preview after you began editing it. Saving replaces that change with your edit; Discard shows it.
+              </div>
+            ) : null}
             {results ? (
               <div role="listbox" aria-label="Search results" style={{ flex: "none", maxHeight: "35%", overflow: "auto", borderBottom: "1px solid rgba(255,255,255,0.12)", padding: "4px 0", fontSize: 12 }}>
                 <div style={{ padding: "2px 12px", opacity: 0.6 }}>
@@ -452,7 +615,50 @@ export function CodePanel({
                 {mark && mark.line <= lines ? (
                   <div style={{ position: "absolute", left: 0, right: 0, top: 8 + (mark.line - 1) * LINE, height: LINE, background: mark.tone === "error" ? "rgba(255,155,155,0.15)" : "rgba(76,194,255,0.18)" }} />
                 ) : null}
-                <pre ref={codeEl} style={{ ...mono, position: "relative", padding: "8px 12px", userSelect: "text", color: colored ? "#d4d4d4" : undefined }}>{colored ?? text}</pre>
+                <pre ref={codeEl} style={{ ...mono, position: "relative", padding: "8px 12px", userSelect: editing ? "none" : "text", color: colored ? "#d4d4d4" : undefined }}>
+                  {colored ?? text}
+                  {/* A last empty line has no height in a pre; the textarea over it has one. */}
+                  {editing && text.endsWith("\n") ? " " : null}
+                </pre>
+                {editing && editUrl && path ? (
+                  // The text itself is the pre under it, which colors it; this draws only the caret and the selection.
+                  <textarea
+                    aria-label={`Edit ${path}`}
+                    value={text}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    wrap="off"
+                    onChange={(e) => setDraft(path, bases.get(path) ?? stored, e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+                        e.preventDefault();
+                        save();
+                      } else if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                        e.preventDefault();
+                        // Through the browser's own edit, so undo still steps back over it.
+                        if (!document.execCommand("insertText", false, "  ")) e.currentTarget.setRangeText("  ", e.currentTarget.selectionStart, e.currentTarget.selectionEnd, "end");
+                      }
+                    }}
+                    style={{
+                      ...mono,
+                      position: "absolute",
+                      inset: 0,
+                      width: "100%",
+                      height: "100%",
+                      boxSizing: "border-box",
+                      padding: "8px 12px",
+                      border: "none",
+                      outline: "none",
+                      resize: "none",
+                      overflow: "hidden",
+                      whiteSpace: "pre",
+                      background: "transparent",
+                      color: "transparent",
+                      caretColor: "#e8e8ee",
+                    }}
+                  />
+                ) : null}
               </div>
             </div>
             {/* Under the code, so a selection being dragged does not move as its chip appears. */}

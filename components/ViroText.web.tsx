@@ -21,6 +21,7 @@ import { useViroFlexSlot } from "./Web/ViroFlexSlotContext";
 import { ViroParentNodeContext, useViroRenderer, useViroScene } from "./Web/ViroWebContext";
 import { parseColorToRGBA } from "./Web/viroColor";
 import { warnUnsupported } from "./Utilities/ViroUnsupported";
+import { warnOnce } from "./Web/viroWarnOnce";
 
 type Props = ViroWebNodeProps & {
   text: string;
@@ -115,6 +116,24 @@ export function ViroText(props: Props) {
   const slot = useViroFlexSlot();
   const width = slot?.width ?? props.width ?? 1;
   const height = slot?.height ?? props.height ?? 1;
+
+  const scale = props.scale;
+  const validScale = Array.isArray(scale) && scale.length === 3 && scale.every((c) => Number.isFinite(c));
+  const drawnWidth = width * Math.abs(validScale ? scale[0] : 1);
+  const drawnHeight = height * Math.abs(validScale ? scale[1] : 1);
+  useEffect(() => {
+    // Zero is hidden, not tiny.
+    if (!(drawnWidth > 0 && drawnHeight > 0 && drawnWidth < 0.03 && drawnHeight < 0.03)) return;
+    const size = (m: number) => Number(m.toPrecision(2));
+    warnOnce(
+      "ViroText tiny",
+      `ViroText "${String(text ?? "").slice(0, 20)}" is drawn ${size(drawnWidth)} x ${size(drawnHeight)} m ` +
+        `(width x height times scale) and will look like a dot. Each glyph is drawn at style.fontSize pixels, 1 cm a ` +
+        `pixel times scale, so keep fontSize around 40 to 60 for sharp text and set the size with scale: a label about ` +
+        `5 cm tall is fontSize 48 at scale 0.1, with width and height given before scale.`,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawnWidth, drawnHeight]);
 
   const fontSize = style?.fontSize ?? 18;
   const colorValue = props.color ?? style?.color ?? "#ffffff";

@@ -5,6 +5,8 @@ import android.app.Application;
 import android.content.Context;
 import android.os.Bundle;
 
+import com.facebook.react.ReactActivity;
+
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -62,7 +64,9 @@ final class VRActivityRegistry {
         if (activity == null) return;
         if (isVRActivity(activity)) {
             sVRActivities.add(activity);
-        } else {
+        } else if (activity instanceof ReactActivity) {
+            // Only the app's own React screens count as the panel: a library's activity
+            // (a payment sheet, a login page, a development menu) is not one to return to.
             sPanelActivity = new WeakReference<>(activity);
             sPanelActivityClass = activity.getClass();
         }
@@ -87,7 +91,7 @@ final class VRActivityRegistry {
     }
 
     /**
-     * The class of the app's own activity that was last in front, other than
+     * The class of the app's own React activity that was last in front, other than
      * VRActivity: the panel. Null when none has been seen.
      */
     static Class<? extends Activity> panelActivityClass() {

@@ -33,6 +33,9 @@ let warnedUnsupported = false;
  * is null. Resolves true when the clip was handed to the audio engine and false when
  * it was not (the name was not preloaded, no scene is mounted, or the platform has no
  * one-shot path). Never rejects, so it can be called and forgotten.
+ *
+ * Android and iOS play it; visionOS has no sound module, so it resolves false there
+ * with one warning. The web has its own `playOneShot`, which resolves false.
  */
 export function playSoundOneShot(
   name: string,
@@ -44,7 +47,7 @@ export function playSoundOneShot(
     if (!warnedUnsupported) {
       warnedUnsupported = true;
       console.warn(
-        "[Viro] playOneShot is only available on Android for now. Nothing was played."
+        "[Viro] playOneShot has no audio path on this platform. Nothing was played."
       );
     }
     return Promise.resolve(false);

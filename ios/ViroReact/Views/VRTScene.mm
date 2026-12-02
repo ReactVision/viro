@@ -34,6 +34,9 @@
 
 #import "VRTNode.h"
 #import "VRTLog.h"
+#if !TARGET_OS_VISION
+#import "VRTSoundModule.h"  // excluded from visionOS, which has no sound backend
+#endif
 #import "VRTTreeNode.h"
 #import <map>
 
@@ -115,6 +118,11 @@ static NSArray<NSNumber *> *const kDefaultSize = @[@(0), @(0), @(0)];
 
 -(void)setDriver:(std::shared_ptr<VRODriver>)driver {
     [super setDriver:driver];
+    // ViroSound.playOneShot has no component to take a driver from: it plays through
+    // the driver of the scene given one most recently. visionOS has no sound module.
+#if !TARGET_OS_VISION
+    [VRTSoundModule setActiveDriver:driver];
+#endif
     if (_soundRoomSet && self.driver) {
         @try {
             self.driver->setSoundRoom([[_size objectAtIndex:0] floatValue],

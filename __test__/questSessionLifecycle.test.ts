@@ -188,3 +188,52 @@ describe("onHandUpdate on ViroXRSceneNavigator (Quest)", () => {
     expect(bridge.getIntent()?.rendererConfig?.onHandUpdate).toBeUndefined();
   });
 });
+
+describe("onHandUpdate on ViroVRSceneNavigator (Quest)", () => {
+  // What the bridge sends for a tracked hand: x, y, z, radius for each of 25 joints.
+  const flatHand = (offset: number) =>
+    Array.from({ length: 100 }, (_, i) => offset + i);
+
+  function nativeNavigatorProps(props: any) {
+    let Navigator: any;
+    jest.isolateModules(() => {
+      Navigator = require("../components/ViroVRSceneNavigator").ViroVRSceneNavigator;
+    });
+    const navigator = new Navigator({ initialScene: SCENE, ...props });
+    // <View><VRTVRSceneNavigator …/></View>
+    return navigator.render().props.children.props;
+  }
+
+  it("asks the native view for updates only when the prop is given", () => {
+    expect(nativeNavigatorProps({}).hasOnHandUpdateCallback).toBe(false);
+    expect(nativeNavigatorProps({}).onHandUpdateViro).toBeUndefined();
+    const props = nativeNavigatorProps({ onHandUpdate: () => {} });
+    expect(props.hasOnHandUpdateCallback).toBe(true);
+    expect(typeof props.onHandUpdateViro).toBe("function");
+  });
+
+  it("hands the handler named joints, and null for a hand that is not tracked", () => {
+    const onHandUpdate = jest.fn();
+    const props = nativeNavigatorProps({ onHandUpdate });
+
+    props.onHandUpdateViro({ nativeEvent: { left: null, right: flatHand(0) } });
+
+    expect(onHandUpdate).toHaveBeenCalledTimes(1);
+    const { left, right } = onHandUpdate.mock.calls[0][0].nativeEvent;
+    expect(left).toBeNull();
+    expect(right.wrist).toEqual({ position: [0, 1, 2], radius: 3 });
+    expect(right.thumbMetacarpal).toEqual({ position: [4, 5, 6], radius: 7 });
+    expect(right.indexTip).toEqual({ position: [36, 37, 38], radius: 39 });
+    expect(right.littleTip).toEqual({ position: [96, 97, 98], radius: 99 });
+    expect(Object.keys(right)).toHaveLength(25);
+  });
+});
+
+describe("unpackHandJoints", () => {
+  it("is null for a missing or short array", () => {
+    const { unpackHandJoints } = require("../components/Utilities/ViroHandUpdate");
+    expect(unpackHandJoints(null)).toBeNull();
+    expect(unpackHandJoints(undefined)).toBeNull();
+    expect(unpackHandJoints(new Array(99).fill(0))).toBeNull();
+  });
+});

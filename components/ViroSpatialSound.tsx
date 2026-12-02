@@ -57,7 +57,8 @@ export class ViroSpatialSound extends React.Component<Props> {
    * with no component mounted for it. For cues fired often (hits, pops, footsteps):
    * a `ViroSpatialSound` per cue creates a native sound and loads the clip each time.
    * The clip is decoded once and kept; a few plays of one clip can sound at once, and
-   * beyond that the oldest ends. Android only for now.
+   * beyond that the oldest ends. Android and iOS; it resolves false on visionOS and
+   * the web.
    *
    * Resolves true when the clip was handed to the audio engine, false when it was
    * not (the name was not preloaded, or no scene is mounted). Never rejects.

@@ -39,6 +39,8 @@ import com.viro.core.PhysicsWorld;
 import com.viro.core.Scene;
 import com.viro.core.Texture;
 import com.viro.core.Vector;
+import com.viro.core.ViroContext;
+import com.viromedia.bridge.module.SoundModule;
 import com.viro.core.VideoTexture;
 import com.viro.core.Renderer;
 import com.viromedia.bridge.utility.Helper;
@@ -97,6 +99,14 @@ public class VRTScene extends VRTNode implements Scene.VisibilityListener {
             mNativeScene.dispose();
         }
         super.onTearDown();
+    }
+
+    @Override
+    public void setViroContext(ViroContext context) {
+        super.setViroContext(context);
+        // ViroSound.playOneShot has no component to take a context from: it plays
+        // through the renderer of the scene mounted most recently.
+        SoundModule.setActiveViroContext(context);
     }
 
     public Scene getNativeScene() {

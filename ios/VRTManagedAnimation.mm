@@ -67,6 +67,10 @@ static void VRTRunAnimationOp(dispatch_block_t op) {
     // Bumped when a command interrupts, so a start still waiting to retry for
     // the animation it replaced gives up instead of resetting the new one's state.
     NSUInteger _startGeneration;
+    // YES while the node's own transform is captured as its rest pose, from the
+    // start of the first command clip that moves the node itself until a reset
+    // (or the prop) ends it.
+    BOOL _ownRestPoseCaptured;
 }
 
 - (id)init {
@@ -92,6 +96,10 @@ static void VRTRunAnimationOp(dispatch_block_t op) {
 
 - (std::shared_ptr<VROExecutableAnimation>)loadAnimation {
     return nullptr;
+}
+
+- (BOOL)clipMovesNode {
+    return YES;
 }
 
 - (void)handleLoadAnimation {
@@ -140,6 +148,15 @@ static void VRTRunAnimationOp(dispatch_block_t op) {
                duration:(float)duration {
     [self interruptForCommand];
     self.commandOwned = YES;
+    // Run where the clip will execute, ahead of it, so it records the transform
+    // the node had before the clip started.
+    std::shared_ptr<VRONode> node = self.node.lock();
+    if (node && [self clipMovesNode] && !_ownRestPoseCaptured) {
+        _ownRestPoseCaptured = YES;
+        VRTRunAnimationOp(^{
+            node->captureRestPose(false);
+        });
+    }
     _preloadedAnimation = animation;
     self.loop = loop;
     self.delay = delay;
@@ -167,6 +184,7 @@ static void VRTRunAnimationOp(dispatch_block_t op) {
     self.run = NO;
     if (reset) {
         [self interruptForCommand];
+        [self resetToRestPose];
     }
     else if (self.state == VRTAnimationState::Running && self.executableAnimation) {
         std::shared_ptr<VROExecutableAnimation> animation = self.executableAnimation;
@@ -181,11 +199,49 @@ static void VRTRunAnimationOp(dispatch_block_t op) {
     }
 }
 
+/*
+ Return the node to its rest pose: the model it shows to the pose it loaded in
+ (a skinned model to its bind pose), and the node itself to the transform it had
+ before the first command clip that moved it. Queued after the terminate
+ interruptForCommand has just queued, in the same place, so the clip cannot
+ write over the reset.
+ */
+- (void)resetToRestPose {
+    BOOL clearOwn = _ownRestPoseCaptured;
+    _ownRestPoseCaptured = NO;
+    std::shared_ptr<VRONode> node = self.node.lock();
+    if (!node) {
+        return;
+    }
+    VRTRunAnimationOp(^{
+        node->resetToRestPose();
+        if (clearOwn) {
+            node->clearRestPose();
+        }
+    });
+}
+
+// Forget the node's own captured transform, so a later reset leaves it to the app.
+- (void)releaseOwnRestPose {
+    if (!_ownRestPoseCaptured) {
+        return;
+    }
+    _ownRestPoseCaptured = NO;
+    std::shared_ptr<VRONode> node = self.node.lock();
+    if (!node) {
+        return;
+    }
+    VRTRunAnimationOp(^{
+        node->clearRestPose();
+    });
+}
+
 - (void)releaseCommand {
     if (!self.commandOwned) {
         return;
     }
     [self interruptForCommand];
+    [self releaseOwnRestPose];
     self.commandOwned = NO;
 }
 

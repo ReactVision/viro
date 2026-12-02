@@ -51,6 +51,14 @@ class VROExecutableAnimation;
 - (std::shared_ptr<VROExecutableAnimation>)loadAnimation;
 
 /*
+ YES if the clip loadAnimation resolves now moves the node's own position,
+ rotation or scale (a ViroAnimations clip does), so a reset puts the node's
+ transform back as well. A model's own clip moves only the nodes inside the
+ model, which rest in the pose they loaded in; subclasses say NO for those.
+ */
+- (BOOL)clipMovesNode;
+
+/*
  Invoke after updating any animation properties. Changes the running
  state of the animation (e.g. if run is set to true, and the animation
  is not running, will start the animation).
@@ -94,7 +102,8 @@ class VROExecutableAnimation;
 - (void)resumeFromCommand:(BOOL)loop;
 
 // Pause (keeps the pose and the place in the clip), or with reset end the clip
-// so that the next play starts it over.
+// and return the node to its rest pose, so that the next play starts it over
+// from there.
 - (void)stopFromCommand:(BOOL)reset;
 
 // End whatever a command left, so the `animation` prop applies from a clean state.

@@ -66,6 +66,9 @@ public abstract class VRTManagedAnimation {
     private boolean mCommandOwned = false;
     // Loaded by a command to check its clip exists; the next start uses it instead of loading again.
     private ExecutableAnimation mPreloadedAnimation = null;
+    // True while the node's own transform is captured as its rest pose, from the start of the
+    // first command clip that moves the node itself until a reset (or the prop) ends it.
+    private boolean mOwnRestPoseCaptured = false;
 
     /**
      * The node on which the animation is run.
@@ -124,6 +127,16 @@ public abstract class VRTManagedAnimation {
      * Return null to not run an animation.
      */
     public abstract ExecutableAnimation loadAnimation();
+
+    /**
+     * True if the clip loadAnimation resolves now moves this node's own position, rotation or
+     * scale (a ViroAnimations clip does), so a reset has to put the node's transform back as
+     * well. A model's own clip only moves the nodes inside the model, which rest in the pose
+     * they loaded in, and leaves the node itself to the app: subclasses say so here.
+     */
+    protected boolean clipMovesNode() {
+        return true;
+    }
 
     /**
      * Load the animation fresh from its sources. This is only invoked
@@ -237,6 +250,12 @@ public abstract class VRTManagedAnimation {
                                 long durationMs) {
         interruptForCommand();
         mCommandOwned = true;
+        // Queued on the renderer thread ahead of this clip's execute, so it records the
+        // transform the node had before the clip started.
+        if (clipMovesNode() && !mOwnRestPoseCaptured && mNode != null && !mNode.isTornDown()) {
+            mNode.getNodeJni().captureRestPose(false);
+            mOwnRestPoseCaptured = true;
+        }
         mPreloadedAnimation = animation;
         mLoop = loop;
         mDelayInMilliseconds = delayMs;
@@ -260,16 +279,43 @@ public abstract class VRTManagedAnimation {
     }
 
     /**
-     * Stop from a command. A pause keeps the pose and can be resumed; a reset ends the clip, so
-     * the next play starts it over.
+     * Stop from a command. A pause keeps the pose and can be resumed; a reset ends the clip and
+     * returns the node to its rest pose, so the next play starts it over from there.
      */
     public void stopFromCommand(boolean reset) {
         mCommandOwned = true;
         mRun = false;
         if (reset) {
             interruptForCommand();
+            resetToRestPose();
         } else {
             pauseAnimation();
+        }
+    }
+
+    /**
+     * Return the node to its rest pose: the model it shows to the pose it loaded in (a skinned
+     * model to its bind pose), and the node itself to the transform it had before the first
+     * command clip that moved it. Each call reaches the renderer thread in order, after the
+     * terminate interruptForCommand has just queued, so the clip cannot write over the reset.
+     */
+    private void resetToRestPose() {
+        if (mNode == null || mNode.isTornDown()) {
+            mOwnRestPoseCaptured = false;
+            return;
+        }
+        mNode.getNodeJni().resetToRestPose();
+        releaseOwnRestPose();
+    }
+
+    /** Forget the node's own captured transform, so a later reset leaves it to the app. */
+    private void releaseOwnRestPose() {
+        if (!mOwnRestPoseCaptured) {
+            return;
+        }
+        mOwnRestPoseCaptured = false;
+        if (mNode != null && !mNode.isTornDown()) {
+            mNode.getNodeJni().clearRestPose();
         }
     }
 
@@ -282,6 +328,7 @@ public abstract class VRTManagedAnimation {
             return;
         }
         interruptForCommand();
+        releaseOwnRestPose();
         mCommandOwned = false;
     }
 

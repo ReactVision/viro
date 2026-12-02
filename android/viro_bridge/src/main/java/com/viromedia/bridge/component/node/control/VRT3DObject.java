@@ -78,6 +78,16 @@ public class VRT3DObject extends VRTControl {
                 return super.loadAnimation();
             }
         }
+
+        // The model's own clips move the nodes inside the model, never this one.
+        @Override
+        protected boolean clipMovesNode() {
+            Node node = mNodeWeak.get();
+            if (node == null || mAnimationName == null) {
+                return true;
+            }
+            return !node.getAnimationKeys().contains(mAnimationName);
+        }
     }
 
     private Uri mSource;

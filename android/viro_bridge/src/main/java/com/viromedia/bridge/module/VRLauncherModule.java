@@ -186,6 +186,10 @@ public class VRLauncherModule extends ReactContextBaseJavaModule {
      */
     private void launchIfClear() {
         if (!mLaunchPending) return;
+        // Report a finishing VRActivity before anything new starts, so its entry point
+        // is retired before the next one mounts: JavaScript gets the event first. The
+        // check posted from the lifecycle callbacks may not have run yet.
+        notifyFinishing();
         for (Activity act : vrActivities(true)) {
             if (act.isFinishing()) {
                 mMainHandler.removeCallbacks(mLaunchTimeout);

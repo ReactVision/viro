@@ -123,21 +123,33 @@ describe("on the web", () => {
     });
   });
 
-  it("playAnimation and stopAnimation do nothing, without throwing, and warn once each", () => {
-    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  it("playAnimation and stopAnimation go to the node's ref, with the options as given", () => {
+    const playAnimation = jest.fn();
+    const stopAnimation = jest.fn();
     const { ViroGameLoopUtils } = load("web");
+    const webNode = { current: { playAnimation, stopAnimation } };
+    ViroGameLoopUtils.playAnimation(webNode, "hit");
+    ViroGameLoopUtils.playAnimation(webNode, "run", { loop: true, ifRunning: "keep" });
+    ViroGameLoopUtils.stopAnimation(webNode, { mode: "reset" });
+    expect(playAnimation.mock.calls).toEqual([
+      ["hit", undefined],
+      ["run", { loop: true, ifRunning: "keep" }],
+    ]);
+    expect(stopAnimation.mock.calls).toEqual([[{ mode: "reset" }]]);
     expect(() => {
-      ViroGameLoopUtils.playAnimation(node, "hit");
-      ViroGameLoopUtils.playAnimation(node, "hit", { loop: true });
-      ViroGameLoopUtils.stopAnimation(node);
-      ViroGameLoopUtils.stopAnimation(node, { mode: "reset" });
       ViroGameLoopUtils.playAnimation({ current: null }, "hit");
+      ViroGameLoopUtils.stopAnimation({ current: null });
     }).not.toThrow();
     expect(mockDispatch).not.toHaveBeenCalled();
     expect(mockFindNodeHandle).not.toHaveBeenCalled();
-    const messages = warn.mock.calls.map((c) => String(c[0]));
-    expect(messages.filter((m) => m.includes("playAnimation")).length).toBe(1);
-    expect(messages.filter((m) => m.includes("stopAnimation")).length).toBe(1);
+  });
+
+  it("playAnimation without a name warns and reaches nothing", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    const playAnimation = jest.fn();
+    load("web").ViroGameLoopUtils.playAnimation({ current: { playAnimation } }, "");
+    expect(playAnimation).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
 

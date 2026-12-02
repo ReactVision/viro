@@ -170,6 +170,10 @@ export type {
   ViroAnimationDict,
   ViroRegisterableAnimation,
 } from "./components/Animation/ViroAnimations";
+export type {
+  PlayAnimationOptions,
+  StopAnimationOptions,
+} from "./components/ViroGameLoopUtils";
 export type { ViroARCloudAnchorProps } from "./components/AR/ViroARCloudAnchor";
 export type { ViroSharedFrameProps } from "./components/AR/ViroSharedFrame";
 export type {

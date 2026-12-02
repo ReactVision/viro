@@ -35,4 +35,14 @@ public class ViroCommands {
     public static final String SET_ROTATION_EULER_NAME = "setRotationEuler";
     public static final int SET_SCALE_INDEX = 4;
     public static final String SET_SCALE_NAME = "setScale";
+
+    // Reconciler-free animation switches, also backing ViroGameLoopUtils and also on
+    // every node manager. The names must match ViroGameLoopUtils.ts and
+    // ViroViewManager.mm; __test__/nodeCommandParity.test.ts checks that they do.
+    // Args: [name, loop, delayMs, durationMs (-1 for the clip's own), restart]
+    public static final int PLAY_ANIMATION_INDEX = 5;
+    public static final String PLAY_ANIMATION_NAME = "playAnimation";
+    // Args: [reset]
+    public static final int STOP_ANIMATION_INDEX = 6;
+    public static final String STOP_ANIMATION_NAME = "stopAnimation";
 }

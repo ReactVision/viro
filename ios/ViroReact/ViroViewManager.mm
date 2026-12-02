@@ -264,12 +264,17 @@ RCT_EXPORT_SHADOW_PROPERTY(onLayout, BOOL)
 
 RCT_EXPORT_SHADOW_PROPERTY(direction, NSNumberArray)
 
-#pragma mark - Reconciler-free transform commands
+#pragma mark - Reconciler-free commands
 
 /*
- These back ViroGameLoopUtils. They exist so a per-frame transform update does
- not have to go through setState and the reconciler: the setters below write
- straight to the VRONode.
+ These back ViroGameLoopUtils. They exist so a per-frame transform update, or a
+ switch of animation clip, does not have to go through setState and the
+ reconciler: the setters below write straight to the VRONode, and the animation
+ commands drive the node's VRTNodeAnimation as the `animation` prop does.
+
+ The names are shared with ViroGameLoopUtils.ts and with ViroCommands.java and
+ VRTNodeManager.java on Android; __test__/nodeCommandParity.test.ts fails if one
+ side adds a command alone.
 
  They live on ViroViewManager rather than on each node manager because every
  node manager inherits from it, and RCTModuleData walks the class hierarchy when
@@ -281,6 +286,10 @@ static void VRTDispatchNodeCommand(RCTBridge *bridge, NSNumber *reactTag, NSStri
     [bridge.uiManager addUIBlock:^(__unused RCTUIManager *uiManager,
                                    NSDictionary<NSNumber *, UIView *> *viewRegistry) {
         UIView *view = viewRegistry[reactTag];
+        if (view == nil) {
+            // The node unmounted between the call and this block: drop the command.
+            return;
+        }
         if (![view isKindOfClass:[VRTNode class]]) {
             RCTLogError(@"%@ expects a Viro node, got: %@", name, view);
             return;
@@ -323,6 +332,33 @@ RCT_EXPORT_METHOD(setScale:(nonnull NSNumber *)reactTag
     NSArray<NSNumber *> *scale = @[x, y, z];
     VRTDispatchNodeCommand(self.bridge, reactTag, @"setScale", ^(VRTNode *node) {
         node.scale = scale;
+    });
+}
+
+// Args, flattened as above: [name, loop, delayMs, durationMs (-1 for the clip's
+// own), restart]. Booleans arrive as NSNumber.
+RCT_EXPORT_METHOD(playAnimation:(nonnull NSNumber *)reactTag
+                           name:(NSString *)name
+                           loop:(nonnull NSNumber *)loop
+                        delayMs:(nonnull NSNumber *)delayMs
+                     durationMs:(nonnull NSNumber *)durationMs
+                        restart:(nonnull NSNumber *)restart)
+{
+    VRTDispatchNodeCommand(self.bridge, reactTag, @"playAnimation", ^(VRTNode *node) {
+        [node playAnimationCommand:name
+                              loop:[loop boolValue]
+                             delay:[delayMs floatValue]
+                          duration:[durationMs floatValue]
+                           restart:[restart boolValue]];
+    });
+}
+
+// Args: [reset]. False pauses and keeps the pose; true ends the clip.
+RCT_EXPORT_METHOD(stopAnimation:(nonnull NSNumber *)reactTag
+                          reset:(nonnull NSNumber *)reset)
+{
+    VRTDispatchNodeCommand(self.bridge, reactTag, @"stopAnimation", ^(VRTNode *node) {
+        [node stopAnimationCommand:[reset boolValue]];
     });
 }
 

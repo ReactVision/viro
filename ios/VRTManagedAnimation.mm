@@ -37,14 +37,37 @@ enum class VRTAnimationState {
     Terminated
 };
 
+/*
+ Run a pause, resume or terminate where the renderer's transactions live. On iOS
+ that is the main thread, which is where we are. On visionOS they are in the
+ render thread's thread_local storage, so a call from here would find no
+ transaction and do nothing; the render-thread queue is first in, first out, so a
+ terminate queued here still runs before the execute of the clip that replaces it.
+ */
+static void VRTRunAnimationOp(dispatch_block_t op) {
+#if TARGET_OS_VISION
+    [VRORendererBridge runOnRenderThread:op];
+#else
+    op();
+#endif
+}
+
 @interface VRTManagedAnimation ()
 
 @property (readwrite, nonatomic) VRTAnimationState state;
 @property (readwrite, nonatomic) std::shared_ptr<VROExecutableAnimation> executableAnimation;
+@property (readwrite, nonatomic) BOOL commandOwned;
 
 @end
 
-@implementation VRTManagedAnimation
+@implementation VRTManagedAnimation {
+    // Loaded by a command to check its clip exists; the next start uses it
+    // instead of loading again.
+    std::shared_ptr<VROExecutableAnimation> _preloadedAnimation;
+    // Bumped when a command interrupts, so a start still waiting to retry for
+    // the animation it replaced gives up instead of resetting the new one's state.
+    NSUInteger _startGeneration;
+}
 
 - (id)init {
     self = [super init];
@@ -72,7 +95,98 @@ enum class VRTAnimationState {
 }
 
 - (void)handleLoadAnimation {
+    if (_preloadedAnimation) {
+        self.executableAnimation = _preloadedAnimation;
+        _preloadedAnimation.reset();
+        return;
+    }
     self.executableAnimation = [self loadAnimation];
+}
+
+#pragma mark - Reconciler-free commands
+
+- (BOOL)isPlaying {
+    return self.state == VRTAnimationState::Running || self.state == VRTAnimationState::Scheduled;
+}
+
+- (BOOL)isPaused {
+    return self.state == VRTAnimationState::Paused;
+}
+
+/*
+ End the current animation where it is, in any state, leaving Terminated. It does
+ not jump to the end, so the renderer calls no finish callback and the next clip
+ starts from the pose this one reached.
+ */
+- (void)interruptForCommand {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(startAnimation) object:self];
+    _preloadedAnimation.reset();
+    _startGeneration++;
+
+    if ((self.state == VRTAnimationState::Running || self.state == VRTAnimationState::Paused)
+        && self.executableAnimation) {
+        std::shared_ptr<VROExecutableAnimation> interrupted = self.executableAnimation;
+        self.executableAnimation = nullptr;
+        VRTRunAnimationOp(^{
+            interrupted->terminate(false);
+        });
+    }
+    self.state = VRTAnimationState::Terminated;
+}
+
+- (void)playFromCommand:(std::shared_ptr<VROExecutableAnimation>)animation
+                   loop:(BOOL)loop
+                  delay:(float)delay
+               duration:(float)duration {
+    [self interruptForCommand];
+    self.commandOwned = YES;
+    _preloadedAnimation = animation;
+    self.loop = loop;
+    self.delay = delay;
+    self.durationOverride = duration < 0 ? -1 : duration;
+    self.run = YES;
+    [self playAnimation];
+}
+
+- (void)resumeFromCommand:(BOOL)loop {
+    if (self.state != VRTAnimationState::Paused || !self.executableAnimation) {
+        return;
+    }
+    self.commandOwned = YES;
+    self.loop = loop;
+    self.run = YES;
+    std::shared_ptr<VROExecutableAnimation> animation = self.executableAnimation;
+    VRTRunAnimationOp(^{
+        animation->resume();
+    });
+    self.state = VRTAnimationState::Running;
+}
+
+- (void)stopFromCommand:(BOOL)reset {
+    self.commandOwned = YES;
+    self.run = NO;
+    if (reset) {
+        [self interruptForCommand];
+    }
+    else if (self.state == VRTAnimationState::Running && self.executableAnimation) {
+        std::shared_ptr<VROExecutableAnimation> animation = self.executableAnimation;
+        VRTRunAnimationOp(^{
+            animation->pause();
+        });
+        self.state = VRTAnimationState::Paused;
+    }
+    else if (self.state == VRTAnimationState::Scheduled) {
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(startAnimation) object:self];
+        self.state = VRTAnimationState::Terminated;
+    }
+}
+
+- (void)releaseCommand {
+    if (!self.commandOwned) {
+        return;
+    }
+    [self interruptForCommand];
+    self.commandOwned = NO;
 }
 
 - (void)parseFromDictionary:(NSDictionary *)dictionary {
@@ -177,7 +291,11 @@ enum class VRTAnimationState {
         // Animation may not be registered yet (race condition with JS registration)
         // Retry up to 10 times with a longer delay
         if (retryCount < 10) {
+            NSUInteger generation = _startGeneration;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (generation != self->_startGeneration) {
+                    return;
+                }
                 [self startAnimationWithRetryCount:retryCount + 1];
             });
             return;
@@ -185,7 +303,9 @@ enum class VRTAnimationState {
         self.state = VRTAnimationState::Terminated;
         return;
     }
-    if (self.onStart) {
+    // A command's clip calls no prop callbacks; the flag is read now, for this run.
+    BOOL sendEvents = !self.commandOwned;
+    if (self.onStart && sendEvents) {
         self.onStart(nil);
     }
     
@@ -198,10 +318,10 @@ enum class VRTAnimationState {
     // The completion hop back to the main queue is not incidental: onAnimationFinish fires the
     // onFinish React event and may restart a looping animation, and neither belongs on the
     // render thread.
-    auto onFinish = [weakSelf, animation] {
+    auto onFinish = [weakSelf, animation, sendEvents] {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (weakSelf) {
-                [weakSelf onAnimationFinish:animation];
+                [weakSelf onAnimationFinish:animation sendEvents:sendEvents];
             }
         });
     };
@@ -221,8 +341,8 @@ enum class VRTAnimationState {
     self.state = VRTAnimationState::Running;
 }
 
-- (void)onAnimationFinish:(std::shared_ptr<VROExecutableAnimation>)animation {
-    if (self.onFinish) {
+- (void)onAnimationFinish:(std::shared_ptr<VROExecutableAnimation>)animation sendEvents:(BOOL)sendEvents {
+    if (self.onFinish && sendEvents) {
         self.onFinish(nil);
     }
     

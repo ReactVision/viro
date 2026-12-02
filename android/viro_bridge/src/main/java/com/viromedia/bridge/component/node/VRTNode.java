@@ -980,11 +980,14 @@ public class VRTNode extends VRTComponent {
         }
         // Under Fabric a parent re-render with a new but equal `animation` object applies
         // the prop again. Nothing changed, so there is nothing to play, pause or restart.
+        // That also keeps a playAnimation or stopAnimation command in place: it holds until
+        // the prop's value changes, and the first value that differs ends it.
         VRTAnimationProps props = VRTManagedAnimation.readProps(animation);
         if (props.equals(mAppliedAnimationProps)) {
             return;
         }
         mAppliedAnimationProps = props;
+        mNodeAnimation.releaseCommand();
 
         mNodeAnimation.applyProps(props);
         mNodeAnimation.setAnimationName(props.name);
@@ -994,6 +997,58 @@ public class VRTNode extends VRTComponent {
     /** Called when the `animation` prop was set to different values. */
     protected void onAnimationPropChanged() {
         mNodeAnimation.updateAnimation();
+    }
+
+    /**
+     * ViroGameLoopUtils.playAnimation: switch this node's clip without a React render. The name
+     * resolves as the prop's does (the model's own clips first where the node has them, then
+     * ViroAnimations). An unknown name is a warning and leaves the node as it was.
+     *
+     * @param durationMs negative for the clip's own duration
+     * @param restart    what to do when this clip is already playing: start it over, or keep it
+     */
+    public void playAnimationCommand(String name, boolean loop, float delayMs, long durationMs,
+                                     boolean restart) {
+        if (mNodeAnimation == null || isTornDown()) {
+            return;
+        }
+        if (name == null || name.length() == 0) {
+            ViroLog.warn(TAG, "playAnimation needs an animation name");
+            return;
+        }
+
+        if (!restart && name.equals(mNodeAnimation.getAnimationName())) {
+            if (mNodeAnimation.isPlaying()) {
+                return;
+            }
+            if (mNodeAnimation.isPaused()) {
+                mNodeAnimation.resumeFromCommand(loop);
+                return;
+            }
+        }
+
+        // Resolve the clip before touching what is running, so an unknown name changes nothing.
+        String previousName = mNodeAnimation.getAnimationName();
+        mNodeAnimation.setAnimationName(name);
+        ExecutableAnimation animation = mNodeAnimation.loadAnimation();
+        if (animation == null) {
+            mNodeAnimation.setAnimationName(previousName);
+            ViroLog.warn(TAG, "playAnimation: no animation named [" + name + "] on this node"
+                    + " or registered with ViroAnimations");
+            return;
+        }
+        mNodeAnimation.playFromCommand(animation, loop, delayMs, durationMs < 0 ? -1 : durationMs);
+    }
+
+    /**
+     * ViroGameLoopUtils.stopAnimation. A pause keeps the pose and its place in the clip; a reset
+     * ends the clip so the next play starts it over.
+     */
+    public void stopAnimationCommand(boolean reset) {
+        if (mNodeAnimation == null || isTornDown()) {
+            return;
+        }
+        mNodeAnimation.stopFromCommand(reset);
     }
 
     public void setIgnoreEventHandling(boolean ignore){

@@ -66,6 +66,16 @@
     }
 }
 
+// The model's own clips move the nodes inside the model, never this one.
+- (BOOL)clipMovesNode {
+    std::shared_ptr<VRONode> node = self.node.lock();
+    if (!node || !self.animationName) {
+        return YES;
+    }
+    std::set<std::string> animationKeys = node->getAnimationKeys(true);
+    return animationKeys.find(std::string([self.animationName UTF8String])) == animationKeys.end();
+}
+
 @end
 
 @interface VRT3DObject ()

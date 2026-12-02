@@ -1042,7 +1042,8 @@ public class VRTNode extends VRTComponent {
 
     /**
      * ViroGameLoopUtils.stopAnimation. A pause keeps the pose and its place in the clip; a reset
-     * ends the clip so the next play starts it over.
+     * ends the clip and returns the node to its rest pose (a model to the pose it loaded in), so
+     * the next play starts it over from there.
      */
     public void stopAnimationCommand(boolean reset) {
         if (mNodeAnimation == null || isTornDown()) {

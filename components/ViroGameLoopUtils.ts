@@ -62,9 +62,17 @@ export type StopAnimationOptions = {
   /**
    * "pause" (default) keeps the pose, and a later playAnimation of the same
    * clip with ifRunning "keep" carries on from there.
-   * "reset" ends the clip, so the next play starts it over. The node keeps the
-   * pose the clip had reached: the renderer cannot yet return a skinned model
-   * to its rest pose.
+   * "reset" ends the clip and returns the node to its rest pose, so the next
+   * play starts it over from there:
+   * - a Viro3DObject's model goes back to the pose it loaded in: every node in
+   *   the model to its own position, rotation and scale, morph targets to their
+   *   weights, and a skinned model's skeleton to its bind pose (an FBX model to
+   *   the pose it loads in). Morph weights set with the `morphTargets` prop stay.
+   * - the node itself goes back to the transform it had before the first
+   *   playAnimation that moved it (a ViroAnimations clip). A model's own clips
+   *   never move it, so with those its position, rotation and scale stay where
+   *   the app put them.
+   * Child components mounted under the node are not reset.
    */
   mode?: "pause" | "reset";
 };

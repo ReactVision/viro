@@ -79,6 +79,7 @@ type ArOptions = Partial<
     | "intrinsicsSize"
     | "tuning"
     | "showCameraBackground"
+    | "maxFrameRate"
     | "detectPlanes"
     | "maxPlanes"
     | "renderWhileLimited"

@@ -43,6 +43,8 @@ type VRLauncherExit = {
  */
 export function exitVRScene(options?: ViroExitVROptions): Promise<ViroExitVRResult> {
   VRQuestNavigatorBridge.setVRActive(false);
+  // The activity is on its way out: its entry point must not answer the next intent.
+  VRQuestNavigatorBridge.retireEntryPoints();
   const launcher = NativeModules.VRLauncher as VRLauncherExit | undefined;
   const unknown: ViroExitVRResult = { finished: 0, panel: "unknown" };
   if (launcher?.exitVRSceneWithResult) {

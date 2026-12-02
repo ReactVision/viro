@@ -52,8 +52,8 @@ const point = (p: number[], name: string): V3 => {
 };
 
 // True when anything was hit; each body hit gets onCollision with viroTag as
-// the other party, as native reports it. A box takes half extents, as the
-// physicsBody shape does.
+// the other party, as native reports it. A box takes its full width, height and
+// length, as the physicsBody shape does (virocore halves them).
 export function collisionQueries(scene: ViroSceneApi): ViroCollisionQueries {
   const unsupported = () => {
     warnUnsupported("findCollisionsWithRayAsync and findCollisionsWithShapeAsync", "this version of the web renderer");

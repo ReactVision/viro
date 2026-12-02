@@ -70,15 +70,20 @@ final class VRActivityRegistry {
 
     /** VRActivities that are neither finishing nor destroyed. */
     static List<Activity> liveVRActivities() {
-        List<Activity> live = new ArrayList<>();
+        return vrActivities(false);
+    }
+
+    /** VRActivities not yet destroyed: the live ones, and the finishing ones if asked. */
+    static List<Activity> vrActivities(boolean includeFinishing) {
+        List<Activity> found = new ArrayList<>();
         synchronized (sVRActivities) {
             for (Activity activity : sVRActivities) {
-                if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
-                    live.add(activity);
-                }
+                if (activity == null || activity.isDestroyed()) continue;
+                if (activity.isFinishing() && !includeFinishing) continue;
+                found.add(activity);
             }
         }
-        return live;
+        return found;
     }
 
     /**

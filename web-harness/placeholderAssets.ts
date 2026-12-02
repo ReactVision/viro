@@ -1,14 +1,4 @@
-/**
- * Placeholder assets shared by main.tsx (the interactive demo) and the pages
- * that run caller-supplied TSX (render.tsx, preview.tsx). Their require() shim
- * hands these back for any local `require('./assets/...')`, since the files
- * those paths point to don't exist in this harness.
- */
-// Written by scripts/make-harness-placeholder.mjs. A file rather than a data:
-// URL: a page that runs this module inside a host's sandbox may only fetch
-// from this server.
-import boxUrl from "./placeholderBox.glb?url&no-inline";
-
+/** Images main.tsx draws without shipping image files. */
 export function makeCheckerDataUrl(): string {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
@@ -138,6 +128,3 @@ export function makeAnimatedGifDataUrl(): string {
   for (const v of b) bin += String.fromCharCode(v);
   return "data:image/gif;base64," + btoa(bin);
 }
-
-/** A 1 m checker cube whose orange face, with an arrow pointing up, is the front (+Z). */
-export const PLACEHOLDER_MODEL_URL = boxUrl;

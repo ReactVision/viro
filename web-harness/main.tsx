@@ -8,8 +8,7 @@ import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-// WASM asset-loading options for Vite (?url + importGlue/locateFile). Shared
-// with render.tsx — see wasmOptions.ts.
+// WASM asset-loading options for Vite (?url + importGlue/locateFile), see wasmOptions.ts.
 import { webRendererOptions } from "./wasmOptions";
 
 import { Viro3DSceneNavigator } from "../components/Viro3DSceneNavigator";
@@ -66,7 +65,7 @@ const dragonResources = [
 ];
 
 // Procedural checkerboard texture (data URL) to exercise the texture pipeline
-// without shipping an image asset. Shared with render.tsx.
+// without shipping an image asset.
 const checkerUrl = makeCheckerDataUrl();
 
 // Procedural animated GIF (2-frame loop) for the ViroAnimatedImage demo.

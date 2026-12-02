@@ -154,7 +154,13 @@ export type ViroObjectProps = {
   highAccuracyGaze?: boolean;
   physicsBody?: ViroPhysicsBody;
 
-  onCollision?: () => void;
+  // Must match ViroCommonProps.onCollision: components take both, and a
+  // narrower signature here rejects every handler that reads its arguments.
+  onCollision?: (
+    viroTag: string,
+    collidedPoint: Viro3DPoint,
+    collidedNormal: Viro3DPoint
+  ) => void;
   onAnimationStartViro?: () => void;
   onAnimationFinishViro?: () => void;
 };

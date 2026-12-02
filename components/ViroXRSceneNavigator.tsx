@@ -192,8 +192,9 @@ type Props = ViewProps & {
   /** Hand occluder inflation past the tracked hand, in millimetres. Defaults to 2. */
   handOcclusionInflateMm?: number;
   /**
-   * Meta Quest: the joints of both hands, each frame, with `handTrackingEnabled`. A hand
-   * that is not tracked is null. Whether to listen is decided when the headset view
+   * Meta Quest: where the joints of both hands are, with `handTrackingEnabled`: up to 30
+   * times a second while either hand is tracked, and once when neither is any longer. A
+   * hand that is not tracked is null. Whether to listen is decided when the headset view
    * launches, from whether the prop is set then; the handler itself may change between
    * renders.
    */

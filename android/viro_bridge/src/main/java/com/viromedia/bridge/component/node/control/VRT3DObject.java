@@ -126,8 +126,8 @@ public class VRT3DObject extends VRTControl {
         mSourceChanged = true;
     }
 
-    public void setAnimation(ReadableMap animation) {
-        super.setAnimation(animation);
+    @Override
+    protected void onAnimationPropChanged() {
         updateAnimation();
     }
 
@@ -270,6 +270,10 @@ public class VRT3DObject extends VRTControl {
     }
 
     public void updateAnimation() {
+        // A playAnimation or stopAnimation command holds until the animation prop changes.
+        if (mNodeAnimation.isCommandOwned()) {
+            return;
+        }
         /*
          If no animation name was specified, then use the first keyframe animation,
          if available.

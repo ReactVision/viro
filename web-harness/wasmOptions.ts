@@ -1,14 +1,9 @@
 /**
- * Shared WASM asset-loading options for the harness's Vite bundler (see
+ * WASM asset-loading options for the harness's Vite bundler (see
  * @reactvision/viro-web-renderer's README on why importGlue/locateFile are
- * needed under bundlers that rewrite import.meta.url). Used by main.tsx and
- * render.tsx's StudioRoot directly, AND injected as a default in
- * viroWebComponents.ts's navigator wrappers — caller-supplied TSX (the
- * "tsx" render path) has no way to know about this harness's bundler setup,
- * so its own `<ViroARSceneNavigator>`/`<Viro3DSceneNavigator>` JSX never
- * passes `webRendererOptions` itself; without the wrapper defaulting it, the
- * renderer falls back to resolving the WASM at a root-relative
- * `/wasm/viro-web.js`, which 404s against this harness's hashed build output.
+ * needed under bundlers that rewrite import.meta.url). Without them the
+ * renderer resolves the WASM at a root-relative `/wasm/viro-web.js`, which
+ * 404s against a hashed build.
  */
 import glueUrl from "./wasm/viro-web.js?url";
 import wasmUrl from "./wasm/viro-web.wasm?url";

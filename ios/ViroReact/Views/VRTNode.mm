@@ -106,6 +106,8 @@ const double kTransformDelegateDistanceFilter = 0.01;
 #pragma mark - Node Class
 
 @interface VRTNode () {
+    // The `animation` prop as last applied, to tell a changed prop from one set again.
+    NSDictionary *_lastAnimationProp;
     // Store original embedded materials from GLB before any shader overrides
     // This allows us to always start from the true baseline when switching shaders
     std::vector<std::shared_ptr<VROMaterial>> _originalEmbeddedMaterials;
@@ -1295,9 +1297,66 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
 #pragma mark - Animation
 
 - (void)setAnimation:(NSDictionary *)animation {
+    if (self.nodeAnimation.commandOwned) {
+        // A playAnimation or stopAnimation command holds until the prop changes. The
+        // prop can be set again unchanged on an update to the view, so compare by value.
+        if (animation == _lastAnimationProp || [animation isEqualToDictionary:_lastAnimationProp]) {
+            return;
+        }
+        [self.nodeAnimation releaseCommand];
+    }
+    _lastAnimationProp = [animation copy];
+
     [self.nodeAnimation parseFromDictionary:animation];
     self.nodeAnimation.animationName = [animation objectForKey:@"name"];
     [self.nodeAnimation updateAnimation];
+}
+
+/*
+ ViroGameLoopUtils.playAnimation: switch this node's clip without a React render.
+ The name resolves as the prop's does (the model's own clips first where the node
+ has them, then ViroAnimations). An unknown name is a warning and leaves the node
+ as it was.
+ */
+- (void)playAnimationCommand:(NSString *)name
+                        loop:(BOOL)loop
+                       delay:(float)delay
+                    duration:(float)duration
+                     restart:(BOOL)restart {
+    VRTNodeAnimation *nodeAnimation = self.nodeAnimation;
+    if (!nodeAnimation) {
+        return;
+    }
+    if (name.length == 0) {
+        RCTLogWarn(@"playAnimation needs an animation name");
+        return;
+    }
+
+    if (!restart && [name isEqualToString:nodeAnimation.animationName]) {
+        if (nodeAnimation.isPlaying) {
+            return;
+        }
+        if (nodeAnimation.isPaused) {
+            [nodeAnimation resumeFromCommand:loop];
+            return;
+        }
+    }
+
+    // Resolve the clip before touching what is running, so an unknown name changes nothing.
+    NSString *previousName = nodeAnimation.animationName;
+    nodeAnimation.animationName = name;
+    std::shared_ptr<VROExecutableAnimation> animation = [nodeAnimation loadAnimation];
+    if (!animation) {
+        nodeAnimation.animationName = previousName;
+        RCTLogWarn(@"playAnimation: no animation named [%@] on this node or registered with ViroAnimations", name);
+        return;
+    }
+    [nodeAnimation playFromCommand:animation loop:loop delay:delay duration:duration];
+}
+
+// ViroGameLoopUtils.stopAnimation.
+- (void)stopAnimationCommand:(BOOL)reset {
+    [self.nodeAnimation stopFromCommand:reset];
 }
 
 - (void)setOnAnimationStartViro:(RCTDirectEventBlock)onAnimationStartViro {

@@ -170,6 +170,10 @@ export type {
   ViroAnimationDict,
   ViroRegisterableAnimation,
 } from "./components/Animation/ViroAnimations";
+export type {
+  PlayAnimationOptions,
+  StopAnimationOptions,
+} from "./components/ViroGameLoopUtils";
 export type { ViroARCloudAnchorProps } from "./components/AR/ViroARCloudAnchor";
 export type { ViroSharedFrameProps } from "./components/AR/ViroSharedFrame";
 export type {
@@ -468,6 +472,8 @@ import {
 import type {
   VRModuleOpenXRType,
   ViroCaptureResult,
+  ViroExitVROptions,
+  ViroExitVRResult,
   ViroPassthroughStyle,
 } from "./components/Utilities/VRModuleOpenXR";
 import { StreamingAudioManager } from "./components/Utilities/StreamingAudioManager";
@@ -761,7 +767,13 @@ export {
   setInputTuning,
 };
 
-export type { VRModuleOpenXRType, ViroCaptureResult, ViroPassthroughStyle };
+export type {
+  VRModuleOpenXRType,
+  ViroCaptureResult,
+  ViroExitVROptions,
+  ViroExitVRResult,
+  ViroPassthroughStyle,
+};
 export type { ViroSoundOneShotOptions, ViroSpatialSoundOneShotOptions };
 export type {
   ImmersiveSpaceStyle,

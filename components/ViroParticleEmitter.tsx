@@ -49,7 +49,7 @@ type Props = ViroObjectProps & {
     source: ViroSource;
     height: number;
     width: number;
-    bloomThreshold: number;
+    bloomThreshold?: number;
   };
   height?: number;
   width?: number;

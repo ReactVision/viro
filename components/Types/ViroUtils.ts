@@ -105,18 +105,20 @@ export type ViroPhysicsBody = {
    */
   torque?: number[];
   /**
-   * Used to directly move an object without applying a force.
-   * Units are m/s. Doing so will override any forces that are already
-   * applied on this physics body.
+   * A constant velocity in m/s, reasserted on the body every physics step, so
+   * neither gravity nor a collision can change it while it is set. To launch or
+   * throw a body, call `setVelocity` or `applyImpulse` on the node's ref instead.
    */
   velocity?: number[];
 };
 
 export type ViroPhysicsBodyType = "Dynamic" | "Kinematic" | "Static";
 
-export type ViroPhysicsBodyShape = {
-  type: ViroPhysicsBodyShapeType;
-  params: number[];
+export type ViroPhysicsBodyShape = (
+  | { type: "Box" | "Sphere"; params: number[] }
+  // A Compound is built from `children`, or inferred when it has none; native reads no params for it.
+  | { type: "Compound"; params?: number[] }
+) & {
   /**
    * The parts of a Compound shape. Ignored by every other shape type. A part's
    * `params` follow its own type, `position` is relative to this control, and

@@ -2,10 +2,14 @@
 
 ## Unreleased
 
-Meta Quest input and session fixes, from bugs the XR Demos apps found on Quest 3. Each entry names the app workaround it replaces. None of this has run on a headset yet: `examples/quest-input-validation` is the scene to check it with. The Android changes are in the bridge sources, so `android/react_viro/react_viro-release.aar` has to be rebuilt (`prepare_release.sh`) before they reach an app. The renderer side is [virocore#476](https://github.com/ReactVision/virocore/pull/476), which `viro_renderer-release.aar` has to be rebuilt from: the click trace in the renderer, the menu button reaching the scene root, and the glTF fixes (`viroreact-gltf-byte-weights`) are there.
-
 ### Added
 
+- **Web: warnings for scenes that cannot work as written,** each logged once with the `[Viro web]` prefix:
+  - a `ViroARPlaneSelector` that has received none of the planes the scene reported within 3 s, because the scene's `onAnchorFound`, `onAnchorUpdated` and `onAnchorRemoved` are not forwarded to it through a ref;
+  - a `position`, `rotation`, `scale`, `rotationPivot` or `scalePivot` that is not an array of 3 finite numbers;
+  - a `physicsBody` `type` other than Static, Dynamic or Kinematic, which is treated as Static;
+  - a `ViroText` drawn smaller than 3 cm by 3 cm (`width` and `height` times `scale`), which looks like a dot;
+  - a Dynamic body that has fallen more than 5 m below the top of the lowest Static body, or below -20 m when there is none, with its `viroTag` and where it started.
 - **Android: `ViroInput` trace of controller clicks through the bridge** (towards `viroreact-quest-controller-click-route`). `adb shell setprop log.tag.ViroInput VERBOSE` logs each click as it reaches a component's event delegate and as it is handed to React Native, and each `ViroController`'s delegate being set, enabled and torn down. Off by default.
 - **Quest: `onHandUpdate` on `ViroXRSceneNavigator`,** passed through `ViroQuestEntryPoint` to `ViroVRSceneNavigator`, which now hands it to the native view (`viroreact-quest-hand-update`). The JavaScript route only: nothing in the bridge or the renderer sends `onHandUpdateViro` yet, so the handler is not called until the renderer reports hand joints. Keep the workaround until then.
 
@@ -16,6 +20,10 @@ Meta Quest input and session fixes, from bugs the XR Demos apps found on Quest 3
 
 ### Fixed
 
+- **Types: an `onCollision` handler that takes `(viroTag, collidedPoint, collidedNormal)` type-checks on the components built on `ViroBase` (`ViroBox`, `ViroNode`, `ViroSphere`, `ViroAnimatedImage` and the rest), `ViroButton` and `ViroController`.** `ViroObjectProps` declared it as `() => void`, and the intersection with `ViroCommonProps` rejected any handler with arguments.
+- **Types: `bloomThreshold` on a `ViroParticleEmitter` `image` is optional,** as iOS, Android and the web already treated it.
+- **Types: a Compound `physicsBody.shape` needs no `params`.** It is built from `children`, or inferred from the node's children when it has none; Box and Sphere still take `params`.
+- **Docs: `physicsBody.velocity` is a constant velocity,** reasserted every physics step, so gravity and collisions cannot change it. A launch or a throw uses `setVelocity` or `applyImpulse` on the node's ref. A Box shape's `params` and a Box in `findCollisionsWithShapeAsync` are the full width, height and length, not half of them.
 - **Android: no crash when a ray is asked for before the controller is attached (`viroreact-controller-ray-before-attach`).** `getControllerRayAsync` and `getControllerForwardAsync` on a `ViroController` whose scene had not reached the renderer threw a `NullPointerException` on the main thread, about 0.4 s after VRActivity started on Quest, on some launches. They reject with `E_CONTROLLER_NOT_READY`.
 - **Android: every ray request settles (`viroreact-controller-ray-weak-callback`).** The renderer holds the callback of a request through a weak reference, and nothing else held it, so a garbage collection before the answer dropped it and the promise never settled. The bridge holds each request until it is answered or times out.
 - **Android: a `ViroController` gets controller events back when a newer one is torn down** (towards `viroreact-quest-controller-click-route`). The renderer delivers them to the delegate set last, so after a scene pushed on top of another was popped, the first scene's `ViroController` received nothing. Mounting a second one under the same navigator now logs a warning. Props applied to a torn-down `ViroController` no longer throw. Whether this is why `onClickState` received nothing on Quest is not known: keep the workaround until a headset run with the trace above says so.

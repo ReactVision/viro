@@ -42,6 +42,10 @@ public class VRLauncherModule extends ReactContextBaseJavaModule {
     private static final String VR_COMPONENT = "VRQuestScene";
     private static final int PERMISSIONS_REQUEST_CODE = 0x5652;
 
+    /** exitVRScene's routes back to the panel, as JavaScript names them. */
+    private static final String PANEL_ROUTE_HOME = "home";
+    private static final String PANEL_ROUTE_DIRECT = "direct";
+
     /** Sent to JavaScript when a VRActivity starts finishing. See notifyFinishing. */
     private static final String EVENT_VR_ACTIVITY_FINISHING = "ViroVRActivityFinishing";
     /**
@@ -69,6 +73,8 @@ public class VRLauncherModule extends ReactContextBaseJavaModule {
 
     public VRLauncherModule(ReactApplicationContext reactContext) {
         super(reactContext);
+        // Before JavaScript can launch a VRActivity, so that every one is tracked.
+        VRActivityRegistry.install(reactContext);
     }
 
     @Override
@@ -227,24 +233,82 @@ public class VRLauncherModule extends ReactContextBaseJavaModule {
      *   {@code finish()} target the wrong Activity (or a null one) and silently
      *   no-op, leaving the user stuck.
      *
-     * Instead we walk {@code android.app.ActivityThread.mActivities} for live
-     * Activities whose class is named "VRActivity" and finish each — same
-     * reflection pattern used for host-Activity lookup in ViroViewOpenXR.
+     * Instead the live VRActivities come from VRActivityRegistry, which follows
+     * the application's activity lifecycle callbacks (see liveVRActivities), and
+     * each is finished. When none is found a warning is logged.
      *
      * JS usage:
      *   NativeModules.VRLauncher?.exitVRScene();
      */
     @ReactMethod
     public void exitVRScene() {
+        new Handler(Looper.getMainLooper()).post(() -> exitOnMainThread(PANEL_ROUTE_HOME));
+    }
+
+    /**
+     * exitVRScene() that reports what it did. Resolves, never rejects, with
+     *   finished: how many VRActivities were finished (0 when none was found);
+     *   panel: how the panel was brought forward: "home" (through Home, see
+     *          launchPanelThroughHome), "started" (started directly), "failed"
+     *          (neither worked; the VRActivities were still finished), or "none"
+     *          (no VRActivity, so nothing was done).
+     *
+     * panelRoute picks the route tried first: "home" (the default) or "direct". The
+     * other is tried if the first cannot be started.
+     */
+    @ReactMethod
+    public void exitVRSceneWithResult(String panelRoute, Promise promise) {
+        final String route = PANEL_ROUTE_DIRECT.equals(panelRoute) ? PANEL_ROUTE_DIRECT : PANEL_ROUTE_HOME;
         new Handler(Looper.getMainLooper()).post(() -> {
-            java.util.List<Activity> vrActivities = liveVRActivities();
-            if (vrActivities.isEmpty()) return;
-            launchPanelThroughHome(vrActivities.get(0));
-            for (Activity act : vrActivities) {
-                act.finish();
+            WritableMap result;
+            try {
+                result = exitOnMainThread(route);
+            } catch (RuntimeException e) {
+                Log.w(MODULE_NAME, "exitVRScene failed", e);
+                result = Arguments.createMap();
+                result.putInt("finished", 0);
+                result.putString("panel", "failed");
             }
-            notifyFinishing();
+            promise.resolve(result);
         });
+    }
+
+    private WritableMap exitOnMainThread(String route) {
+        WritableMap result = Arguments.createMap();
+        java.util.List<Activity> vrActivities = liveVRActivitiesWithCurrent();
+        if (vrActivities.isEmpty()) {
+            // Said out loud: this used to return without a word, and the wearer
+            // stayed in the headset view with nothing in the log to say why.
+            Log.w(MODULE_NAME, "exitVRScene: no live VRActivity was found, so there is nothing to finish");
+            result.putInt("finished", 0);
+            result.putString("panel", "none");
+            return result;
+        }
+
+        Activity from = vrActivities.get(0);
+        String panel;
+        if (PANEL_ROUTE_DIRECT.equals(route)) {
+            panel = startPanelDirectly(from) ? "started"
+                : launchPanelThroughHome(from) ? "home" : "failed";
+        } else {
+            panel = launchPanelThroughHome(from) ? "home"
+                : startPanelDirectly(from) ? "started" : "failed";
+        }
+
+        int finished = 0;
+        for (Activity act : vrActivities) {
+            try {
+                act.finish();
+                finished++;
+            } catch (RuntimeException e) {
+                Log.w(MODULE_NAME, "exitVRScene: could not finish " + act, e);
+            }
+        }
+        Log.i(MODULE_NAME, "exitVRScene: finished " + finished + " VRActivity, panel " + panel);
+        notifyFinishing();
+        result.putInt("finished", finished);
+        result.putString("panel", panel);
+        return result;
     }
 
     /**
@@ -261,7 +325,7 @@ public class VRLauncherModule extends ReactContextBaseJavaModule {
     @ReactMethod
     public void requestPermissions(ReadableArray permissions, Promise promise) {
         new Handler(Looper.getMainLooper()).post(() -> {
-            java.util.List<Activity> vrActivities = liveVRActivities();
+            java.util.List<Activity> vrActivities = liveVRActivitiesWithCurrent();
             if (vrActivities.isEmpty() || !(vrActivities.get(0) instanceof PermissionAwareActivity)) {
                 promise.resolve(null);
                 return;
@@ -292,19 +356,48 @@ public class VRLauncherModule extends ReactContextBaseJavaModule {
     }
 
     /**
-     * Live VRActivities, found through {@code ActivityThread.mActivities} (the
-     * React context's current activity cannot be trusted, see exitVRScene).
+     * Live VRActivities: neither finishing nor destroyed.
+     *
+     * From VRActivityRegistry, which follows the application's activity lifecycle
+     * callbacks. The React context's current activity cannot be trusted for this (see
+     * exitVRScene), but is taken when it is a VRActivity. Only when both come up empty,
+     * as after a reload that created this module beside a VRActivity that already
+     * existed, is the hidden {@code ActivityThread.mActivities} read, as it always
+     * used to be.
      */
     static java.util.List<Activity> liveVRActivities() {
         return vrActivities(false);
     }
 
     private static boolean isVRActivity(Activity act) {
-        return "VRActivity".equals(act.getClass().getSimpleName());
+        return VRActivityRegistry.isVRActivity(act);
     }
 
-    /** VRActivities not yet destroyed: the live ones, and the finishing ones if asked. */
+    /**
+     * VRActivities not yet destroyed: the live ones, and the finishing ones if asked.
+     * From VRActivityRegistry; the hidden ActivityThread lookup only when it has none.
+     */
     static java.util.List<Activity> vrActivities(boolean includeFinishing) {
+        java.util.List<Activity> vrActivities = VRActivityRegistry.vrActivities(includeFinishing);
+        if (!vrActivities.isEmpty()) {
+            return vrActivities;
+        }
+        for (Activity act : vrActivitiesByReflection(includeFinishing)) {
+            VRActivityRegistry.track(act);
+            vrActivities.add(act);
+        }
+        return vrActivities;
+    }
+
+    private java.util.List<Activity> liveVRActivitiesWithCurrent() {
+        Activity current = getReactApplicationContext().getCurrentActivity();
+        if (VRActivityRegistry.isVRActivity(current)) {
+            VRActivityRegistry.track(current);
+        }
+        return liveVRActivities();
+    }
+
+    private static java.util.List<Activity> vrActivitiesByReflection(boolean includeFinishing) {
         java.util.List<Activity> vrActivities = new java.util.ArrayList<>();
         try {
             Class<?> threadCls = Class.forName("android.app.ActivityThread");
@@ -321,12 +414,14 @@ public class VRLauncherModule extends ReactContextBaseJavaModule {
                 Object a = activityField.get(record);
                 if (!(a instanceof Activity)) continue;
                 Activity act = (Activity) a;
-                if (!isVRActivity(act)) continue;
+                if (!VRActivityRegistry.isVRActivity(act)) continue;
                 if (act.isDestroyed()) continue;
                 if (act.isFinishing() && !includeFinishing) continue;
                 vrActivities.add(act);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(MODULE_NAME, "Could not look up VRActivities through ActivityThread", t);
+        }
         return vrActivities;
     }
 
@@ -336,11 +431,11 @@ public class VRLauncherModule extends ReactContextBaseJavaModule {
      * (HybridSample, launchPanelModeInHome) returns through Home instead, handing
      * it the panel as a pending intent. A failure here leaves the plain finish.
      */
-    private static void launchPanelThroughHome(Activity from) {
+    private static boolean launchPanelThroughHome(Activity from) {
         try {
             Intent panel = from.getPackageManager()
                 .getLaunchIntentForPackage(from.getPackageName());
-            if (panel == null) return;
+            if (panel == null) return false;
             panel.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent pendingPanel = PendingIntent.getActivity(
                 from, 0, panel,
@@ -351,8 +446,35 @@ public class VRLauncherModule extends ReactContextBaseJavaModule {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("extra_launch_in_home_pending_intent", pendingPanel);
             from.startActivity(home);
+            return true;
         } catch (Throwable t) {
             Log.w(MODULE_NAME, "Could not return to the panel through Home", t);
+            return false;
+        }
+    }
+
+    /**
+     * Starts the app's panel activity itself, without the trip through Home: the
+     * activity of this app that was last in front before VRActivity, or the launch
+     * activity when none was seen. Where Horizon OS places the panel this way is not
+     * known here (see launchPanelThroughHome), which is why Home stays the default.
+     */
+    private static boolean startPanelDirectly(Activity from) {
+        try {
+            Intent panel = null;
+            Class<? extends Activity> panelClass = VRActivityRegistry.panelActivityClass();
+            if (panelClass != null) {
+                panel = new Intent(from, panelClass);
+            } else {
+                panel = from.getPackageManager().getLaunchIntentForPackage(from.getPackageName());
+            }
+            if (panel == null) return false;
+            panel.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            from.startActivity(panel);
+            return true;
+        } catch (Throwable t) {
+            Log.w(MODULE_NAME, "Could not start the panel activity directly", t);
+            return false;
         }
     }
 }

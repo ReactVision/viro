@@ -468,6 +468,8 @@ import {
 import type {
   VRModuleOpenXRType,
   ViroCaptureResult,
+  ViroExitVROptions,
+  ViroExitVRResult,
   ViroPassthroughStyle,
 } from "./components/Utilities/VRModuleOpenXR";
 import { StreamingAudioManager } from "./components/Utilities/StreamingAudioManager";
@@ -761,7 +763,13 @@ export {
   setInputTuning,
 };
 
-export type { VRModuleOpenXRType, ViroCaptureResult, ViroPassthroughStyle };
+export type {
+  VRModuleOpenXRType,
+  ViroCaptureResult,
+  ViroExitVROptions,
+  ViroExitVRResult,
+  ViroPassthroughStyle,
+};
 export type {
   ImmersiveSpaceStyle,
   ViroInputTuning,

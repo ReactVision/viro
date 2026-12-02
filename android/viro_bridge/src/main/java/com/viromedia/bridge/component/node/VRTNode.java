@@ -60,6 +60,7 @@ import com.viro.core.PhysicsShapeSphere;
 import com.viro.core.Vector;
 import com.viromedia.bridge.component.VRT3DSceneNavigator;
 import com.viromedia.bridge.component.VRTAnimatedComponent;
+import com.viromedia.bridge.component.VRTAnimationProps;
 import com.viromedia.bridge.component.VRTComponent;
 import com.viromedia.bridge.component.VRTLight;
 import com.viromedia.bridge.component.VRTManagedAnimation;
@@ -78,9 +79,7 @@ import com.viromedia.bridge.utility.ViroLog;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Objects;
 
 
 import static com.viromedia.bridge.component.node.VRTNodeManager.s2DUnitPer3DUnit;
@@ -354,8 +353,8 @@ public class VRTNode extends VRTComponent {
     private ComponentEventDelegate mComponentEventDelegate;
     private NodeTransformDelegate mTransformDelegate;
     protected NodeAnimation mNodeAnimation;
-    // The `animation` prop as last applied, to tell a changed prop from one sent again.
-    private HashMap<String, Object> mLastAnimationProp;
+    // The `animation` prop values last applied; see setAnimation.
+    private VRTAnimationProps mAppliedAnimationProps = null;
 
     // these are used to preserve the old 2D layout values which we'll store before and restore after
     // calling attemptRecalcLayout
@@ -975,25 +974,28 @@ public class VRTNode extends VRTComponent {
     }
 
     public void setAnimation(ReadableMap animation) {
-        HashMap<String, Object> incoming = animation != null ? animation.toHashMap() : null;
-        if (mNodeAnimation.isCommandOwned()) {
-            // A playAnimation or stopAnimation command holds until the prop changes. The prop
-            // can be set again unchanged on an update to the view, so compare by value.
-            if (Objects.equals(incoming, mLastAnimationProp)) {
-                return;
-            }
-            mNodeAnimation.releaseCommand();
+        if (mNodeAnimation == null) {
+            // Torn down.
+            return;
         }
-        mLastAnimationProp = incoming;
-
-        mNodeAnimation.parseFromMap(animation);
-
-        if (animation != null && animation.hasKey("name")) {
-            mNodeAnimation.setAnimationName(animation.getString("name"));
-        } else {
-            mNodeAnimation.setAnimationName(null);
+        // Under Fabric a parent re-render with a new but equal `animation` object applies
+        // the prop again. Nothing changed, so there is nothing to play, pause or restart.
+        // That also keeps a playAnimation or stopAnimation command in place: it holds until
+        // the prop's value changes, and the first value that differs ends it.
+        VRTAnimationProps props = VRTManagedAnimation.readProps(animation);
+        if (props.equals(mAppliedAnimationProps)) {
+            return;
         }
+        mAppliedAnimationProps = props;
+        mNodeAnimation.releaseCommand();
 
+        mNodeAnimation.applyProps(props);
+        mNodeAnimation.setAnimationName(props.name);
+        onAnimationPropChanged();
+    }
+
+    /** Called when the `animation` prop was set to different values. */
+    protected void onAnimationPropChanged() {
         mNodeAnimation.updateAnimation();
     }
 

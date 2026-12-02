@@ -30,7 +30,7 @@ describe("resolveShape", () => {
     }
   });
 
-  test("a box passes its half spans through untouched", () => {
+  test("a box passes its spans through untouched", () => {
     // Already scaled by physicsConfig; nothing here may scale them again.
     expect(resolveShape({ type: "Box", params: [1, 0.3, 2] })).toEqual({
       type: ViroPhysicsShapeType.Box,

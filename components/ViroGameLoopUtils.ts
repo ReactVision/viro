@@ -18,16 +18,16 @@
  * takes the react tag plus one parameter per arg (the interop layer prepends
  * the tag), and on Android VRTNodeManager reads args by index.
  *
- * On the web there are no view-manager commands. The transform writes go to the
- * node's setNativeProps; playAnimation and stopAnimation do nothing there yet
- * and warn once.
+ * On the web there are no view-manager commands. The calls go to the node's
+ * ref instead: the transform writes to its setNativeProps, playAnimation and
+ * stopAnimation to methods of the same names, which drive the web renderer as
+ * the `animation` prop does.
  *
  * Copyright © 2026 ReactVision. All rights reserved.
  */
 
 import { findNodeHandle, Platform, UIManager } from "react-native";
 import type React from "react";
-import { warnUnsupported } from "./Utilities/ViroUnsupported";
 
 /**
  * The command names, as the native managers declare them. Adding one here means
@@ -89,7 +89,11 @@ const isWeb = Platform.OS === "web";
 // On the web a Viro node's ref is its own handle, not a native view, and
 // react-native-web's findNodeHandle throws.
 const webNode = (nodeRef: React.RefObject<any>) =>
-  nodeRef.current as { setNativeProps?: (props: object) => void } | null;
+  nodeRef.current as {
+    setNativeProps?: (props: object) => void;
+    playAnimation?: (name: string, options?: PlayAnimationOptions) => void;
+    stopAnimation?: (options?: StopAnimationOptions) => void;
+  } | null;
 
 const finite = (value: number | undefined, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -154,8 +158,8 @@ export const ViroGameLoopUtils = {
    * `name` resolves as the prop's `name` does: a clip in the node's own model
    * (a glTF or FBX animation, on Viro3DObject) first, then a name registered
    * with ViroAnimations.registerAnimations. An unknown name is a warning in the
-   * native log and leaves the node as it was; a model's clips are known once it
-   * has loaded (onLoadEnd).
+   * native log (the console on the web) and leaves the node as it was; a
+   * model's clips are known once it has loaded (onLoadEnd).
    *
    * Playing a different clip replaces the one running, from the pose that one
    * had reached.
@@ -166,24 +170,21 @@ export const ViroGameLoopUtils = {
    * wins. The prop's onStart and onFinish are not called for a clip a command
    * played.
    *
-   * A call for a node that is not mounted is dropped. Not supported on the web
-   * yet: it does nothing there and warns once.
+   * A call for a node that is not mounted is dropped. On the web `duration`
+   * applies to a ViroAnimations animation only: the web renderer plays a
+   * model's own clip at its own length.
    */
   playAnimation(
     nodeRef: React.RefObject<any>,
     name: string,
     options?: PlayAnimationOptions
   ): void {
-    if (isWeb) {
-      warnUnsupported(
-        "ViroGameLoopUtils.playAnimation",
-        "the web",
-        "Use the animation prop there."
-      );
-      return;
-    }
     if (typeof name !== "string" || name.length === 0) {
       console.warn("[Viro] ViroGameLoopUtils.playAnimation needs an animation name.");
+      return;
+    }
+    if (isWeb) {
+      webNode(nodeRef)?.playAnimation?.(name, options);
       return;
     }
     const handle = findNodeHandle(nodeRef.current);
@@ -209,11 +210,7 @@ export const ViroGameLoopUtils = {
     options?: StopAnimationOptions
   ): void {
     if (isWeb) {
-      warnUnsupported(
-        "ViroGameLoopUtils.stopAnimation",
-        "the web",
-        "Use the animation prop there."
-      );
+      webNode(nodeRef)?.stopAnimation?.(options);
       return;
     }
     const handle = findNodeHandle(nodeRef.current);

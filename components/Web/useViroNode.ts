@@ -22,7 +22,7 @@ import {
   createMaterialFromRegistry,
   createOwnMaterial,
 } from "./viroMaterialRegistry";
-import { useViroAnimation, type ViroAnimationProp } from "./useViroAnimation";
+import { useViroAnimation, type ViroAnimationCommands, type ViroAnimationProp } from "./useViroAnimation";
 import { applyPhysicsBody, clearPhysicsBody, offsetImpulse, type ViroPhysicsBodyProp } from "./viroPhysicsBody";
 import { excerpt, warnOnce } from "./viroWarnOnce";
 import { registerCollisionBody } from "./viroCollisions";
@@ -95,7 +95,7 @@ export type ViroWebNodeHandle = {
   getMorphTargets(): Promise<{ targets: string[] }>;
   /** Applies position, rotation, scale, opacity and visible until the props next change them. */
   setNativeProps(nativeProps: Partial<ViroWebNodeProps>): void;
-};
+} & ViroAnimationCommands;
 
 type ViroFuseProp = (() => void) | ((source: number) => void) | { callback: (source: number) => void; timeToFuse?: number };
 
@@ -808,6 +808,9 @@ export function useViroNode(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node, wantsTransform]);
 
+  // Set by useViroAnimation below, which stays last so its effects run after the
+  // transform props are applied.
+  const animationCommandsRef = useRef<ViroAnimationCommands | null>(null);
   const vec = (v: number[] | undefined): Vec3 => [v?.[0] ?? 0, v?.[1] ?? 0, v?.[2] ?? 0];
   useImperativeHandle(
     props.ref,
@@ -830,6 +833,8 @@ export function useViroNode(
         return { boundingBox };
       },
       getMorphTargets: async () => ({ targets: scene.getMorphTargetKeys(node) }),
+      playAnimation: (name, options) => animationCommandsRef.current?.playAnimation(name, options),
+      stopAnimation: (options) => animationCommandsRef.current?.stopAnimation(options),
       setNativeProps: (nativeProps) => {
         const { position: p, rotation: r, scale: sc, opacity: o, visible: v, ...rest } = nativeProps;
         if (p) scene.setNodePosition(node, p[0], p[1], p[2]);
@@ -854,8 +859,9 @@ export function useViroNode(
     [node],
   );
 
-  // Animation (declarative ViroAnimation or model animation).
-  useViroAnimation(
+  // Animation (declarative ViroAnimation or model animation), from the prop or
+  // from ViroGameLoopUtils through the ref above.
+  animationCommandsRef.current = useViroAnimation(
     node,
     props.animation,
     { position: [px, py, pz], rotation: [rx, ry, rz], scale: [sx, sy, sz], opacity },

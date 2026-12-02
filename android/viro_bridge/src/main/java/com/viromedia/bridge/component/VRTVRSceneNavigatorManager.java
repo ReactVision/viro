@@ -108,6 +108,11 @@ public class VRTVRSceneNavigatorManager extends VRTViroViewGroupManager<VRTVRSce
         navigator.setHasOnExitViroCallback(hasOnExitViroCallback);
     }
 
+    @ReactProp(name = "hasOnHandUpdateCallback", defaultBoolean = false)
+    public void setHasOnHandUpdateCallback(VRTVRSceneNavigator navigator, boolean hasCallback) {
+        navigator.setHasOnHandUpdateCallback(hasCallback);
+    }
+
     @ReactProp(name = "passthroughEnabled", defaultBoolean = false)
     public void setPassthroughEnabled(VRTVRSceneNavigator navigator, boolean enabled) {
         navigator.setPassthroughEnabled(enabled);

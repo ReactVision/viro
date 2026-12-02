@@ -72,6 +72,17 @@ describe("playSoundOneShot", () => {
     await expect(play("pop", [0, 0, 0])).resolves.toBe(false);
 
     expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).not.toMatch(/Android/);
+    warn.mockRestore();
+  });
+
+  it("does not warn where the native module plays it", async () => {
+    mockPlayOneShot.mockResolvedValue(true);
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+
+    await expect(load()("pop", null, { volume: 0.2 })).resolves.toBe(true);
+
+    expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
 });

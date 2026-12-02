@@ -166,6 +166,9 @@ function ValidationScene() {
   );
 }
 
+// onHandUpdate arrives up to 30 times a second; the log line is once a second.
+const handUpdates = { count: 0, loggedAt: 0 };
+
 export function QuestInputValidation() {
   return (
     <ViroXRSceneNavigator
@@ -175,8 +178,23 @@ export function QuestInputValidation() {
       handOcclusion
       onHandUpdate={(event) => {
         const { left, right } = event.nativeEvent;
-        if (Math.random() < 0.01) {
-          console.log(TAG, "onHandUpdate left", left != null, "right", right != null);
+        handUpdates.count++;
+        // Once a second, and at once when neither hand is tracked any longer.
+        const now = Date.now();
+        if (now - handUpdates.loggedAt >= 1000 || (left == null && right == null)) {
+          console.log(
+            TAG,
+            "onHandUpdate left",
+            left != null,
+            "right",
+            right != null,
+            "updates/s",
+            Math.round((handUpdates.count * 1000) / Math.max(1, now - handUpdates.loggedAt)),
+            "right index tip",
+            right?.indexTip.position.map((v) => v.toFixed(2)).join(", ")
+          );
+          handUpdates.count = 0;
+          handUpdates.loggedAt = now;
         }
       }}
     />

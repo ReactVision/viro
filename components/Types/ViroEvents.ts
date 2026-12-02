@@ -223,7 +223,11 @@ export type ViroHandPinchEvent = {
   pinchStrength: number;
 };
 
-/** Per-frame skeletal hand data dispatched via onHandUpdate. null when hand is not tracked. */
+/**
+ * Skeletal hand data dispatched via onHandUpdate (Meta Quest), up to 30 times a
+ * second. Positions are in metres in scene coordinates. null when the hand is
+ * not tracked.
+ */
 export type ViroHandUpdateEvent = {
   left: ViroHandJoints | null;
   right: ViroHandJoints | null;

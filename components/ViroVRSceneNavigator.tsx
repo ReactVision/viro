@@ -32,6 +32,10 @@ import {
   ViroSceneDictionary,
 } from "./Types/ViroUtils";
 import { withoutRootTag } from "./Utilities/ViroAppProps";
+import {
+  unpackHandUpdate,
+  ViroHandUpdateNativeEvent,
+} from "./Utilities/ViroHandUpdate";
 import { isVisionOS } from "./Utilities/ViroPlatform";
 import { warnUnsupported } from "./Utilities/ViroUnsupported";
 import { VRCapture } from "./Utilities/VRModuleOpenXR";
@@ -135,8 +139,10 @@ type Props = ViewProps & {
   handOcclusionInflateMm?: number;
 
   /**
-   * Per-frame skeletal hand joint data. Fires at display refresh rate (72/90 Hz).
-   * null for a hand means it is not currently tracked.
+   * Meta Quest: where the joints of both hands are, in metres in scene
+   * coordinates, with each joint's radius. Up to 30 times a second while
+   * either hand is tracked, and once when neither is any longer. A hand that is
+   * not tracked is null. Nothing is computed or sent while the prop is unset.
    */
   onHandUpdate?: (event: NativeSyntheticEvent<ViroHandUpdateEvent>) => void;
 };
@@ -169,6 +175,21 @@ export class ViroVRSceneNavigator extends React.Component<Props, State> {
    */
   _onExitViro = (_event: NativeSyntheticEvent<ViroExitViroEvent>) => {
     this.props.onExitViro && this.props.onExitViro();
+  };
+
+  /**
+   * The bridge sends each hand as a flat array (see ViroHandUpdate.ts); the
+   * handler gets the joints by name.
+   */
+  _onHandUpdate = (event: NativeSyntheticEvent<ViroHandUpdateNativeEvent>) => {
+    const onHandUpdate = this.props.onHandUpdate;
+    if (!onHandUpdate) {
+      return;
+    }
+    onHandUpdate({
+      ...event,
+      nativeEvent: unpackHandUpdate(event.nativeEvent),
+    } as NativeSyntheticEvent<ViroHandUpdateEvent>);
   };
 
   constructor(props: Props) {
@@ -645,7 +666,10 @@ export class ViroVRSceneNavigator extends React.Component<Props, State> {
           hasOnExitViroCallback={this.props.onExitViro != undefined}
           onExitViro={this._onExitViro}
           onHandUpdate={undefined}
-          onHandUpdateViro={this.props.onHandUpdate}
+          hasOnHandUpdateCallback={this.props.onHandUpdate != undefined}
+          onHandUpdateViro={
+            this.props.onHandUpdate ? this._onHandUpdate : undefined
+          }
         >
           {items}
         </VRTVRSceneNavigator>
@@ -688,6 +712,7 @@ var VRTVRSceneNavigator = requireNativeComponent<any>(
       onExitViro: true,
       hasOnExitViroCallback: true,
       onHandUpdateViro: true,
+      hasOnHandUpdateCallback: true,
     },
   }
 );

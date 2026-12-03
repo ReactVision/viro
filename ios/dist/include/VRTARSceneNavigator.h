@@ -63,6 +63,8 @@
 @property (nonatomic, assign) BOOL worldMeshEnabled;
 @property (nonatomic, copy, nullable) NSDictionary *worldMeshConfig;
 @property (nonatomic, copy, nullable) RCTDirectEventBlock onWorldMeshUpdated;
+// The AR session could not start: { error, message }, with the error names Android uses.
+@property (nonatomic, copy, nullable) RCTDirectEventBlock onARSessionError;
 
 - (instancetype)initWithBridge:(RCTBridge *)bridge;
 - (void)insertReactSubview:(UIView *)subview atIndex:(NSInteger)atIndex;
@@ -120,11 +122,17 @@ typedef void (^CloudAnchorResolveCompletionHandler)(BOOL success,
 typedef void (^RecordingStartCompletionHandler)(BOOL success,
                                                  NSString * _Nullable error);
 
-// depth also records the device's depth; it only takes effect if depthCaptureEnabled
-// was on before the recording started.
+// options (ViroRecordingOptions): depth also records the device's depth (only when
+// depthCaptureEnabled was on before the recording started); maxExposure (seconds),
+// torch, codec ("h264" or "hevc"), bitrate (bits per second) and stills.
 - (void)startRecording:(NSString *)outputDir
-                 depth:(BOOL)depth
+               options:(NSDictionary * _Nullable)options
       completionHandler:(RecordingStartCompletionHandler)completionHandler;
+
+// The camera's conditions for a scan at the last frame (ViroCaptureConditions):
+// valid, exposureSec, iso, lightIntensity, lightUnit, trackingNormal,
+// angularSpeedDegPerSec, predictedBlurPx and dark; unknown values are left out.
+- (NSDictionary * _Nonnull)captureConditions;
 
 // Called once video.mp4, session.jsonl and any depth files are complete, with
 // success, error, durationSec, frames, depthFrames, gpsFixes and bytes (left
@@ -349,6 +357,7 @@ typedef void (^GeospatialAnchorCompletionHandler)(BOOL success,
 // Get the fraction of pixels for each semantic label
 // Returns a dictionary with label names (sky, building, etc.) as keys
 - (NSDictionary *)getSemanticLabelFractions;
+- (NSDictionary *)getDepthMap;
 
 // Get the fraction of pixels for a specific semantic label
 // @param label The semantic label name (e.g., "sky", "building", "road")

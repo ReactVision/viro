@@ -29,6 +29,7 @@
 
 #include <vector>
 #include "VRODefines.h"
+#include "VROVector3f.h"
 #include "VROSoundData.h"
 #include "VROVertexBuffer.h"
 
@@ -52,6 +53,7 @@ class VROImagePostProcess;
 class VROFrameScheduler;
 
 enum class VROSoundType;
+enum class VROSoundRolloffModel;
 enum class VROTextureType;
 enum class VROTextureFormat;
 enum class VROTextureInternalFormat;
@@ -294,6 +296,17 @@ public:
     virtual std::shared_ptr<VROVideoTextureCache> newVideoTextureCache() = 0;
     virtual std::shared_ptr<VROSound> newSound(std::shared_ptr<VROSoundData> data, VROSoundType type) = 0;
     virtual std::shared_ptr<VROSound> newSound(std::string resource, VROResourceType resourceType, VROSoundType type) = 0;
+    /*
+     Play a loaded clip once, with no sound object to keep or dispose: Spatial at the
+     given world position, Normal head-locked. Returns false where the platform's
+     audio has no such path, in which case nothing is played.
+     */
+    virtual bool playSoundOneShot(std::shared_ptr<VROSoundData> data, VROSoundType type,
+                                  VROVector3f position, float volume,
+                                  VROSoundRolloffModel rolloffModel,
+                                  float minDistance, float maxDistance) {
+        return false;
+    }
     virtual std::shared_ptr<VROAudioPlayer> newAudioPlayer(std::shared_ptr<VROSoundData> data) = 0;
     virtual std::shared_ptr<VROAudioPlayer> newAudioPlayer(std::string path, bool isLocal) = 0;
     /*

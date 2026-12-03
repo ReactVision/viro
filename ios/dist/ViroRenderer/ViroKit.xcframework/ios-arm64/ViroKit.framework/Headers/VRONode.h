@@ -696,6 +696,39 @@ public:
      */
     std::set<std::shared_ptr<VROMorpher>> getMorphers(bool recursive);
 
+#pragma mark - Rest Pose
+
+    /*
+     The rest pose is the pose a node goes back to when an animation is reset rather than
+     left where it stopped: its position, rotation and scale, the weights of its geometry's
+     morph targets and the transforms of its geometry's skeleton.
+
+     captureRestPose() records the node's current position, rotation and scale as its rest
+     transform, and the current morph weights and bone transforms as theirs. Model loaders
+     capture every node they build before any animation runs, so a model rests in the pose
+     it loaded in (for a skinned model, its bind pose). Recursive captures the subtree too.
+
+     resetToRestPose() puts the node back in that pose at once, without animating: the rest
+     transform if one was captured, then the morph weights and bones of its geometry, then
+     every child that has a rest transform of its own, recursively. A child without one is
+     content this node does not own (another component mounted under it, say) and is left
+     alone, with its subtree. Morph weights the app set itself are part of the rest pose
+     (see VROMorpher::captureRestWeights), and a skeleton nobody captured rests in its bind
+     pose.
+
+     Run the reset on the rendering thread, after any animation driving the node has been
+     terminated: an animation still running writes over the reset on its next frame.
+
+     clearRestPose() forgets this node's rest transform (not its children's), so a reset no
+     longer moves it.
+     */
+    void captureRestPose(bool recursive);
+    void resetToRestPose();
+    void clearRestPose();
+    bool hasRestPose() const {
+        return (bool) _restPose;
+    }
+
 #pragma mark - Events
     
     std::vector<VROHitTestResult> hitTest(const VROCamera &camera, VROVector3f origin, VROVector3f ray,
@@ -882,6 +915,17 @@ private:
      */
     VROQuaternion _rotation;
     VROVector3f _euler;
+
+    /*
+     The transform resetToRestPose() returns this node to, when captured.
+     */
+    struct VRONodeRestPose {
+        VROVector3f position;
+        VROVector3f scale;
+        VROQuaternion rotation;
+        VROVector3f euler;
+    };
+    std::experimental::optional<VRONodeRestPose> _restPose;
     
     /*
      Pivots define the center of the rotation and scale operations. 

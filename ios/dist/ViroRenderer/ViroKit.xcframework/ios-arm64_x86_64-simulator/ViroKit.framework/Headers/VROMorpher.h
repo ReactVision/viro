@@ -146,7 +146,27 @@ public:
      Sets the weight of a VROMorphTarget in this VROMorpher, matching the given key.
      */
     void setWeightForTarget(std::string key, float weight, bool animate = true);
+
+    /*
+     Returns the weight a VROMorphTarget currently shows, or 0 for an unknown key.
+     */
+    float getWeightForTarget(std::string key);
+
+    /*
+     Rest weights are the weights the targets return to on resetToRestWeights(). A target's
+     rest weight starts as the weight it was added with, and follows every weight set with
+     animate = true (the path an app's own morph weights take). Weights set with
+     animate = false, which is how keyframe animations drive morphs, leave it alone.
+     captureRestWeights() records the weights shown now as the rest weights.
+     */
+    void captureRestWeights();
+    void resetToRestWeights();
 private:
+
+    /*
+     Rest weight of each target, by key. See captureRestWeights().
+     */
+    std::map<std::string, float> _restWeights;
 
     /*
      The base set of geometry upon which to apply additional weighted VROMorphTargets.

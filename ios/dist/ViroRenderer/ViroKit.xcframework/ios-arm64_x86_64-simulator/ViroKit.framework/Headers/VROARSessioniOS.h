@@ -32,6 +32,7 @@
 #include "VROARSessionRecorderIOS.h"
 #include "VROViewport.h"
 #include <ARKit/ARKit.h>
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -269,6 +270,7 @@ public:
     using VROARSession::stopRecording;
     void stopRecording(std::function<void(const VROARRecordingResult &result)> onStopped) override;
     VROARRecordingStatus getRecordingStatus() const override;
+    VROARCaptureConditions getCaptureConditions() const override;
 
     /*
      Internal methods.
@@ -305,6 +307,37 @@ private:
     ARConfiguration *_sessionConfiguration;
     VROARKitSessionDelegate *_delegateAR;
     std::unique_ptr<VROARSessionRecorderIOS> _recorder;
+
+    /*
+     Capture conditions (exposure, light, tracking, turning speed), updated every
+     frame on the AR thread and read from any thread.
+     */
+    VROARCaptureMonitor _captureMonitor;
+    mutable std::mutex _captureMutex;
+
+    /*
+     The recording's exposure cap and torch were set on the camera, and must be
+     reset when it stops.
+     */
+    bool _captureSettingsApplied = false;
+
+    /*
+     High-resolution stills while recording: one in flight at a time, the next once
+     the camera has moved or turned enough since the last.
+     */
+    std::atomic<bool> _stillInFlight{false};
+    bool _hasLastStill = false;
+    VROMatrix4f _lastStillTransform;
+    double _lastStillTime = 0;
+
+    /*
+     Sets (or, with 0 and false, resets) the primary camera's exposure cap and
+     torch through ARKit's configurable capture device. iOS 16 and later.
+     */
+    void applyCaptureSettings(double maxExposureSeconds, bool torch);
+    double currentISO() const;
+    void updateCaptureConditions(ARFrame *frame, double iso);
+    void maybeCaptureStill(ARFrame *frame);
 
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110300
     NSMutableSet<ARReferenceImage *> *_arKitImageDetectionSet;

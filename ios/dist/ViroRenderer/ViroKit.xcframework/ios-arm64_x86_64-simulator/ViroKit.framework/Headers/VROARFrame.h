@@ -33,6 +33,7 @@
 
 #include <memory>
 #include <vector>
+#include <string>
 #include <set>
 #include "VROVector3f.h"
 
@@ -43,6 +44,29 @@ class VROARDepthMesh;
 class VROTexture;
 enum class VROARHitTestResultType;
 enum class VROCameraOrientation;
+
+/*
+ A CPU copy of a frame's whole depth map, for apps that read depth themselves.
+ Pixels are row-major in the depth image's own axes (+X along a row, +Y down
+ the image), which cover the same field of view as the camera image.
+ */
+struct VROARDepthMap {
+    int width = 0;
+    int height = 0;
+    std::vector<float> depth;       // metres along the optical axis; 0 = no estimate
+
+    int confidenceWidth = 0;
+    int confidenceHeight = 0;
+    std::vector<float> confidence;  // [0, 1]; empty when the source gives none
+
+    std::string source;             // "lidar", "monocular" or "arcore"
+
+    // Pinhole intrinsics scaled to the depth image; 0 when unknown.
+    float fx = 0, fy = 0, cx = 0, cy = 0;
+
+    // Camera pose (GL axes: +Y up, -Z forward) of the image the depth belongs to.
+    VROMatrix4f cameraToWorld;
+};
 
 /*
  The continual output of a VROARSession. These frames contain the current camera
@@ -220,6 +244,12 @@ public:
     virtual VROMatrix4f getDepthDebugTextureTransform() const {
         return VROMatrix4f::identity();
     }
+
+    /*
+     Copies the whole depth map, and its confidence when there is one, into
+     out. Returns false when the frame has no depth.
+     */
+    virtual bool getDepthMap(VROARDepthMap *out) { return false; }
 
     // ========================================================================
     // Scene Semantics API

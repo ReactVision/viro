@@ -71,7 +71,20 @@ public:
      are always in ARKit's own (unrotated) camera-image space, matching what
      a consumer needs to reproject.
      */
-    void recordFrame(ARFrame *frame);
+    void recordFrame(ARFrame *frame, double iso = -1);
+
+    /*
+     A high-resolution still from ARSession's captureHighResolutionFrame, written
+     as stills/still_NNNNNN.jpg with a `still` line carrying its own pose and
+     intrinsics (sensor-native orientation, like the video). JPEG encoding runs off
+     the calling thread. No-op unless recording with VROARRecordingConfig::stills.
+     */
+    void recordStill(ARFrame *frame);
+
+    /*
+     Whether this recording asked for stills and the OS can take them.
+     */
+    bool isRecordingStills() const { return _stillsRequested; }
 
     /*
      A GPS/heading fix to attach to the next `pose` line recordFrame() writes,
@@ -155,6 +168,19 @@ private:
     std::atomic<int> _depthWritten;
     std::atomic<int64_t> _depthBytes;
 
+    // --- Capture settings (VROARRecordingConfig), written into the header ---
+    double _maxExposureSeconds;
+    bool _torch;
+    bool _hevc;          // HEVC asked for and the device has an encoder; H.264 otherwise
+    int _bitrate;
+
+    // --- Stills (captureHighResolutionFrame, iOS 16+) ---
+    bool _stillsRequested;
+    dispatch_queue_t _stillQueue;   // JPEG encoding and `still` lines
+    std::atomic<int> _stillPending; // handed to _stillQueue, not yet written
+    std::atomic<int> _stillCount;
+    std::atomic<int> _stillWritten; // stills whose JPEG and `still` line were written
+
     // --- Raw IMU tap (independent of ARKit; CMMotionManager's raw, un-fused
     // accelerometer/gyro APIs, not the fused CMDeviceMotion path) ---
     CMMotionManager *_motionManager;
@@ -201,7 +227,7 @@ private:
 
     void writeHeaderIfNeeded(ARFrame *frame);
     void writeImuLine(double tSec, double ax, double ay, double az, double gx, double gy, double gz);
-    void writePoseLine(ARFrame *frame);
+    void writePoseLine(ARFrame *frame, double iso);
     void recordDepth(ARFrame *frame);
     void flushBufferedLinesSorted();
     void closeSidecar();

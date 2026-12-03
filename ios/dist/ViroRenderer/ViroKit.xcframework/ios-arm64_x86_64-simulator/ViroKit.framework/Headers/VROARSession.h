@@ -37,6 +37,7 @@
 #include "VROARImageDatabase.h"
 #include "VROGeospatial.h"
 #include "VROSemantics.h"
+#include "VROARCaptureConditions.h"
 
 class VROARAnchor;
 class VROGeospatialAnchor;
@@ -147,6 +148,40 @@ struct VROARRecordingConfig {
      VROARSession::setDepthCaptureEnabled().
      */
     bool depth = false;
+
+    /*
+     Longest sensor exposure while recording, in seconds; 0 leaves the camera's
+     own choice. In low light the camera exposes up to a whole frame (1/30 s), and
+     turning the phone then smears every photo; a cap of 1/60 s halves that blur
+     for more noise, which ViroScan can filter. iOS 16 and later; Android cannot
+     set ARCore's exposure and ignores it.
+     */
+    double maxExposureSeconds = 0;
+
+    /*
+     Turn the torch on while recording. It lights only a few metres and moves with
+     the phone, which changes the shading between photos, so it helps close-up
+     scans in the dark and hurts wide ones.
+     */
+    bool torch = false;
+
+    /*
+     Encode video.mp4 as HEVC instead of H.264, where the device has an HEVC
+     encoder; noisy low-light video keeps more detail at the same bitrate.
+     */
+    bool hevc = false;
+
+    /*
+     Video bitrate in bits per second; 0 keeps the default (11 Mbps).
+     */
+    int bitrate = 0;
+
+    /*
+     Also capture high-resolution stills while the camera moves (stills/ and
+     `still` lines in session.jsonl), which ViroScan prefers to video frames for
+     photogrammetry. iOS 16 and later; ignored elsewhere.
+     */
+    bool stills = false;
 };
 
 /*
@@ -160,6 +195,7 @@ struct VROARRecordingResult {
     int frames = 0;           // Camera frames, one `pose` line each
     int depthFrames = 0;      // `depth` lines (PNG pairs) written
     int gpsFixes = 0;         // `pose` lines carrying a `gps` object
+    int stills = 0;           // High-resolution stills written under stills/
     int64_t bytes = -1;       // Size of every file written; < 0 when unknown
 };
 
@@ -1039,6 +1075,15 @@ public:
     /*
      The current recording state. See VROARRecordingStatus.
      */
+    /*
+     The camera's conditions for a scan at the last frame: exposure, light,
+     tracking, turning speed and the motion blur it gives. Updated every frame,
+     recording or not. See VROARCaptureConditions.
+     */
+    virtual VROARCaptureConditions getCaptureConditions() const {
+        return VROARCaptureConditions();
+    }
+
     virtual VROARRecordingStatus getRecordingStatus() const {
         return VROARRecordingStatus::Unsupported;
     }

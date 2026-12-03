@@ -19,7 +19,7 @@ import {
   ViroARAnchorUpdatedEvent,
 } from "../Types/ViroEvents";
 import { ViroBase } from "../ViroBase";
-import { isQuest, isVisionOS } from "../Utilities/ViroPlatform";
+import { isVisionOS } from "../Utilities/ViroPlatform";
 import { warnUnsupported } from "../Utilities/ViroUnsupported";
 
 /**
@@ -55,10 +55,9 @@ export class ViroARImageMarker extends ViroBase<{}> {
       warnUnsupported("ViroARImageMarker", "Apple Vision Pro", "Image tracking comes from the AR subsystem, which visionOS does not carry.");
       return null;
     }
-    if (isQuest) {
-      console.warn("[Viro] ViroARImageMarker is not supported on Quest and will not render.");
-      return null;
-    }
+    // On Quest the target is searched for in the passthrough camera's frames (Quest 3 / 3S,
+    // Horizon OS v74+, with CAMERA and horizonos.permission.HEADSET_CAMERA granted), in a
+    // mixed-reality scene rooted in ViroARScene.
     // Uncomment this line to check for misnamed props
     //checkMisnamedProps("ViroARImageMarker", this.props);
 

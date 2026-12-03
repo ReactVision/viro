@@ -13,7 +13,9 @@
 
 import { ViroAnchor, ViroPlaneUpdatedMap } from "../Types/ViroEvents";
 import * as React from "react";
-import { isQuest } from "../Utilities/ViroPlatform";
+import { isQuest, isWeb } from "../Utilities/ViroPlatform";
+import { warnOnce } from "../Web/viroWarnOnce";
+import { onNextSceneAnchorReport } from "../Web/viroAnchorReports";
 import { ViroMaterials } from "../Material/ViroMaterials";
 import { ViroNode } from "../ViroNode";
 import { ViroQuad } from "../ViroQuad";
@@ -265,6 +267,42 @@ export class ViroARPlaneSelector extends React.Component<Props, State> {
     planes: new Map<string, ViroAnchor>(),
   };
 
+  _noPlaneTimer: ReturnType<typeof setTimeout> | null = null;
+  _stopWaitingForReport: (() => void) | null = null;
+
+  componentDidMount() {
+    // Web only, where the scene's reports are visible here. The clock starts at
+    // the scene's first report after mount, so a session that has not started
+    // yet, or a selector mounted after the planes were found, stays quiet.
+    if (!isWeb) return;
+    this._stopWaitingForReport = onNextSceneAnchorReport(() => {
+      this._stopWaitingForReport = null;
+      this._noPlaneTimer = setTimeout(() => {
+        this._noPlaneTimer = null;
+        warnOnce(
+          "ViroARPlaneSelector no plane",
+          "The AR scene reported planes, but ViroARPlaneSelector received none of them within 3 s: the scene's " +
+            "onAnchorFound, onAnchorUpdated and onAnchorRemoved are not forwarded to it. Pass them to its " +
+            "handleAnchorFound, handleAnchorUpdated and handleAnchorRemoved through a ref. Until then no plane " +
+            "is offered and nothing is placed.",
+        );
+      }, 3000);
+    });
+  }
+
+  componentWillUnmount() {
+    this._stopNoPlaneWarning();
+  }
+
+  // Any forwarded call shows the selector is wired.
+  _stopNoPlaneWarning() {
+    this._stopWaitingForReport?.();
+    this._stopWaitingForReport = null;
+    if (this._noPlaneTimer === null) return;
+    clearTimeout(this._noPlaneTimer);
+    this._noPlaneTimer = null;
+  }
+
   // ---------------------------------------------------------------------------
   // Public API — forward ViroARScene anchor events to these via ref
   // ---------------------------------------------------------------------------
@@ -279,6 +317,7 @@ export class ViroARPlaneSelector extends React.Component<Props, State> {
    *   `onAnchorFound={(a) => selectorRef.current?.handleAnchorFound(a)}`
    */
   handleAnchorFound = (anchor: ViroAnchor): void => {
+    this._stopNoPlaneWarning();
     if (anchor.type !== "plane") return;
     if (!this._passesAlignmentFilter(anchor)) return;
 
@@ -305,6 +344,7 @@ export class ViroARPlaneSelector extends React.Component<Props, State> {
    *   `onAnchorUpdated={(a) => selectorRef.current?.handleAnchorUpdated(a)}`
    */
   handleAnchorUpdated = (anchor: ViroAnchor): void => {
+    this._stopNoPlaneWarning();
     if (anchor.type !== "plane") return;
     this.setState((prev) => {
       if (!prev.planes.has(anchor.anchorId)) return null;
@@ -326,6 +366,7 @@ export class ViroARPlaneSelector extends React.Component<Props, State> {
    *   `onAnchorRemoved={(a) => a && selectorRef.current?.handleAnchorRemoved(a)}`
    */
   handleAnchorRemoved = (anchor: ViroAnchor): void => {
+    this._stopNoPlaneWarning();
     if (!anchor?.anchorId) return;
     const { anchorId } = anchor;
     this.setState((prev) => {

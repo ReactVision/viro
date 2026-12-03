@@ -78,6 +78,7 @@ public:
     bool hasDepthData() const override;
     int getDepthImageWidth() const override;
     int getDepthImageHeight() const override;
+    bool getDepthMap(VROARDepthMap *out) override;
 
     /*
      Returns true if native LiDAR depth is available from ARKit.

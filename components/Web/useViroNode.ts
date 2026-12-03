@@ -22,8 +22,9 @@ import {
   createMaterialFromRegistry,
   createOwnMaterial,
 } from "./viroMaterialRegistry";
-import { useViroAnimation, type ViroAnimationProp } from "./useViroAnimation";
-import { applyPhysicsBody, offsetImpulse, type ViroPhysicsBodyProp } from "./viroPhysicsBody";
+import { useViroAnimation, type ViroAnimationCommands, type ViroAnimationProp } from "./useViroAnimation";
+import { applyPhysicsBody, clearPhysicsBody, offsetImpulse, type ViroPhysicsBodyProp } from "./viroPhysicsBody";
+import { excerpt, warnOnce } from "./viroWarnOnce";
 import { registerCollisionBody } from "./viroCollisions";
 import { conjugateQuat, quatFromEulerDegrees, rotateByQuaternion } from "./viroMath";
 import {
@@ -94,7 +95,7 @@ export type ViroWebNodeHandle = {
   getMorphTargets(): Promise<{ targets: string[] }>;
   /** Applies position, rotation, scale, opacity and visible until the props next change them. */
   setNativeProps(nativeProps: Partial<ViroWebNodeProps>): void;
-};
+} & ViroAnimationCommands;
 
 type ViroFuseProp = (() => void) | ((source: number) => void) | { callback: (source: number) => void; timeToFuse?: number };
 
@@ -394,7 +395,11 @@ export function useViroNode(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geometryKey]);
 
-  // Transform + visibility props.
+  // Transform + visibility props. Checked before the destructuring, which
+  // throws on a value that is not iterable.
+  useTransformCheck(props.position, "position", props.viroTag);
+  useTransformCheck(props.rotation, "rotation", props.viroTag);
+  useTransformCheck(props.scale, "scale", props.viroTag);
   const [px, py, pz] = props.position ?? [0, 0, 0];
   const [rx, ry, rz] = props.rotation ?? [0, 0, 0];
   const [sx, sy, sz] = props.scale ?? [1, 1, 1];
@@ -434,6 +439,8 @@ export function useViroNode(
     scene.setNodeSelectable(node, selectable);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node, selectable]);
+  useTransformCheck(props.rotationPivot, "rotationPivot", props.viroTag);
+  useTransformCheck(props.scalePivot, "scalePivot", props.viroTag);
   useNodePivot(scene, node, props.rotationPivot, "rotation");
   useNodePivot(scene, node, props.scalePivot, "scale");
   const highAccuracy = !!(props.highAccuracyEvents ?? props.highAccuracyGaze);
@@ -457,6 +464,7 @@ export function useViroNode(
   // does, and let go with the velocity of its last ~80 ms, so it can be thrown.
   const bodyKeyRef = useRef("");
   const heldRef = useRef(false);
+  const viroTagOf = () => propsRef.current.viroTag;
   const startDrag = (hit: number[]) => {
     const p = propsRef.current;
     const view = cameraView(scene);
@@ -489,7 +497,7 @@ export function useViroNode(
     const body = p.physicsBody;
     const thrown = !!body && body.enabled !== false && (body.type ?? "").toLowerCase() === "dynamic";
     heldRef.current = thrown;
-    if (thrown) applyPhysicsBody(scene, node, { ...body, type: "Kinematic", instantVelocity: undefined }, bodyKeyRef.current);
+    if (thrown) applyPhysicsBody(scene, node, { ...body, type: "Kinematic", instantVelocity: undefined }, bodyKeyRef.current, viroTagOf);
     const samples: { t: number; p: Vec3 }[] = [{ t: performance.now(), p: nodeStart }];
     let pointer = screenPointOf(view, grab);
     let notified = nodeStart;
@@ -528,7 +536,7 @@ export function useViroNode(
       samples.push({ t: performance.now(), p: last.p });
       const now = propsRef.current.physicsBody;
       if (thrown && now && shownRef.current === true) {
-        applyPhysicsBody(scene, node, { ...now, instantVelocity: undefined }, bodyKeyRef.current);
+        applyPhysicsBody(scene, node, { ...now, instantVelocity: undefined }, bodyKeyRef.current, viroTagOf);
         scene.setPhysicsVelocity(node, releaseVelocity(samples), false);
       }
     };
@@ -752,7 +760,7 @@ export function useViroNode(
   useEffect(() => {
     if (!propsRef.current.physicsBody) launchedRef.current = "";
     if (!propsRef.current.physicsBody || shown !== true) {
-      scene.clearPhysicsBody(node);
+      clearPhysicsBody(scene, node);
       return;
     }
     const registration = registerCollisionBody(
@@ -771,9 +779,10 @@ export function useViroNode(
       node,
       heldRef.current ? { ...body, type: "Kinematic", instantVelocity: undefined } : body,
       registration.key,
+      viroTagOf,
     );
     return () => {
-      scene.clearPhysicsBody(node);
+      clearPhysicsBody(scene, node);
       registration.unregister();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -799,6 +808,9 @@ export function useViroNode(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node, wantsTransform]);
 
+  // Set by useViroAnimation below, which stays last so its effects run after the
+  // transform props are applied.
+  const animationCommandsRef = useRef<ViroAnimationCommands | null>(null);
   const vec = (v: number[] | undefined): Vec3 => [v?.[0] ?? 0, v?.[1] ?? 0, v?.[2] ?? 0];
   useImperativeHandle(
     props.ref,
@@ -821,6 +833,8 @@ export function useViroNode(
         return { boundingBox };
       },
       getMorphTargets: async () => ({ targets: scene.getMorphTargetKeys(node) }),
+      playAnimation: (name, options) => animationCommandsRef.current?.playAnimation(name, options),
+      stopAnimation: (options) => animationCommandsRef.current?.stopAnimation(options),
       setNativeProps: (nativeProps) => {
         const { position: p, rotation: r, scale: sc, opacity: o, visible: v, ...rest } = nativeProps;
         if (p) scene.setNodePosition(node, p[0], p[1], p[2]);
@@ -845,8 +859,9 @@ export function useViroNode(
     [node],
   );
 
-  // Animation (declarative ViroAnimation or model animation).
-  useViroAnimation(
+  // Animation (declarative ViroAnimation or model animation), from the prop or
+  // from ViroGameLoopUtils through the ref above.
+  animationCommandsRef.current = useViroAnimation(
     node,
     props.animation,
     { position: [px, py, pz], rotation: [rx, ry, rz], scale: [sx, sy, sz], opacity },
@@ -855,6 +870,21 @@ export function useViroNode(
   );
 
   return node;
+}
+
+// Once per prop name: the hook does not know which component it serves.
+function useTransformCheck(value: unknown, prop: string, viroTag: string | undefined): void {
+  const checkedRef = useRef<unknown>(undefined);
+  if (value === checkedRef.current) return;
+  checkedRef.current = value;
+  if (value == null) return;
+  if (Array.isArray(value) && value.length === 3 && value.every((c) => typeof c === "number" && Number.isFinite(c))) return;
+  warnOnce(
+    `transform ${prop}`,
+    `${prop} must be an array of 3 finite numbers, [x, y, z]; got ${excerpt(value)}` +
+      (viroTag ? ` on the node with viroTag "${viroTag}"` : "") +
+      ".",
+  );
 }
 
 // A missing pivot is [0,0,0], which is the engine's default, so nothing is sent

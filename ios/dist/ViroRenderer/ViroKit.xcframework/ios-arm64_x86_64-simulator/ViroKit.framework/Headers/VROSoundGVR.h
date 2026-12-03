@@ -50,6 +50,36 @@ public:
     static std::shared_ptr<VROSoundGVR> create(std::string resource, VROResourceType resourceType,
                                                std::shared_ptr<gvr::AudioApi> gvrAudio,
                                                VROSoundType type);
+    /*
+     Play a clip once and forget it: no VROSoundGVR, no delegate, nothing to dispose.
+     For cues an application fires often (hits, pops, footsteps), where an object and
+     a file load per cue cost more than the cue.
+
+     The data should be loaded already; a clip that is not ready is skipped with a
+     warning. The clip is decoded into the audio engine the first time it is played
+     and kept there, so later plays start from memory. Up to kMaxOneShotVoices plays
+     of one clip sound at once; one more ends the oldest.
+
+     Spatial plays at the given world position with the given rolloff; Normal plays
+     head-locked and ignores both. Returns at once: the work is done on a background
+     thread, so this is safe on the application's main thread. Returns false, and
+     plays nothing, when the data is not loaded yet.
+     */
+    static bool playOneShot(std::shared_ptr<VROSoundData> data,
+                            std::shared_ptr<gvr::AudioApi> gvrAudio,
+                            VROSoundType type,
+                            VROVector3f position,
+                            float volume,
+                            VROSoundRolloffModel rolloffModel,
+                            float minDistance,
+                            float maxDistance);
+    static const int kMaxOneShotVoices = 8;
+    /*
+     True when one-shots have decoded this file into the given engine. A sound
+     object playing the same file leaves it loaded when it is destroyed.
+     */
+    static bool isOneShotClip(std::shared_ptr<gvr::AudioApi> gvrAudio, const std::string &path);
+
     static std::shared_ptr<VROSoundGVR> create(std::shared_ptr<VROSoundData> data,
                                                std::shared_ptr<gvr::AudioApi> gvrAudio,
                                                VROSoundType type);

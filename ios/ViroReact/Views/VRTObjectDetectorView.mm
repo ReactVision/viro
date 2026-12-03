@@ -26,6 +26,7 @@
 #import "VRTObjectDetectorView.h"
 #import <CoreVideo/CoreVideo.h>
 #import <ARKit/ARKit.h>
+#import <CommonCrypto/CommonDigest.h>
 #include <stdatomic.h>
 
 // Notification posted by VRTARSceneNavigator on every AR frame.
@@ -106,6 +107,8 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
     CFTimeInterval               _lastInferenceTime;
     BOOL                         _readyFired;
     BOOL                         _modelLoaded;
+    // Local file for an http(s) model, once downloaded; nil for bundled names and paths.
+    NSString                    *_resolvedModelPath;
     // Set to NO when the view unmounts — stops in-flight blocks from firing callbacks.
     BOOL                         _active;
     // C11 atomic flag: true while an inference block is in flight.
@@ -181,6 +184,7 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
 - (void)setModel:(NSString *)model {
     _model = model;
     _modelLoaded = NO;
+    _resolvedModelPath = nil;
     [self _restartIfRunning];
 }
 
@@ -229,6 +233,17 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
         NSError *error = nil;
         VRTObjectDetectorView *s = weakSelf;
         if (!s || !s->_active) return;
+        // A model given as an http(s) URL is downloaded once and cached; the load below
+        // then reads the cached file like any other path.
+        if (![s _resolveRemoteModel:&error]) {
+            if (!error) return;   // superseded by a newer model prop
+            NSString *msg = error.localizedDescription ?: @"Failed to download model";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                VRTObjectDetectorView *ss = weakSelf;
+                if (ss && ss->_onErrorViro) ss->_onErrorViro(@{@"error": msg});
+            });
+            return;
+        }
         if ([s _loadModel:&error]) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 VRTObjectDetectorView *ss = weakSelf;
@@ -524,12 +539,87 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
 
 #pragma mark - Model loading
 
+static BOOL VRTIsRemoteModel(NSString *model) {
+    return [model hasPrefix:@"https://"] || [model hasPrefix:@"http://"];
+}
+
+// Caches/viro-models/<sha256 of the URL>.onnx: one file per URL, kept across launches.
+static NSString *VRTCachedModelPath(NSString *url) {
+    const char *utf8 = url.UTF8String;
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(utf8, (CC_LONG)strlen(utf8), digest);
+    NSMutableString *hex = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) [hex appendFormat:@"%02x", digest[i]];
+    NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *dir = [caches stringByAppendingPathComponent:@"viro-models"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    return [[dir stringByAppendingPathComponent:hex] stringByAppendingPathExtension:@"onnx"];
+}
+
+// Runs on the inference queue. Blocks it while the model downloads, which is what the
+// detector needs: nothing can be inferred before the model is there.
+- (BOOL)_resolveRemoteModel:(NSError **)error {
+    NSString *model = _model;
+    if (!VRTIsRemoteModel(model)) {
+        _resolvedModelPath = nil;
+        return YES;
+    }
+    NSString *cached = VRTCachedModelPath(model);
+    if ([[NSFileManager defaultManager] fileExistsAtPath:cached]) {
+        _resolvedModelPath = cached;
+        return YES;
+    }
+
+    NSURL *url = [NSURL URLWithString:model];
+    if (!url) {
+        if (error) *error = [NSError errorWithDomain:@"VRTObjectDetector" code:2
+                                            userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Invalid model URL: %@", model]}];
+        return NO;
+    }
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    __block NSError *failure = nil;
+    NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url
+        completionHandler:^(NSURL *location, NSURLResponse *response, NSError *err) {
+            NSInteger status = [response isKindOfClass:[NSHTTPURLResponse class]]
+                ? ((NSHTTPURLResponse *)response).statusCode : 200;
+            if (err || !location || status < 200 || status >= 300) {
+                failure = err ?: [NSError errorWithDomain:@"VRTObjectDetector" code:3
+                                                 userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Model download failed (HTTP %ld): %@", (long)status, model]}];
+            } else {
+                // The temporary file is deleted when this handler returns: move it now.
+                NSError *moveError = nil;
+                [[NSFileManager defaultManager] removeItemAtPath:cached error:nil];
+                if (![[NSFileManager defaultManager] moveItemAtURL:location
+                                                             toURL:[NSURL fileURLWithPath:cached]
+                                                             error:&moveError]) {
+                    failure = moveError;
+                }
+            }
+            dispatch_semaphore_signal(done);
+        }];
+    [task resume];
+    dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+    if (failure) {
+        if (error) *error = failure;
+        return NO;
+    }
+    if (model != _model) {
+        // The prop changed while downloading; the restart that followed resolves the new one.
+        if (error) *error = nil;
+        return NO;
+    }
+    _resolvedModelPath = cached;
+    return YES;
+}
+
 - (BOOL)_loadModel:(NSError **)error {
 #if VIRO_ONNXRUNTIME_AVAILABLE
     // Resolve the model file path.
     NSString *modelPath = nil;
 
-    if ([_model hasPrefix:@"file://"] || [_model hasPrefix:@"/"]) {
+    if (_resolvedModelPath) {
+        modelPath = _resolvedModelPath;
+    } else if ([_model hasPrefix:@"file://"] || [_model hasPrefix:@"/"]) {
         modelPath = [_model hasPrefix:@"file://"]
             ? [_model substringFromIndex:7]
             : _model;
@@ -577,7 +667,7 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
 - (NSArray<NSDictionary *> *)_runInferenceWithNCHW:(float *)nchwData {
     // Priority 1: externally registered provider (react-viro-onnx).
     if (gInferenceProvider) {
-        NSString *modelPath = _model;
+        NSString *modelPath = _resolvedModelPath ?: _model;
         if (![modelPath hasPrefix:@"/"] && ![modelPath hasPrefix:@"file://"]) {
             modelPath = [[NSBundle mainBundle] pathForResource:_model ofType:@"onnx"]
                 ?: [[NSBundle mainBundle] pathForResource:_model ofType:@"onnx" inDirectory:@"assets/models"]

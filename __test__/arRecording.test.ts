@@ -99,3 +99,67 @@ describe("isRecordingSupported", () => {
     await expect(nav.isRecordingSupported({ depth: true })).resolves.toBe(false);
   });
 });
+
+describe("startRecording options", () => {
+  it("sends only the options that are set, through the options method", async () => {
+    const startRecording = jest.fn(async () => ({ success: true }));
+    const startRecordingWithOptions = jest.fn(async () => ({ success: true }));
+    const nav = navigatorWith({ startRecording, startRecordingWithOptions });
+    await nav.startRecording("/rec", {
+      maxExposure: 1 / 60,
+      torch: true,
+      codec: "hevc",
+      bitrate: 16_000_000.4,
+      stills: true,
+    });
+    expect(startRecordingWithOptions).toHaveBeenCalledWith(42, "/rec", {
+      maxExposure: 1 / 60,
+      torch: true,
+      codec: "hevc",
+      bitrate: 16_000_000,
+      stills: true,
+    });
+    expect(startRecording).not.toHaveBeenCalled();
+  });
+
+  it("drops defaults and nonsense, and keeps the plain call when nothing is left", async () => {
+    const startRecording = jest.fn(async () => ({ success: true }));
+    const startRecordingWithOptions = jest.fn(async () => ({ success: true }));
+    const nav = navigatorWith({ startRecording, startRecordingWithOptions });
+    await nav.startRecording("/rec", { codec: "h264", maxExposure: 0, bitrate: -1, torch: false });
+    expect(startRecording).toHaveBeenCalledWith(42, "/rec");
+    expect(startRecordingWithOptions).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the plain call on a binary without the options method", async () => {
+    const startRecording = jest.fn(async () => ({ success: true }));
+    const nav = navigatorWith({ startRecording });
+    await nav.startRecording("/rec", { torch: true });
+    expect(startRecording).toHaveBeenCalledWith(42, "/rec");
+  });
+});
+
+describe("getCaptureConditions", () => {
+  it("resolves to what native reports", async () => {
+    const conditions = {
+      valid: true,
+      exposureSec: 1 / 30,
+      iso: 1600,
+      lightIntensity: 180,
+      lightUnit: "lumen",
+      trackingNormal: true,
+      angularSpeedDegPerSec: 40,
+      predictedBlurPx: 23,
+      dark: true,
+    };
+    const getCaptureConditions = jest.fn(async () => conditions);
+    const nav = navigatorWith({ getCaptureConditions });
+    await expect(nav.getCaptureConditions()).resolves.toEqual(conditions);
+    expect(getCaptureConditions).toHaveBeenCalledWith(42);
+  });
+
+  it("answers not valid on a binary without it", async () => {
+    const nav = navigatorWith({});
+    await expect(nav.getCaptureConditions()).resolves.toEqual({ valid: false });
+  });
+});

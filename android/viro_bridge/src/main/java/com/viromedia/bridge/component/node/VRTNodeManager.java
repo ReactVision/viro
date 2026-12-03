@@ -245,6 +245,26 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
         safelyApplyProp(view, "ignoreEventHandling", v -> v.setIgnoreEventHandling(ignore));
     }
 
+    @ReactProp(name = "shaderModifiers")
+    public void setShaderModifiers(T view, @Nullable ReadableMap modifiers) {
+        safelyApplyProp(view, "shaderModifiers", v -> v.setNodeShaderModifiers(modifiers));
+    }
+
+    @ReactProp(name = "materialUniforms")
+    public void setMaterialUniforms(T view, @Nullable Dynamic uniforms) {
+        safelyApplyProp(view, "materialUniforms", v -> {
+            ReadableMap wrapped = null;
+            if (uniforms != null && !uniforms.isNull()) {
+                if (uniforms.getType() == ReadableType.Array) {
+                    wrapped = JavaOnlyMap.of("materialUniforms", uniforms.asArray());
+                } else if (uniforms.getType() == ReadableType.Map) {
+                    wrapped = JavaOnlyMap.of("materialUniforms", uniforms.asMap());
+                }
+            }
+            v.setNodeMaterialUniforms(wrapped);
+        });
+    }
+
     @ReactProp(name = "materials")
     public void setMaterials(T view, @Nullable ReadableArray materials) {
         safelyApplyProp(view, "materials", v -> {
@@ -415,9 +435,14 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
     }
 
     /*
-     Reconciler-free transform writes, backing ViroGameLoopUtils. These let a
+     Reconciler-free commands, backing ViroGameLoopUtils. The transform writes let a
      per-frame update skip setState and the reconciler and write straight to the
-     node, using the same setters the props above use.
+     node, using the same setters the props above use. playAnimation and
+     stopAnimation do the same for the node's animation, which otherwise only the
+     `animation` prop can change.
+
+     The names are shared with ViroGameLoopUtils.ts and ViroViewManager.mm on iOS;
+     __test__/nodeCommandParity.test.ts fails if one side adds a command alone.
 
      A subclass that overrides getCommandsMap or receiveCommand must merge with
      super, or its nodes lose these.
@@ -428,12 +453,15 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
         return MapBuilder.of(
                 ViroCommands.SET_POSITION_NAME, ViroCommands.SET_POSITION_INDEX,
                 ViroCommands.SET_ROTATION_EULER_NAME, ViroCommands.SET_ROTATION_EULER_INDEX,
-                ViroCommands.SET_SCALE_NAME, ViroCommands.SET_SCALE_INDEX);
+                ViroCommands.SET_SCALE_NAME, ViroCommands.SET_SCALE_INDEX,
+                ViroCommands.PLAY_ANIMATION_NAME, ViroCommands.PLAY_ANIMATION_INDEX,
+                ViroCommands.STOP_ANIMATION_NAME, ViroCommands.STOP_ANIMATION_INDEX);
     }
 
     @Override
     public void receiveCommand(T view, String commandId, @Nullable ReadableArray args) {
-        if (!applyTransformCommand(view, commandId, args)) {
+        if (!applyTransformCommand(view, commandId, args)
+                && !applyAnimationCommand(view, commandId, args)) {
             super.receiveCommand(view, commandId, args);
         }
     }
@@ -449,6 +477,12 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
                 break;
             case ViroCommands.SET_SCALE_INDEX:
                 applyTransformCommand(view, ViroCommands.SET_SCALE_NAME, args);
+                break;
+            case ViroCommands.PLAY_ANIMATION_INDEX:
+                applyAnimationCommand(view, ViroCommands.PLAY_ANIMATION_NAME, args);
+                break;
+            case ViroCommands.STOP_ANIMATION_INDEX:
+                applyAnimationCommand(view, ViroCommands.STOP_ANIMATION_NAME, args);
                 break;
             default:
                 super.receiveCommand(view, commandType, args);
@@ -468,6 +502,39 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
             view.setScale(Helper.toFloatArray(args, new float[]{1, 1, 1}));
         } else {
             return false;
+        }
+        return true;
+    }
+
+    /**
+     * playAnimation: [name, loop, delayMs, durationMs (-1 for the clip's own), restart].
+     * stopAnimation: [reset].
+     *
+     * Returns false when commandId is not one of these. A command for a node that is gone is
+     * dropped, and one that fails is a warning: this runs on the main thread, where an exception
+     * would take the app down.
+     */
+    private boolean applyAnimationCommand(T view, String commandId, @Nullable ReadableArray args) {
+        boolean play = ViroCommands.PLAY_ANIMATION_NAME.equals(commandId);
+        if (!play && !ViroCommands.STOP_ANIMATION_NAME.equals(commandId)) {
+            return false;
+        }
+        if (view == null || view.isTornDown()) {
+            return true;
+        }
+        try {
+            if (play) {
+                if (args == null || args.size() < 5) {
+                    ViroLog.warn(TAG, "playAnimation expects [name, loop, delayMs, durationMs, restart]");
+                    return true;
+                }
+                view.playAnimationCommand(args.getString(0), args.getBoolean(1),
+                        (float) args.getDouble(2), (long) args.getDouble(3), args.getBoolean(4));
+            } else {
+                view.stopAnimationCommand(args != null && args.size() > 0 && args.getBoolean(0));
+            }
+        } catch (Exception e) {
+            ViroLog.warn(TAG, commandId + " failed: " + e.getMessage());
         }
         return true;
     }

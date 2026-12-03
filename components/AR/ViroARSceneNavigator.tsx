@@ -16,6 +16,7 @@ import * as React from "react";
 import {
   findNodeHandle,
   NativeModules,
+  NativeSyntheticEvent,
   Platform,
   requireNativeComponent,
   StyleSheet,
@@ -43,6 +44,12 @@ import {
   ViroVPSScanUploadOptions,
 } from "./ViroVPSScanUpload";
 import { bytesToBase64 } from "./ViroVPSMapDownload";
+import { decodeDepthMapResult } from "./ViroDepthMap";
+import {
+  ViroScanCapture,
+  type ViroScanCaptureOptions,
+  type ViroScanCaptureResult,
+} from "./ViroScanCapture";
 import { withMissingModuleFallback } from "../Utilities/ViroNativeModule";
 import {
   sendViroUsagePing,
@@ -65,6 +72,7 @@ import {
   ViroEarthTrackingStateResult,
   ViroRecordingStatus,
   ViroRecordingOptions,
+  ViroCaptureConditions,
   ViroRecordingResult,
   ViroGeospatialPoseResult,
   ViroVPSAvailabilityResult,
@@ -72,6 +80,7 @@ import {
   ViroQuaternion,
   ViroSemanticSupportResult,
   ViroSemanticLabelFractionsResult,
+  ViroDepthMapResult,
   ViroSemanticLabelFractionResult,
   ViroSemanticLabel,
   ViroMonocularDepthSupportResult,
@@ -84,6 +93,7 @@ import {
   ViroVPSLocalizationResult,
   ViroTrackingReason,
   ViroTrackingState,
+  ViroARSessionError,
 } from "../Types/ViroEvents";
 import { ViroARTrackingRelayContext } from "./ViroARScene";
 import {
@@ -363,6 +373,14 @@ type Props = ViewProps & {
     state: ViroTrackingState,
     reason: ViroTrackingReason
   ) => void;
+
+  /**
+   * The AR session could not start, so the view would otherwise stay blank: the
+   * camera is denied, ARCore is missing, declined or out of date, or the device
+   * cannot track. `error` is one of {@link ViroARSessionErrorCode}. Check
+   * `isARSupportedOnDevice()` before mounting to avoid most of these.
+   */
+  onARSessionError?: (error: ViroARSessionError) => void;
 };
 
 type State = {
@@ -439,6 +457,10 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
    * This is called automatically when the native view detects it was reattached
    * to the window after being detached (tab switching scenario).
    */
+  _onARSessionError = (event: NativeSyntheticEvent<ViroARSessionError>) => {
+    this.props.onARSessionError?.(event.nativeEvent);
+  };
+
   _onTabSwitch = () => {
     if (require('react-native').Platform.OS === 'android') {
       // Increment internal key to force a remount with fresh GL context
@@ -962,15 +984,26 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     options?: ViroRecordingOptions
   ) => {
     // The options go through their own native method (the bridge checks argument counts), and
-    // only a depth request uses it, so a plain call also works on a binary without it.
+    // only a call that sets one uses it, so a plain call also works on a binary without it.
+    const nativeOptions: { [key: string]: boolean | number | string } = {};
+    if (options?.depth === true) nativeOptions.depth = true;
+    if (typeof options?.maxExposure === "number" && options.maxExposure > 0) {
+      nativeOptions.maxExposure = options.maxExposure;
+    }
+    if (options?.torch === true) nativeOptions.torch = true;
+    if (options?.codec === "hevc") nativeOptions.codec = "hevc";
+    if (typeof options?.bitrate === "number" && options.bitrate > 0) {
+      nativeOptions.bitrate = Math.round(options.bitrate);
+    }
+    if (options?.stills === true) nativeOptions.stills = true;
     if (
-      options?.depth === true &&
+      Object.keys(nativeOptions).length > 0 &&
       NativeModules.VRTARSceneNavigatorModule?.startRecordingWithOptions != null
     ) {
       return await ViroARSceneNavigatorModule.startRecordingWithOptions(
         findNodeHandle(this._component),
         outputDir,
-        { depth: true }
+        nativeOptions
       );
     }
     return await ViroARSceneNavigatorModule.startRecording(
@@ -987,6 +1020,25 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
    *          `success` is false, with an `error`, when nothing was recording or a file could
    *          not be finished.
    */
+  _scanCapture = new ViroScanCapture({
+    startRecording: (dir, options) => this._startRecording(dir, options),
+    stopRecording: () => this._stopRecording(),
+  });
+
+  /**
+   * Starts a ReactVision Scan capture: a session recording made for ViroScan,
+   * in room mode (walk through the space) or object mode (walk around the
+   * object). Stops by itself after `maxDurationS` (default 180).
+   */
+  _startScanCapture = async (outputDir: string, options?: ViroScanCaptureOptions) =>
+    this._scanCapture.start(outputDir, options);
+
+  /**
+   * Stops the scan capture and finishes its files. `path` is the directory to
+   * zip and upload to ViroScan, with `measure` as the job's measure option.
+   */
+  _stopScanCapture = async (): Promise<ViroScanCaptureResult> => this._scanCapture.stop();
+
   _stopRecording = async (): Promise<ViroRecordingResult> => {
     const result: ViroRecordingResult | null | undefined =
       await ViroARSceneNavigatorModule.stopRecording(findNodeHandle(this._component));
@@ -1034,6 +1086,21 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
    */
   _getRecordingStatus = async (): Promise<ViroRecordingStatus> => {
     return await ViroARSceneNavigatorModule.getRecordingStatus(
+      findNodeHandle(this._component)
+    );
+  };
+
+  /**
+   * The camera's conditions for a scan at the last frame: exposure, light, tracking,
+   * turning speed and the motion blur it gives. Updated every frame, recording or not, so
+   * a scan screen can poll it (a few times a second is enough) and tell the user to add
+   * light or move slower. See {@link ViroCaptureConditions}.
+   */
+  _getCaptureConditions = async (): Promise<ViroCaptureConditions> => {
+    if (NativeModules.VRTARSceneNavigatorModule?.getCaptureConditions == null) {
+      return { valid: false };
+    }
+    return await ViroARSceneNavigatorModule.getCaptureConditions(
       findNodeHandle(this._component)
     );
   };
@@ -1903,6 +1970,32 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     };
 
   /**
+   * Copy the current frame's whole depth map, and its confidence map when the
+   * source gives one: LiDAR on iOS, the on-device depth model on iOS without
+   * LiDAR (or with setPreferMonocularDepth), and the ARCore Depth API on
+   * Android. Depth must be running (occlusionMode "depthBased" or depth capture).
+   *
+   * @returns Promise resolving to the depth map, or success false when the
+   * frame has no depth.
+   */
+  _getDepthMap = async (): Promise<ViroDepthMapResult> => {
+    const nodeHandle = findNodeHandle(this._component);
+    if (!nodeHandle) {
+      return { success: false, error: "Component not mounted" };
+    }
+    if (typeof ViroARSceneNavigatorModule.getDepthMap !== "function") {
+      return { success: false, error: "getDepthMap is not available on this platform" };
+    }
+    try {
+      return decodeDepthMapResult(
+        await ViroARSceneNavigatorModule.getDepthMap(nodeHandle)
+      );
+    } catch (e: any) {
+      return { success: false, error: e?.message ?? String(e) };
+    }
+  };
+
+  /**
    * Get the fraction of pixels for a specific semantic label.
    *
    * @param label - The semantic label name (e.g., "sky", "building", "road")
@@ -2099,7 +2192,10 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     stopVideoRecording: this._stopVideoRecording,
     startRecording: this._startRecording,
     stopRecording: this._stopRecording,
+    startScanCapture: this._startScanCapture,
+    stopScanCapture: this._stopScanCapture,
     getRecordingStatus: this._getRecordingStatus,
+    getCaptureConditions: this._getCaptureConditions,
     isRecordingSupported: this._isRecordingSupported,
     takeScreenshot: this._takeScreenshot,
     resetARSession: this._resetARSession,
@@ -2167,6 +2263,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     setSemanticModeEnabled: this._setSemanticModeEnabled,
     getSemanticLabelFractions: this._getSemanticLabelFractions,
     getSemanticLabelFraction: this._getSemanticLabelFraction,
+    getDepthMap: this._getDepthMap,
     // Monocular Depth Estimation API
     setPreferMonocularDepth: this._setPreferMonocularDepth,
     isPreferMonocularDepth: this._isPreferMonocularDepth,
@@ -2185,7 +2282,10 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     stopVideoRecording: this._stopVideoRecording,
     startRecording: this._startRecording,
     stopRecording: this._stopRecording,
+    startScanCapture: this._startScanCapture,
+    stopScanCapture: this._stopScanCapture,
     getRecordingStatus: this._getRecordingStatus,
+    getCaptureConditions: this._getCaptureConditions,
     isRecordingSupported: this._isRecordingSupported,
     takeScreenshot: this._takeScreenshot,
     resetARSession: this._resetARSession,
@@ -2253,6 +2353,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     setSemanticModeEnabled: this._setSemanticModeEnabled,
     getSemanticLabelFractions: this._getSemanticLabelFractions,
     getSemanticLabelFraction: this._getSemanticLabelFraction,
+    getDepthMap: this._getDepthMap,
     // Monocular Depth Estimation API
     setPreferMonocularDepth: this._setPreferMonocularDepth,
     isPreferMonocularDepth: this._isPreferMonocularDepth,
@@ -2347,6 +2448,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
           style={styles.container}
           key={this.state.internalRemountKey}
           onTabSwitch={this._onTabSwitch}
+          onARSessionError={this._onARSessionError}
         >
           {items}
         </VRTARSceneNavigator>

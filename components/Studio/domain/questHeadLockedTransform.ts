@@ -14,7 +14,7 @@ export const QUEST_PANEL_SCALE = 0.25;
  * never hidden by a nearer object. A panel takes three consecutive values:
  * background, highlight, text. An alert's band is above the menu's.
  */
-export const QUEST_PANEL_ORDER = { hud: 1000, alert: 1010, prompt: 1020 } as const;
+export const QUEST_PANEL_ORDER = { hud: 1000, alert: 1010, prompt: 1020, watermark: 1030 } as const;
 
 export type CameraPose = {
   position: Viro3DPoint;

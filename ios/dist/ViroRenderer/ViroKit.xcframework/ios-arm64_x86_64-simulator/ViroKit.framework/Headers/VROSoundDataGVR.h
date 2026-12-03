@@ -28,6 +28,7 @@
 #define VROSoundDataGVR_h
 
 #include <functional>
+#include <mutex>
 #include "VROSoundData.h"
 #include "VROModelIOUtil.h"
 
@@ -47,6 +48,14 @@ public:
     std::string getLocalFilePath();
     void setDelegate(std::weak_ptr<VROSoundDataDelegate> delegate);
 
+    /*
+     The local file a resource bundled with the application was copied to. It is
+     copied once in the life of the process, however many times it is loaded, and
+     the copy stays in place: empty when it could not be copied. Blocks while it
+     copies, so not for the application's main thread.
+     */
+    static std::string copyBundledResourceOnce(const std::string &resource);
+
     void ready(std::string fileName, bool isTemp);
     void error(std::string err);
 
@@ -57,6 +66,11 @@ private:
     VROSoundDataStatus _status;
     std::string _error;
     bool _deleteFileOnDestroy;
+    // The status is set from the thread a load finishes on while the delegate is set
+    // from the application's: this guards both, and what the delegate was last told.
+    std::mutex _statusMutex;
+    VROSoundDataStatus _notifiedStatus = VROSoundDataStatus::NotLoaded;
+    std::weak_ptr<VROSoundDataDelegate> _notifiedDelegate;
     
     void setup(std::string resource, VROResourceType resourceType);
     void notifyDelegateOfStatus();

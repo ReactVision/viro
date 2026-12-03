@@ -58,8 +58,11 @@ export type ViroDetectorErrorEvent = {
 type Props = ViewProps & {
   /**
    * The YOLOE model to run. Either a bundled model **name** (resolved natively as
-   * `<name>.onnx` in the app bundle / Android assets), or an absolute `/`-path or
-   * `file://` URL to an `.onnx` file. Defaults to "yoloe-26s".
+   * `<name>.onnx` in the app bundle / Android assets), an absolute `/`-path or
+   * `file://` URL to an `.onnx` file, or an `https://` URL. A URL is downloaded
+   * on first use and cached on the device (one file per URL, kept across launches),
+   * so a model can ship without growing the app; `onReady` fires once it is loaded
+   * and `onError` reports a failed download. Defaults to "yoloe-26s".
    */
   model?: string;
 

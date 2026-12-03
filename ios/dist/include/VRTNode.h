@@ -102,6 +102,16 @@ extern const int k2DPointsPerSpatialUnit;
 
 // Animation object
 @property (nonatomic) VRTNodeAnimation *nodeAnimation;
+
+// The ViroGameLoopUtils animation commands: switch or stop this node's clip
+// without a React render. Delay and duration are milliseconds; a negative
+// duration keeps the clip's own.
+- (void)playAnimationCommand:(NSString *)name
+                        loop:(BOOL)loop
+                       delay:(float)delay
+                    duration:(float)duration
+                     restart:(BOOL)restart;
+- (void)stopAnimationCommand:(BOOL)reset;
 // Animation definition
 @property (readwrite, nonatomic) NSDictionary *animation;
 @property (nonatomic, copy) RCTDirectEventBlock onAnimationStartViro;

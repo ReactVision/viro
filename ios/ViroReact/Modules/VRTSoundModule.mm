@@ -33,6 +33,14 @@
 @interface VRTSoundModule ()
 @end
 
+// See setActiveDriver:. Read and written on the main thread only.
+static std::weak_ptr<VRODriver> sActiveDriver;
+
+static float VRTOneShotNumber(NSDictionary *options, NSString *key, float fallback) {
+    id value = options[key];
+    return [value isKindOfClass:[NSNumber class]] ? [value floatValue] : fallback;
+}
+
 @implementation VRTSoundModule {
     std::map<std::string, std::shared_ptr<VROSoundData>> _preloadedSounds;
     std::map<std::string, std::shared_ptr<VROSoundDataDelegateiOS>> _preloadCallbacks;
@@ -139,6 +147,79 @@ RCT_EXPORT_METHOD(unloadSounds:(NSArray<NSString *> *)soundArray) {
         if (it != _preloadedSounds.end()) {
             _preloadedSounds.erase(it);
         }
+    }
+}
+
++ (void)setActiveDriver:(std::shared_ptr<VRODriver>)driver {
+    if (driver) {
+        sActiveDriver = driver;
+    }
+}
+
+/*
+ Plays a preloaded clip once, with no component and nothing to dispose. Resolves YES
+ when the clip was handed to the audio engine, NO with a logged reason when it could
+ not be: the name was not preloaded, no scene is mounted, or the clip is not loaded
+ yet. Never rejects.
+
+ Runs on the main thread, as this module's methods all do, but only looks the clip up
+ and hands it over: the renderer decodes and plays it on a background thread.
+
+ position is [x, y, z] in world coordinates, or null to play it head-locked. options
+ takes volume (0 to 1, default 1) and, for a positioned clip, rolloffModel ("none",
+ "linear" or "logarithmic"; default "none"), minDistance (default 0) and maxDistance
+ (default 10).
+ */
+RCT_EXPORT_METHOD(playOneShot:(NSString *)name
+                  position:(NSArray *)position
+                  options:(NSDictionary *)options
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+    @try {
+        std::shared_ptr<VROSoundData> data = [name isKindOfClass:[NSString class]] ? [self dataForName:name] : nullptr;
+        if (!data) {
+            RCTLogWarn(@"playOneShot: no sound named [%@] has been preloaded", name);
+            resolve(@(NO));
+            return;
+        }
+        std::shared_ptr<VRODriver> driver = sActiveDriver.lock();
+        if (!driver) {
+            RCTLogWarn(@"playOneShot: no scene is mounted to play [%@] through", name);
+            resolve(@(NO));
+            return;
+        }
+
+        bool spatial = false;
+        VROVector3f where;
+        if ([position isKindOfClass:[NSArray class]] && position.count >= 3) {
+            NSArray *xyz = position;
+            if ([xyz[0] isKindOfClass:[NSNumber class]] && [xyz[1] isKindOfClass:[NSNumber class]] &&
+                [xyz[2] isKindOfClass:[NSNumber class]]) {
+                where = VROVector3f([xyz[0] floatValue], [xyz[1] floatValue], [xyz[2] floatValue]);
+                spatial = true;
+            }
+        }
+
+        NSDictionary *opts = [options isKindOfClass:[NSDictionary class]] ? options : @{};
+        float volume = VRTOneShotNumber(opts, @"volume", 1);
+        float minDistance = VRTOneShotNumber(opts, @"minDistance", 0);
+        float maxDistance = VRTOneShotNumber(opts, @"maxDistance", 10);
+        VROSoundRolloffModel rolloff = VROSoundRolloffModel::None;
+        id model = opts[@"rolloffModel"];
+        if ([model isKindOfClass:[NSString class]]) {
+            if ([model caseInsensitiveCompare:@"linear"] == NSOrderedSame) {
+                rolloff = VROSoundRolloffModel::Linear;
+            } else if ([model caseInsensitiveCompare:@"logarithmic"] == NSOrderedSame) {
+                rolloff = VROSoundRolloffModel::Logarithmic;
+            }
+        }
+
+        bool played = driver->playSoundOneShot(data, spatial ? VROSoundType::Spatial : VROSoundType::Normal,
+                                               where, volume, rolloff, minDistance, maxDistance);
+        resolve(@(played));
+    } @catch (NSException *exception) {
+        RCTLogWarn(@"playOneShot failed for [%@]: %@", name, exception.reason);
+        resolve(@(NO));
     }
 }
 

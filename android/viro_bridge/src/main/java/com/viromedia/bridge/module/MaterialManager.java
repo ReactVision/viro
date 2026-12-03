@@ -524,6 +524,18 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         }
     }
 
+    /**
+     * Applies the shaderModifiers and materialUniforms of a definition, in the same shapes
+     * createMaterials takes, to one material. Used by the per-node props of the same names.
+     */
+    public void applyShaderProps(Material material, ReadableMap definition) {
+        if (material == null || definition == null) {
+            return;
+        }
+        parseShaderModifiers(material, definition);
+        parseShaderUniforms(material, definition);
+    }
+
     private void parseShaderModifiers(Material material, ReadableMap materialMap) {
         if (!materialMap.hasKey("shaderModifiers")) {
             Log.d("VRTMaterialManager", "No shaderModifiers key in material map");
@@ -637,7 +649,28 @@ public class MaterialManager extends ReactContextBaseJavaModule {
 
                 while (iter.hasNextKey()) {
                     String name = iter.nextKey();
-                    if (uniforms.getType(name) != ReadableType.Map) {
+                    ReadableType valueType = uniforms.getType(name);
+                    // Shorthand, as iOS takes it on a node: {name: number | [x, y, z] | [x, y, z, w]}
+                    if (valueType == ReadableType.Number) {
+                        material.setShaderUniform(name, (float) uniforms.getDouble(name));
+                        continue;
+                    }
+                    if (valueType == ReadableType.Array) {
+                        ReadableArray v = uniforms.getArray(name);
+                        if (v.size() == 3) {
+                            material.setShaderUniform(name, (float) v.getDouble(0), (float) v.getDouble(1),
+                                    (float) v.getDouble(2));
+                        } else if (v.size() == 4) {
+                            material.setShaderUniform(name, (float) v.getDouble(0), (float) v.getDouble(1),
+                                    (float) v.getDouble(2), (float) v.getDouble(3));
+                        } else if (v.size() == 16) {
+                            float[] m = new float[16];
+                            for (int i = 0; i < 16; i++) m[i] = (float) v.getDouble(i);
+                            material.setShaderUniform(name, m);
+                        }
+                        continue;
+                    }
+                    if (valueType != ReadableType.Map) {
                         continue;
                     }
 

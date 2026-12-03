@@ -35,6 +35,11 @@ import { checkMisnamedProps } from "./Utilities/ViroProps";
 import { isVisionOS } from "./Utilities/ViroPlatform";
 import { warnUnsupported } from "./Utilities/ViroUnsupported";
 
+import {
+  playSoundOneShot,
+  ViroSoundOneShotOptions,
+} from "./Utilities/ViroSoundOneShot";
+
 const SoundModule = NativeModules.VRTSoundModule;
 
 type Props = ViewProps & {
@@ -67,6 +72,21 @@ export class ViroSound extends React.Component<Props> {
 
     return results;
   };
+
+  /**
+   * Plays a clip preloaded with `preloadSounds` once, head-locked, with no component
+   * mounted for it. For cues fired often: a `ViroSound` per cue builds a player and
+   * loads the clip each time. The clip is decoded once and kept; a few plays of one
+   * clip can sound at once, and beyond that the oldest ends. Android and iOS; it
+   * resolves false on visionOS and the web.
+   *
+   * Resolves true when the clip was handed to the audio engine, false when it was
+   * not. Never rejects.
+   */
+  static playOneShot = (
+    name: string,
+    options?: ViroSoundOneShotOptions
+  ): Promise<boolean> => playSoundOneShot(name, null, options);
 
   static unloadSounds = (soundKeys: ViroSound[]) => {
     SoundModule.unloadSounds(soundKeys);

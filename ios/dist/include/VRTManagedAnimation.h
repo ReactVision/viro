@@ -51,6 +51,14 @@ class VROExecutableAnimation;
 - (std::shared_ptr<VROExecutableAnimation>)loadAnimation;
 
 /*
+ YES if the clip loadAnimation resolves now moves the node's own position,
+ rotation or scale (a ViroAnimations clip does), so a reset puts the node's
+ transform back as well. A model's own clip moves only the nodes inside the
+ model, which rest in the pose they loaded in; subclasses say NO for those.
+ */
+- (BOOL)clipMovesNode;
+
+/*
  Invoke after updating any animation properties. Changes the running
  state of the animation (e.g. if run is set to true, and the animation
  is not running, will start the animation).
@@ -63,5 +71,42 @@ class VROExecutableAnimation;
  node and the animation must be set manually.
  */
 - (void)parseFromDictionary:(NSDictionary *)dictionary;
+
+#pragma mark - Reconciler-free commands
+
+/*
+ These back ViroGameLoopUtils.playAnimation and stopAnimation. A command takes
+ the animation over from the `animation` prop: while commandOwned is set the
+ prop's onStart and onFinish are not called, and VRTNode ignores an `animation`
+ prop equal to the one it last applied. The first prop that differs calls
+ releaseCommand and applies as usual.
+ */
+@property (nonatomic, readonly) BOOL commandOwned;
+
+// A clip is running, or waiting out its delay.
+@property (nonatomic, readonly) BOOL isPlaying;
+@property (nonatomic, readonly) BOOL isPaused;
+
+/*
+ Play the given, already loaded animation from its start, replacing whatever is
+ running, scheduled or paused. The caller has set whatever loadAnimation resolves
+ (the animation name), so a loop loads the same clip again. Delay and duration
+ are milliseconds; a negative duration keeps the clip's own.
+ */
+- (void)playFromCommand:(std::shared_ptr<VROExecutableAnimation>)animation
+                   loop:(BOOL)loop
+                  delay:(float)delay
+               duration:(float)duration;
+
+// Resume a paused clip where it stopped.
+- (void)resumeFromCommand:(BOOL)loop;
+
+// Pause (keeps the pose and the place in the clip), or with reset end the clip
+// and return the node to its rest pose, so that the next play starts it over
+// from there.
+- (void)stopFromCommand:(BOOL)reset;
+
+// End whatever a command left, so the `animation` prop applies from a clean state.
+- (void)releaseCommand;
 
 @end

@@ -3,6 +3,13 @@ import { useEffect, useState } from "react";
 import { DeviceEventEmitter, NativeModules } from "react-native";
 import { VRQuestNavigatorBridge } from "./VRQuestNavigatorBridge";
 import { ViroRecordingErrorConstants } from "../ViroConstants";
+import {
+  ViroSpaceSetupResult,
+  toSpaceSetupResult,
+  unsupportedSpaceSetup,
+} from "./ViroSpaceSetup";
+
+export type { ViroSpaceSetupResult } from "./ViroSpaceSetup";
 
 /**
  * What {@link exitVRScene} did.
@@ -91,6 +98,12 @@ export type ViroCaptureResult = {
 
 export type VRModuleOpenXRType = {
   recenterTracking?: (viewTag: number) => void;
+  /**
+   * Ask Horizon OS to run Space Setup (`XR_FB_scene_capture`). Resolves
+   * `{ status, code? }` and never rejects; prefer {@link requestSpaceSetup},
+   * which also covers a missing module or view tag.
+   */
+  requestSpaceSetup?: (viewTag: number) => Promise<ViroSpaceSetupResult>;
   /** Left-eye capture of the next frame. Resolves, never rejects. */
   takeScreenshot?: (
     viewTag: number,
@@ -160,6 +173,56 @@ export function setPassthroughStyle(
  */
 export const VRModuleOpenXR =
   (NativeModules.VRModuleOpenXR as VRModuleOpenXRType | undefined) ?? undefined;
+
+/**
+ * Quest: ask Horizon OS to run Space Setup, so the wearer can capture the room
+ * model that Quest planes come from (OpenXR `XR_FB_scene_capture`).
+ *
+ * The same call as `sceneNavigator.requestSpaceSetup()` / the Quest
+ * navigator's ref, for apps that build the navigator calls themselves with a
+ * view tag (see {@link useVRViewTag}).
+ *
+ * Resolves, never rejects:
+ * - `{ status: "completed" }` when Space Setup finished. The room is queried
+ *   again at once, so new planes reach `onAnchorFound` within about a frame.
+ * - `{ status: "failed", code }` with the OpenXR `XrResult` when the wearer
+ *   cancelled, the runtime refused, or the headset view closed first
+ *   (`XR_ERROR_SESSION_LOST`, -17).
+ * - `{ status: "unsupported" }` off Quest, before the VR scene has mounted
+ *   (`viewTag` null), or when the runtime does not offer the extension.
+ * - `{ status: "busy" }` while an earlier request is still waiting.
+ *
+ * Only while the headset view runs: the request needs the OpenXR session,
+ * which exists only in VRActivity. Call it from a button the wearer presses,
+ * and explain first why the app wants Space Setup. ViroReact never asks by
+ * itself.
+ *
+ * ```tsx
+ * const viewTag = useVRViewTag();
+ * const onSetUpRoom = async () => {
+ *   const result = await requestSpaceSetup(viewTag);
+ *   if (result.status === "completed") setMessage("Room ready");
+ * };
+ * ```
+ */
+export function requestSpaceSetup(
+  viewTag: number | null | undefined
+): Promise<ViroSpaceSetupResult> {
+  const fn = VRModuleOpenXR?.requestSpaceSetup;
+  if (typeof fn !== "function") {
+    return unsupportedSpaceSetup();
+  }
+  if (viewTag == null) {
+    return Promise.resolve({ status: "unsupported" });
+  }
+  try {
+    return Promise.resolve(fn(viewTag)).then(toSpaceSetupResult, () => ({
+      status: "unsupported" as const,
+    }));
+  } catch {
+    return Promise.resolve({ status: "unsupported" });
+  }
+}
 
 /**
  * Quest: called on the frame a recentre takes effect (the headset waking

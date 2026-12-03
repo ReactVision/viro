@@ -27,7 +27,7 @@ import {
   ImmersiveSpaceStyle,
 } from "./VisionOS/ViroVisionOSModule";
 import { VRQuestNavigatorBridge } from "./Utilities/VRQuestNavigatorBridge";
-import { VRCapture, VRModuleOpenXR } from "./Utilities/VRModuleOpenXR";
+import { VRCapture, VRModuleOpenXR, requestSpaceSetup } from "./Utilities/VRModuleOpenXR";
 import {
   sendViroUsagePing,
   ViroUsagePingSuppressed,
@@ -351,6 +351,11 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
           pop:     ()           => VRQuestNavigatorBridge.dispatchOp({ type: "pop"              }),
           popN:    (n: number)  => VRQuestNavigatorBridge.dispatchOp({ type: "popN",   n       }),
           recenterTracking: () => VRModuleOpenXR?.recenterTracking?.(requireViewTag()),
+          // Ask Horizon OS to run Space Setup (XR_FB_scene_capture). Never
+          // rejects: before the VR scene has mounted it resolves "unsupported"
+          // rather than throwing as requireViewTag() would.
+          requestSpaceSetup: () =>
+            requestSpaceSetup(VRQuestNavigatorBridge.getViewTag()),
           // async so a missing viewTag rejects the returned promise instead of
           // throwing synchronously — callers doing `nav.project(p).catch(...)`
           // without awaiting still get the rejection.

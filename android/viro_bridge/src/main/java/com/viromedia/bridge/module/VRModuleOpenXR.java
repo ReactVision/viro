@@ -19,6 +19,7 @@ import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.WritableMap;
 import com.viro.core.ARScene;
+import com.viro.core.SpaceSetupListener;
 import com.viro.core.ViroMediaRecorder;
 import com.viro.core.ViroView;
 import com.viro.core.ViroViewOpenXR;
@@ -30,6 +31,7 @@ import com.viro.core.ViroViewOpenXR;
  *
  * JS usage (via NativeModules.VRModuleOpenXR):
  *   recenterTracking(viewTag)
+ *   requestSpaceSetup(viewTag) → {status: "completed" | "failed" | "unsupported" | "busy", code?}
  *   setPassthroughEnabled(viewTag, enabled)  // Week 4
  *   setHandOcclusion(viewTag, enabled)
  *   takeScreenshot(viewTag, fileName, saveToCameraRoll) → {success, url, errorCode}
@@ -79,6 +81,71 @@ public class VRModuleOpenXR extends ReactContextBaseJavaModule {
                 }
             }
         });
+    }
+
+    /**
+     * Ask Horizon OS to run Space Setup (OpenXR {@code XR_FB_scene_capture}), so the
+     * wearer can capture the room model Quest planes come from.
+     *
+     * Resolves, never rejects, with {@code {status}}: {@code "completed"} when Space Setup
+     * finished; {@code "failed"} with {@code code}, the {@code XrResult}, when the wearer
+     * cancelled, the runtime refused, or the headset view closed first
+     * ({@code XR_ERROR_SESSION_LOST}); {@code "busy"} while an earlier request waits;
+     * {@code "unsupported"} when there is no such view, it is not an OpenXR view, or the
+     * runtime does not offer the extension.
+     *
+     * The promise is held by the listener, and the listener by {@code ViroViewOpenXR}
+     * and native through strong references, until it is answered.
+     *
+     * @param sceneNavTag React tag of the ViroVRSceneNavigator view.
+     */
+    @ReactMethod
+    public void requestSpaceSetup(final int sceneNavTag, final Promise promise) {
+        UIManager uiManager = UIManagerHelper.getUIManager(getReactApplicationContext(), sceneNavTag);
+        if (uiManager == null) {
+            promise.resolve(spaceSetupResult(SpaceSetupListener.STATUS_UNSUPPORTED, 0));
+            return;
+        }
+        ((FabricUIManager) uiManager).addUIBlock(new com.facebook.react.fabric.interop.UIBlock() {
+            @Override
+            public void execute(com.facebook.react.fabric.interop.UIBlockViewResolver viewResolver) {
+                ViroView viroView = null;
+                try {
+                    View view = viewResolver.resolveView(sceneNavTag);
+                    if (view instanceof VRTVRSceneNavigator) {
+                        viroView = ((VRTVRSceneNavigator) view).getViroView();
+                    }
+                } catch (Exception e) {
+                    viroView = null;
+                }
+                if (!(viroView instanceof ViroViewOpenXR)) {
+                    promise.resolve(spaceSetupResult(SpaceSetupListener.STATUS_UNSUPPORTED, 0));
+                    return;
+                }
+                ((ViroViewOpenXR) viroView).requestSpaceSetup(
+                        (status, xrResult) -> promise.resolve(spaceSetupResult(status, xrResult)));
+            }
+        });
+    }
+
+    private static WritableMap spaceSetupResult(int status, int xrResult) {
+        WritableMap r = Arguments.createMap();
+        switch (status) {
+            case SpaceSetupListener.STATUS_COMPLETED:
+                r.putString("status", "completed");
+                break;
+            case SpaceSetupListener.STATUS_FAILED:
+                r.putString("status", "failed");
+                r.putInt("code", xrResult);
+                break;
+            case SpaceSetupListener.STATUS_BUSY:
+                r.putString("status", "busy");
+                break;
+            default:
+                r.putString("status", "unsupported");
+                break;
+        }
+        return r;
     }
 
     /**

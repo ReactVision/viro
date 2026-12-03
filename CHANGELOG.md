@@ -1,9 +1,21 @@
 # CHANGELOG
 
-## Unreleased
+## v3.4.0 — 2 December 2026
+
+Built on virocore 3.4.0, which ships in this package. The web build works with `@reactvision/viro-web-renderer` 1.4.0 or later (the peer range stays `^1.4.0`); 1.4.1 reports a frame that throws as an abort.
 
 ### Added
 
+- **`onARSessionError` on `ViroARSceneNavigator`.** The AR session says why it could not start: on Android each ARCore startup failure (not supported, not installed, install declined, needs an update, transient), on iOS `AR_NOT_SUPPORTED` and a camera permission that was denied or restricted. `ViroARSessionError` and `ViroARSessionErrorCode` are exported.
+- **`arSceneNavigator.getDepthMap()`** returns the current frame's depth map on the CPU: `{ source, width, height, depth, confidence, intrinsics, cameraToWorld }`, with `depth` in metres as a `Float32Array`, confidence from 0 to 1, intrinsics scaled to the depth image and the pose of the frame it belongs to. LiDAR or the monocular estimator on iOS, the Depth API on Android. `ViroDepthMap` is exported.
+- **Android: `shaderModifiers` and `materialUniforms` as node props, as on iOS.** Same shapes as in `ViroMaterials.createMaterials`, plus the `{ name: number | vector }` shorthand. They apply over copies of the node's materials, so changing the prop replaces what it set instead of stacking, and on a model they reach every child mesh.
+- **Android: `canDrag`, `canPinch` and `canRotate` on the scene root, as on iOS,** with `dragType`, `dragPlane` and their events. Portal scenes keep the node events they had.
+- **`ViroObjectDetector` takes an `https://` `model`.** It is downloaded once into the app's cache, one file per URL, on both platforms; `onError` reports a failed download.
+- **`ViroPhysicsReplicator`: physics bodies shared across devices** over a `ViroReplicationClient`. The device that holds the claim simulates and sends samples with velocity at each tick; the others place the body and extrapolate between ticks, up to a cap. A change of authority is reported so the app can switch body types.
+- **`startScanCapture(dir, { mode, depth, maxDurationS })` and `stopScanCapture()` on `ViroARSceneNavigator`:** a session recording made for ViroScan, in room or object mode, that stops by itself after `maxDurationS`. The result gives the directory to upload and the `measure` value ViroScan reads.
+- **Quest: `startRecording` and `stopRecording` on the Quest navigator** in mixed-reality scenes, from the passthrough camera, with the same results as the AR navigator. No depth. Quest 3 and 3S, Horizon OS v74 or later, with the camera permissions.
+- **Quest: `ViroARImageMarker` and Studio's image-triggered assets work on the headset,** found in the passthrough camera's frames; the headset hint says to look at the image.
+- **Quest: Studio's free-tier watermark shows in the headset view,** head-locked.
 - **Web: warnings for scenes that cannot work as written,** each logged once with the `[Viro web]` prefix:
   - a `ViroARPlaneSelector` that has received none of the planes the scene reported within 3 s, because the scene's `onAnchorFound`, `onAnchorUpdated` and `onAnchorRemoved` are not forwarded to it through a ref;
   - a `position`, `rotation`, `scale`, `rotationPivot` or `scalePivot` that is not an array of 3 finite numbers;

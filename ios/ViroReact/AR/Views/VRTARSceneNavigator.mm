@@ -26,6 +26,8 @@
 //
 
 #import <ViroKit/ViroKit.h>
+#import <ARKit/ARKit.h>
+#import <AVFoundation/AVFoundation.h>
 #import <ViroKit/VROARSessioniOS.h>
 #import "VRTARSceneNavigator.h"
 #import "RVStudioWatermarkState.h"
@@ -142,6 +144,41 @@ static NSString * const kRVWatermarkURL =
     }
 }
 
+/*
+ ARKit fails quietly when the camera is denied or the device cannot track: the view stays
+ black and JS hears nothing. Report both as onARSessionError, with the error names Android
+ uses, and ask for the camera first when nobody has yet.
+ */
+- (void)checkARSessionCanStart {
+    if (![ARWorldTrackingConfiguration isSupported]) {
+        [self emitARSessionError:@"AR_NOT_SUPPORTED"
+                         message:@"This device does not support ARKit world tracking."];
+        return;
+    }
+    AVAuthorizationStatus status = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo];
+    if (status == AVAuthorizationStatusDenied || status == AVAuthorizationStatusRestricted) {
+        [self emitARSessionError:@"CAMERA_PERMISSIONS_NOT_GRANTED"
+                         message:@"Camera access is denied or restricted for this app."];
+    } else if (status == AVAuthorizationStatusNotDetermined) {
+        __weak VRTARSceneNavigator *weakSelf = self;
+        [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted) {
+            if (granted) {
+                return;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf emitARSessionError:@"CAMERA_PERMISSIONS_NOT_GRANTED"
+                                     message:@"Camera access was not granted."];
+            });
+        }];
+    }
+}
+
+- (void)emitARSessionError:(NSString *)error message:(NSString *)message {
+    if (self.onARSessionError) {
+        self.onARSessionError(@{ @"error" : error, @"message" : message ?: @"" });
+    }
+}
+
 - (void)didSetProps:(NSArray<NSString *> *)changedProps {
     // if we haven't created the VROView, then create it now that
     // all the props have been set.
@@ -185,6 +222,8 @@ static NSString * const kRVWatermarkURL =
 
         // Added after _vroView so it layers above the AR surface.
         [self setupWatermarkOverlay];
+
+        [self checkARSessionCanStart];
 
         [_bridge.perfMonitor setView:_vroView];
 
@@ -2348,6 +2387,51 @@ static NSArray *rvParseAnchorArrayJson(NSString *json) {
     }
 
     return fractions;
+}
+
+/*
+ The current frame's whole depth map, with float buffers as base64 Float32 (little-endian),
+ or nil when the frame has no depth.
+ */
+- (NSDictionary *)getDepthMap {
+    if (!_vroView) {
+        return nil;
+    }
+    VROViewAR *viewAR = (VROViewAR *) _vroView;
+    std::shared_ptr<VROARSession> arSession = [viewAR getARSession];
+    if (!arSession) {
+        return nil;
+    }
+    std::unique_ptr<VROARFrame> &frame = arSession->getLastFrame();
+    VROARDepthMap map;
+    if (!frame || !frame->getDepthMap(&map) || map.depth.empty()) {
+        return nil;
+    }
+
+    NSMutableDictionary *result = [NSMutableDictionary new];
+    result[@"source"] = [NSString stringWithUTF8String:map.source.c_str()];
+    result[@"width"] = @(map.width);
+    result[@"height"] = @(map.height);
+    result[@"depth"] = [[NSData dataWithBytes:map.depth.data() length:map.depth.size() * sizeof(float)]
+                        base64EncodedStringWithOptions:0];
+    bool hasConfidence = !map.confidence.empty();
+    result[@"confidenceWidth"] = @(hasConfidence ? map.confidenceWidth : 0);
+    result[@"confidenceHeight"] = @(hasConfidence ? map.confidenceHeight : 0);
+    if (hasConfidence) {
+        result[@"confidence"] = [[NSData dataWithBytes:map.confidence.data()
+                                                length:map.confidence.size() * sizeof(float)]
+                                 base64EncodedStringWithOptions:0];
+    }
+    result[@"fx"] = @(map.fx);
+    result[@"fy"] = @(map.fy);
+    result[@"cx"] = @(map.cx);
+    result[@"cy"] = @(map.cy);
+    NSMutableArray *pose = [NSMutableArray arrayWithCapacity:16];
+    for (int i = 0; i < 16; i++) {
+        [pose addObject:@(map.cameraToWorld[i])];
+    }
+    result[@"cameraToWorld"] = pose;
+    return result;
 }
 
 - (float)getSemanticLabelFraction:(NSString *)label {

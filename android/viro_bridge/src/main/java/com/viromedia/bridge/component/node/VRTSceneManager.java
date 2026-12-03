@@ -57,6 +57,33 @@ public abstract class VRTSceneManager<T extends VRTScene> extends VRTViroViewGro
         scene.setCanFuse(canFuse);
     }
 
+    // Drag, pinch and rotate on the scene root, as iOS has them: gestures on any node bubble
+    // up to the scene when it asks for them.
+    @ReactProp(name = "canDrag", defaultBoolean = VRTNode.DEFAULT_CAN_DRAG)
+    public void setCanDrag(VRTScene scene, boolean canDrag) {
+        scene.setCanDrag(canDrag);
+    }
+
+    @ReactProp(name = "canPinch", defaultBoolean = VRTNode.DEFAULT_CAN_PINCH)
+    public void setCanPinch(VRTScene scene, boolean canPinch) {
+        scene.setCanPinch(canPinch);
+    }
+
+    @ReactProp(name = "canRotate", defaultBoolean = VRTNode.DEFAULT_CAN_ROTATE)
+    public void setCanRotate(VRTScene scene, boolean canRotate) {
+        scene.setCanRotate(canRotate);
+    }
+
+    @ReactProp(name = "dragType")
+    public void setDragType(VRTScene scene, String dragType) {
+        scene.setDragType(dragType);
+    }
+
+    @ReactProp(name = "dragPlane")
+    public void setDragPlane(VRTScene scene, ReadableMap dragPlane) {
+        scene.setDragPlane(dragPlane);
+    }
+
     @ReactProp(name = "timeToFuse", defaultFloat = VRTNode.DEFAULT_TIME_TO_FUSE_MILLIS)
     public void setTimeToFuse(VRTScene scene, float durationMillis) {
         scene.setTimeToFuse(durationMillis);
@@ -93,6 +120,9 @@ public abstract class VRTSceneManager<T extends VRTScene> extends VRTViroViewGro
         map.put(ViroEvents.ON_CLICK, MapBuilder.of("registrationName", ViroEvents.ON_CLICK));
         map.put(ViroEvents.ON_SWIPE, MapBuilder.of("registrationName", ViroEvents.ON_SWIPE));
         map.put(ViroEvents.ON_SCROLL, MapBuilder.of("registrationName", ViroEvents.ON_SCROLL));
+        map.put(ViroEvents.ON_DRAG, MapBuilder.of("registrationName", ViroEvents.ON_DRAG));
+        map.put(ViroEvents.ON_PINCH, MapBuilder.of("registrationName", ViroEvents.ON_PINCH));
+        map.put(ViroEvents.ON_ROTATE, MapBuilder.of("registrationName", ViroEvents.ON_ROTATE));
         map.put(ViroEvents.ON_COLLIDED, MapBuilder.of("registrationName", ViroEvents.ON_COLLIDED));
         map.put(ViroEvents.ON_PLATFORM_UPDATE, MapBuilder.of("registrationName", ViroEvents.ON_PLATFORM_UPDATE));
         map.put(ViroEvents.ON_CAMERA_TRANSFORM_UPDATE, MapBuilder.of("registrationName", ViroEvents.ON_CAMERA_TRANSFORM_UPDATE));

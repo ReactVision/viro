@@ -152,6 +152,8 @@ public class VRTARSceneNavigatorManager extends VRTViroViewGroupManager<VRTARSce
         // Export the onTabSwitch event so React can listen to it
         // This event is emitted when a tab switch is detected (window reattach after detach)
         events.put("onTabSwitch", MapBuilder.of("registrationName", "onTabSwitch"));
+        // The AR session could not start (VRTARSceneNavigator.emitARSessionError).
+        events.put("onARSessionError", MapBuilder.of("registrationName", "onARSessionError"));
 
         return events;
     }

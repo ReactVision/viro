@@ -51,6 +51,10 @@ import {
   normaliseJoinCode,
 } from "./components/AR/ViroColocationRooms";
 import { ViroReplicationClient } from "./components/AR/ViroReplication";
+import {
+  ViroPhysicsReplicator,
+  extrapolatePhysicsSample,
+} from "./components/AR/ViroPhysicsReplication";
 import { useViroReplicatedState } from "./components/hooks/useViroReplicatedState";
 import {
   useViroSmoothedEntities,
@@ -276,6 +280,17 @@ export type {
   ViroWriteOptions,
 } from "./components/AR/ViroReplication";
 export type {
+  ViroScanCaptureMode,
+  ViroScanCaptureOptions,
+  ViroScanCaptureResult,
+} from "./components/AR/ViroScanCapture";
+export type {
+  ViroPhysicsSample,
+  ViroPhysicsPose,
+  ViroPhysicsBodyBinding,
+  ViroPhysicsReplicationOptions,
+} from "./components/AR/ViroPhysicsReplication";
+export type {
   UseViroReplicatedStateResult,
   UseViroReplicatedStateOptions,
 } from "./components/hooks/useViroReplicatedState";
@@ -404,6 +419,8 @@ import {
   ViroARPointCloudUpdateEvent,
   ViroARPointCloud,
   ViroTrackingUpdatedEvent,
+  ViroARSessionError,
+  ViroARSessionErrorCode,
   ViroTrackingState,
   ViroTrackingReason,
   ViroAmbientLightUpdateEvent,
@@ -447,6 +464,8 @@ import {
   ViroMonocularDepthSupportResult,
   ViroMonocularDepthModelAvailableResult,
   ViroMonocularDepthPreferenceResult,
+  ViroDepthMap,
+  ViroDepthMapResult,
   // Quest / OpenXR Hand Tracking Types
   ViroJoint,
   ViroHandJoints,
@@ -505,6 +524,8 @@ export {
   normaliseJoinCode,
   formatJoinCode,
   ViroReplicationClient,
+  ViroPhysicsReplicator,
+  extrapolatePhysicsSample,
   useViroReplicatedState,
   useViroSmoothedPeers,
   useViroSmoothedEntities,
@@ -691,6 +712,8 @@ export {
   ViroARPointCloudUpdateEvent,
   ViroARPointCloud,
   ViroTrackingUpdatedEvent,
+  ViroARSessionError,
+  ViroARSessionErrorCode,
   ViroTrackingState,
   ViroTrackingReason,
   ViroAmbientLightUpdateEvent,
@@ -739,6 +762,8 @@ export {
   ViroMonocularDepthSupportResult,
   ViroMonocularDepthModelAvailableResult,
   ViroMonocularDepthPreferenceResult,
+  ViroDepthMap,
+  ViroDepthMapResult,
   // Quest / OpenXR Hand Tracking Types
   ViroJoint,
   ViroHandJoints,

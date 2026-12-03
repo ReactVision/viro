@@ -52,10 +52,11 @@ public class VRTPortalSceneManager extends VRTNodeManager<VRTPortalScene> {
     @Override
     public @Nullable
     Map getExportedCustomDirectEventTypeConstants() {
-        return MapBuilder.of(
-                ViroEvents.ON_PORTAL_ENTER, MapBuilder.of("registrationName", ViroEvents.ON_PORTAL_ENTER),
-                ViroEvents.ON_PORTAL_EXIT, MapBuilder.of("registrationName", ViroEvents.ON_PORTAL_EXIT)
-        );
+        // Keep the node events (click, drag, pinch, rotate...) the base manager exports.
+        Map events = super.getExportedCustomDirectEventTypeConstants();
+        events.put(ViroEvents.ON_PORTAL_ENTER, MapBuilder.of("registrationName", ViroEvents.ON_PORTAL_ENTER));
+        events.put(ViroEvents.ON_PORTAL_EXIT, MapBuilder.of("registrationName", ViroEvents.ON_PORTAL_EXIT));
+        return events;
     }
 
 }

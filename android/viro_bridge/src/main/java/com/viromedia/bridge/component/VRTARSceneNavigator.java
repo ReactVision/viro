@@ -177,7 +177,20 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         @Override
         public void onFailure(ViroViewARCore.StartupError error, String errorMessage) {
             Log.e("Viro", "onRendererFailed [error: " + error + "], message [" + errorMessage + "]");
-            // No-op
+            // Tell JS, which otherwise sees a blank view for good: a denied camera, ARCore
+            // missing or declined, or a device ARCore does not support.
+            final VRTARSceneNavigator navigator = mNavigator.get();
+            if (navigator == null) {
+                return;
+            }
+            final String code = error != null ? error.name() : "ARCORE_UNKNOWN";
+            final String message = errorMessage != null ? errorMessage : "";
+            (new Handler(Looper.getMainLooper())).post(new Runnable() {
+                @Override
+                public void run() {
+                    navigator.emitARSessionError(code, message);
+                }
+            });
         }
     }
 
@@ -338,6 +351,22 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
             android.util.Log.i(TAG, "  Tab switch event emitted to React");
         } catch (Exception e) {
             android.util.Log.e(TAG, "  Failed to emit tab switch event: " + e.getMessage());
+        }
+    }
+
+    /**
+     * onARSessionError: the AR session could not start. {@code error} is one of
+     * ViroViewARCore.StartupError's names (CAMERA_PERMISSIONS_NOT_GRANTED, ARCORE_NOT_SUPPORTED,
+     * ARCORE_NOT_INSTALLED, ARCORE_USER_DECLINED_INSTALL, ...).
+     */
+    void emitARSessionError(String error, String message) {
+        WritableMap event = Arguments.createMap();
+        event.putString("error", error);
+        event.putString("message", message);
+        try {
+            ViroEventEmitter.emit(mReactContext, getId(), "onARSessionError", event);
+        } catch (Exception e) {
+            android.util.Log.e(TAG, "Failed to emit onARSessionError: " + e.getMessage());
         }
     }
 
@@ -1846,6 +1875,48 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         }
 
         return fractions;
+    }
+
+    /**
+     * The current frame's whole depth map, with float buffers as base64 little-endian Float32,
+     * or null when the frame has no depth.
+     */
+    public WritableMap getDepthMap() {
+        ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            return null;
+        }
+        ARScene.DepthMap map = arScene.getDepthMap();
+        if (map == null || map.depth == null) {
+            return null;
+        }
+        WritableMap result = Arguments.createMap();
+        result.putString("source", "arcore");
+        result.putInt("width", map.width);
+        result.putInt("height", map.height);
+        result.putString("depth", encodeFloats(map.depth));
+        result.putInt("confidenceWidth", map.confidence != null ? map.confidenceWidth : 0);
+        result.putInt("confidenceHeight", map.confidence != null ? map.confidenceHeight : 0);
+        if (map.confidence != null) {
+            result.putString("confidence", encodeFloats(map.confidence));
+        }
+        result.putDouble("fx", map.fx);
+        result.putDouble("fy", map.fy);
+        result.putDouble("cx", map.cx);
+        result.putDouble("cy", map.cy);
+        com.facebook.react.bridge.WritableArray pose = Arguments.createArray();
+        for (float v : map.cameraToWorld) {
+            pose.pushDouble(v);
+        }
+        result.putArray("cameraToWorld", pose);
+        return result;
+    }
+
+    private static String encodeFloats(float[] values) {
+        java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(values.length * 4)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        buffer.asFloatBuffer().put(values);
+        return android.util.Base64.encodeToString(buffer.array(), android.util.Base64.NO_WRAP);
     }
 
     /**

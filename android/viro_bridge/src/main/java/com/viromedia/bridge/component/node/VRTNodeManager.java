@@ -245,6 +245,26 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
         safelyApplyProp(view, "ignoreEventHandling", v -> v.setIgnoreEventHandling(ignore));
     }
 
+    @ReactProp(name = "shaderModifiers")
+    public void setShaderModifiers(T view, @Nullable ReadableMap modifiers) {
+        safelyApplyProp(view, "shaderModifiers", v -> v.setNodeShaderModifiers(modifiers));
+    }
+
+    @ReactProp(name = "materialUniforms")
+    public void setMaterialUniforms(T view, @Nullable Dynamic uniforms) {
+        safelyApplyProp(view, "materialUniforms", v -> {
+            ReadableMap wrapped = null;
+            if (uniforms != null && !uniforms.isNull()) {
+                if (uniforms.getType() == ReadableType.Array) {
+                    wrapped = JavaOnlyMap.of("materialUniforms", uniforms.asArray());
+                } else if (uniforms.getType() == ReadableType.Map) {
+                    wrapped = JavaOnlyMap.of("materialUniforms", uniforms.asMap());
+                }
+            }
+            v.setNodeMaterialUniforms(wrapped);
+        });
+    }
+
     @ReactProp(name = "materials")
     public void setMaterials(T view, @Nullable ReadableArray materials) {
         safelyApplyProp(view, "materials", v -> {

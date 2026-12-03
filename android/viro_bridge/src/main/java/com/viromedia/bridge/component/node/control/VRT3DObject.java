@@ -164,6 +164,11 @@ public class VRT3DObject extends VRTControl {
     }
 
     @Override
+    protected boolean nodeShaderPropsReachChildren() {
+        return true;
+    }
+
+    @Override
     public void setMaterials(List<Material> materials) {
         if (mObjLoaded) {
             super.setMaterials(materials);
@@ -225,6 +230,9 @@ public class VRT3DObject extends VRTControl {
                 } else {
                     Log.d(TAG, "No shader overrides to apply");
                 }
+
+                // Per-node shaderModifiers / materialUniforms, over the loaded meshes
+                vrt3DObject.reapplyNodeShaderProps();
 
                 // Set the bitmasks recursively now that the tree is loaded
                 object.setLightReceivingBitMask(mLightReceivingBitMask);

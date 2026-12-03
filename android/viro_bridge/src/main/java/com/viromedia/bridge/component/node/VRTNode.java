@@ -33,6 +33,7 @@ import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.JSApplicationCausedNativeException;
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableArray;
+import com.facebook.react.bridge.JavaOnlyMap;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.ReadableMapKeySetIterator;
 import com.facebook.react.bridge.ReadableType;
@@ -330,6 +331,10 @@ public class VRTNode extends VRTComponent {
 
     protected List<Material> mMaterials;
     protected List<String> mShaderOverrides;
+    // Per-node shaderModifiers / materialUniforms props, and the materials they were applied over.
+    private ReadableMap mNodeShaderModifiers;
+    private ReadableMap mNodeMaterialUniforms;
+    private java.util.Map<Node, List<Material>> mNodeShaderBaseline;
     protected java.util.HashMap<String, java.util.ArrayList<Material>> mShaderOverrideMap;
     // Store original embedded materials from GLB before any shader overrides
     // This allows us to always start from the true baseline when switching shaders
@@ -971,6 +976,7 @@ public class VRTNode extends VRTComponent {
             setMaterials(mMaterials);
             geometry.copyAndSetMaterials(mMaterials);
         }
+        reapplyNodeShaderProps();
     }
 
     public void setAnimation(ReadableMap animation) {
@@ -1073,6 +1079,8 @@ public class VRTNode extends VRTComponent {
         if (mNodeJni.getGeometry() != null) {
             mNodeJni.getGeometry().copyAndSetMaterials(materials);
         }
+        // The geometry has fresh materials: the node's shader props go on top of these.
+        reapplyNodeShaderProps();
 
         // Register this node for each material it uses (for uniform updates)
         if (materials != null) {
@@ -1114,6 +1122,99 @@ public class VRTNode extends VRTComponent {
             VRTNode node = nodeRef.get();
             if (node != null && !node.isTornDown()) {
                 node.refreshMaterialsOnGeometry();
+            }
+        }
+    }
+
+    public void setNodeShaderModifiers(ReadableMap modifiers) {
+        mNodeShaderModifiers = modifiers;
+        applyNodeShaderProps();
+    }
+
+    public void setNodeMaterialUniforms(ReadableMap wrappedUniforms) {
+        mNodeMaterialUniforms = wrappedUniforms;
+        applyNodeShaderProps();
+    }
+
+    /**
+     * Whether the shaderModifiers / materialUniforms props reach the geometry of descendant
+     * nodes too. Models keep their meshes on child nodes; other nodes' children are their own
+     * components.
+     */
+    protected boolean nodeShaderPropsReachChildren() {
+        return false;
+    }
+
+    /**
+     * Something replaced the geometry's materials: forget the old baseline and apply the
+     * node's shader props over the new ones.
+     */
+    protected void reapplyNodeShaderProps() {
+        if (mNodeShaderBaseline != null) {
+            mNodeShaderBaseline.clear();
+        }
+        applyNodeShaderProps();
+    }
+
+    /**
+     * Applies the per-node shaderModifiers and materialUniforms to copies of the geometry's
+     * materials. The copies are always made from the materials as they were before any prop
+     * was applied, so changing a prop replaces its modifiers instead of stacking them.
+     */
+    protected void applyNodeShaderProps() {
+        if (isTornDown() || mNodeJni == null) {
+            return;
+        }
+        boolean hasProps = mNodeShaderModifiers != null || mNodeMaterialUniforms != null;
+        if (!hasProps && (mNodeShaderBaseline == null || mNodeShaderBaseline.isEmpty())) {
+            return;
+        }
+        if (mNodeShaderBaseline == null) {
+            mNodeShaderBaseline = new java.util.HashMap<>();
+        }
+        JavaOnlyMap definition = new JavaOnlyMap();
+        if (mNodeShaderModifiers != null) {
+            definition.putMap("shaderModifiers", mNodeShaderModifiers);
+        }
+        if (mNodeMaterialUniforms != null) {
+            definition.merge(mNodeMaterialUniforms);
+        }
+        MaterialManager materialManager = getReactContext().getNativeModule(MaterialManager.class);
+        applyNodeShaderPropsTo(mNodeJni, definition, materialManager, hasProps);
+    }
+
+    private void applyNodeShaderPropsTo(Node node, ReadableMap definition,
+                                        MaterialManager materialManager, boolean hasProps) {
+        Geometry geometry = node.getGeometry();
+        if (geometry != null) {
+            List<Material> baseline = mNodeShaderBaseline.get(node);
+            if (baseline == null) {
+                List<Material> current = geometry.getMaterials();
+                if (current != null && !current.isEmpty()) {
+                    baseline = new java.util.ArrayList<>(current);
+                    mNodeShaderBaseline.put(node, baseline);
+                }
+            }
+            if (baseline != null) {
+                if (hasProps) {
+                    java.util.ArrayList<Material> applied = new java.util.ArrayList<>();
+                    for (Material original : baseline) {
+                        Material copy = new Material(original);
+                        materialManager.applyShaderProps(copy, definition);
+                        applied.add(copy);
+                    }
+                    geometry.setMaterials(applied);
+                } else {
+                    // Both props cleared: put the untouched materials back.
+                    geometry.setMaterials(baseline);
+                    mNodeShaderBaseline.remove(node);
+                }
+                geometry.updateSubstrate();
+            }
+        }
+        if (nodeShaderPropsReachChildren()) {
+            for (Node child : node.getChildNodes()) {
+                applyNodeShaderPropsTo(child, definition, materialManager, hasProps);
             }
         }
     }
@@ -1265,6 +1366,9 @@ public class VRTNode extends VRTComponent {
                 applyShaderOverridesToNode(child);
             }
         }
+
+        // The overrides replaced the geometry's materials; the node's own shader props go on top.
+        reapplyNodeShaderProps();
     }
 
     private void applyShaderOverridesToNode(Node node) {

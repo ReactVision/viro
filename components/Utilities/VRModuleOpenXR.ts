@@ -1,3 +1,4 @@
+import type { ViroRecordingResult } from "../Types/ViroEvents";
 import { useEffect, useState } from "react";
 import { DeviceEventEmitter, NativeModules } from "react-native";
 import { VRQuestNavigatorBridge } from "./VRQuestNavigatorBridge";
@@ -103,6 +104,9 @@ export type VRModuleOpenXRType = {
     onError: (errorCode: number) => void
   ) => void;
   stopVideoRecording?: (viewTag: number) => Promise<ViroCaptureResult>;
+  /** Session recording from the passthrough camera (MR scenes, Quest 3 / 3S). */
+  startRecording?: (viewTag: number, outputDir: string) => Promise<{ success: boolean; error?: string }>;
+  stopRecording?: (viewTag: number) => Promise<ViroRecordingResult>;
   /** CL-H: publish this headset's frame to a Meta spatial anchor group. */
   rvCreateSharedFrame?: (viewTag: number, groupId: string) => Promise<VRSharedFrameResult>;
   /** CL-H: recover the frame another headset published to that group. */

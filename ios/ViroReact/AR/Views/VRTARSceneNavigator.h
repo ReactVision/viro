@@ -63,6 +63,8 @@
 @property (nonatomic, assign) BOOL worldMeshEnabled;
 @property (nonatomic, copy, nullable) NSDictionary *worldMeshConfig;
 @property (nonatomic, copy, nullable) RCTDirectEventBlock onWorldMeshUpdated;
+// The AR session could not start: { error, message }, with the error names Android uses.
+@property (nonatomic, copy, nullable) RCTDirectEventBlock onARSessionError;
 
 - (instancetype)initWithBridge:(RCTBridge *)bridge;
 - (void)insertReactSubview:(UIView *)subview atIndex:(NSInteger)atIndex;
@@ -349,6 +351,7 @@ typedef void (^GeospatialAnchorCompletionHandler)(BOOL success,
 // Get the fraction of pixels for each semantic label
 // Returns a dictionary with label names (sky, building, etc.) as keys
 - (NSDictionary *)getSemanticLabelFractions;
+- (NSDictionary *)getDepthMap;
 
 // Get the fraction of pixels for a specific semantic label
 // @param label The semantic label name (e.g., "sky", "building", "road")

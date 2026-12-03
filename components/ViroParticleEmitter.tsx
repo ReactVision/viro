@@ -49,6 +49,7 @@ type Props = ViroObjectProps & {
     source: ViroSource;
     height: number;
     width: number;
+    // Optional: without it the particles never bloom (-1), as both bridges already do.
     bloomThreshold?: number;
   };
   height?: number;

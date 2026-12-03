@@ -1,11 +1,4 @@
-/**
- * Placeholder assets shared by main.tsx (the interactive demo) and render.tsx
- * (the headless render entry). render.tsx's require() shim hands these back
- * for any local `require('./assets/...')` in caller-supplied TSX, since the
- * files those paths point to don't exist in this harness.
- */
-import helmetUrl from "./models/DamagedHelmet.glb?url";
-
+/** Images main.tsx draws without shipping image files. */
 export function makeCheckerDataUrl(): string {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
@@ -135,5 +128,3 @@ export function makeAnimatedGifDataUrl(): string {
   for (const v of b) bin += String.fromCharCode(v);
   return "data:image/gif;base64," + btoa(bin);
 }
-
-export const PLACEHOLDER_MODEL_URL = helmetUrl;

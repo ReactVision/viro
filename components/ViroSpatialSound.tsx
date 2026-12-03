@@ -24,6 +24,10 @@ import {
 // The visionOS-safe resolver. Image.resolveAssetSource returns an empty uri there;
 // see ViroAssetSource.ts for why, and what it falls back to.
 import { resolveViroAssetSource as resolveAssetSource } from "./Utilities/ViroAssetSource";
+import {
+  playSoundOneShot,
+  ViroSpatialSoundOneShotOptions,
+} from "./Utilities/ViroSoundOneShot";
 import { ViroErrorEvent, ViroSoundFinishEvent } from "./Types/ViroEvents";
 import { Viro3DPoint, ViroNativeRef, ViroSource } from "./Types/ViroUtils";
 import { checkMisnamedProps } from "./Utilities/ViroProps";
@@ -48,6 +52,23 @@ type Props = ViewProps & {
 };
 
 export class ViroSpatialSound extends React.Component<Props> {
+  /**
+   * Plays a clip preloaded with `ViroSound.preloadSounds` once, at a world position,
+   * with no component mounted for it. For cues fired often (hits, pops, footsteps):
+   * a `ViroSpatialSound` per cue creates a native sound and loads the clip each time.
+   * The clip is decoded once and kept; a few plays of one clip can sound at once, and
+   * beyond that the oldest ends. Android and iOS; it resolves false on visionOS and
+   * the web.
+   *
+   * Resolves true when the clip was handed to the audio engine, false when it was
+   * not (the name was not preloaded, or no scene is mounted). Never rejects.
+   */
+  static playOneShot = (
+    name: string,
+    position: Viro3DPoint,
+    options?: ViroSpatialSoundOneShotOptions
+  ): Promise<boolean> => playSoundOneShot(name, position, options);
+
   _component: ViroNativeRef = null;
 
   _onFinish = (event: NativeSyntheticEvent<ViroSoundFinishEvent>) => {

@@ -78,6 +78,16 @@ public class VRT3DObject extends VRTControl {
                 return super.loadAnimation();
             }
         }
+
+        // The model's own clips move the nodes inside the model, never this one.
+        @Override
+        protected boolean clipMovesNode() {
+            Node node = mNodeWeak.get();
+            if (node == null || mAnimationName == null) {
+                return true;
+            }
+            return !node.getAnimationKeys().contains(mAnimationName);
+        }
     }
 
     private Uri mSource;
@@ -126,8 +136,8 @@ public class VRT3DObject extends VRTControl {
         mSourceChanged = true;
     }
 
-    public void setAnimation(ReadableMap animation) {
-        super.setAnimation(animation);
+    @Override
+    protected void onAnimationPropChanged() {
         updateAnimation();
     }
 
@@ -151,6 +161,11 @@ public class VRT3DObject extends VRTControl {
 
             model.setMorphTargetWeight(target.first, target.second);
         }
+    }
+
+    @Override
+    protected boolean nodeShaderPropsReachChildren() {
+        return true;
     }
 
     @Override
@@ -216,6 +231,9 @@ public class VRT3DObject extends VRTControl {
                     Log.d(TAG, "No shader overrides to apply");
                 }
 
+                // Per-node shaderModifiers / materialUniforms, over the loaded meshes
+                vrt3DObject.reapplyNodeShaderProps();
+
                 // Set the bitmasks recursively now that the tree is loaded
                 object.setLightReceivingBitMask(mLightReceivingBitMask);
                 object.setShadowCastingBitMask(mShadowCastingBitMask);
@@ -270,6 +288,10 @@ public class VRT3DObject extends VRTControl {
     }
 
     public void updateAnimation() {
+        // A playAnimation or stopAnimation command holds until the animation prop changes.
+        if (mNodeAnimation.isCommandOwned()) {
+            return;
+        }
         /*
          If no animation name was specified, then use the first keyframe animation,
          if available.

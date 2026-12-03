@@ -164,3 +164,6 @@ export function ViroSpatialSound(props: Props): null {
 
   return null;
 }
+
+/** Not on the web yet: resolves false, as on any platform without a one-shot path. */
+ViroSpatialSound.playOneShot = (..._args: unknown[]): Promise<boolean> => Promise.resolve(false);

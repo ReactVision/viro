@@ -33,6 +33,7 @@ import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.JSApplicationCausedNativeException;
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableArray;
+import com.facebook.react.bridge.JavaOnlyMap;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.ReadableMapKeySetIterator;
 import com.facebook.react.bridge.ReadableType;
@@ -60,6 +61,7 @@ import com.viro.core.PhysicsShapeSphere;
 import com.viro.core.Vector;
 import com.viromedia.bridge.component.VRT3DSceneNavigator;
 import com.viromedia.bridge.component.VRTAnimatedComponent;
+import com.viromedia.bridge.component.VRTAnimationProps;
 import com.viromedia.bridge.component.VRTComponent;
 import com.viromedia.bridge.component.VRTLight;
 import com.viromedia.bridge.component.VRTManagedAnimation;
@@ -329,6 +331,10 @@ public class VRTNode extends VRTComponent {
 
     protected List<Material> mMaterials;
     protected List<String> mShaderOverrides;
+    // Per-node shaderModifiers / materialUniforms props, and the materials they were applied over.
+    private ReadableMap mNodeShaderModifiers;
+    private ReadableMap mNodeMaterialUniforms;
+    private java.util.Map<Node, List<Material>> mNodeShaderBaseline;
     protected java.util.HashMap<String, java.util.ArrayList<Material>> mShaderOverrideMap;
     // Store original embedded materials from GLB before any shader overrides
     // This allows us to always start from the true baseline when switching shaders
@@ -352,6 +358,8 @@ public class VRTNode extends VRTComponent {
     private ComponentEventDelegate mComponentEventDelegate;
     private NodeTransformDelegate mTransformDelegate;
     protected NodeAnimation mNodeAnimation;
+    // The `animation` prop values last applied; see setAnimation.
+    private VRTAnimationProps mAppliedAnimationProps = null;
 
     // these are used to preserve the old 2D layout values which we'll store before and restore after
     // calling attemptRecalcLayout
@@ -968,18 +976,86 @@ public class VRTNode extends VRTComponent {
             setMaterials(mMaterials);
             geometry.copyAndSetMaterials(mMaterials);
         }
+        reapplyNodeShaderProps();
     }
 
     public void setAnimation(ReadableMap animation) {
-        mNodeAnimation.parseFromMap(animation);
+        if (mNodeAnimation == null) {
+            // Torn down.
+            return;
+        }
+        // Under Fabric a parent re-render with a new but equal `animation` object applies
+        // the prop again. Nothing changed, so there is nothing to play, pause or restart.
+        // That also keeps a playAnimation or stopAnimation command in place: it holds until
+        // the prop's value changes, and the first value that differs ends it.
+        VRTAnimationProps props = VRTManagedAnimation.readProps(animation);
+        if (props.equals(mAppliedAnimationProps)) {
+            return;
+        }
+        mAppliedAnimationProps = props;
+        mNodeAnimation.releaseCommand();
 
-        if (animation != null && animation.hasKey("name")) {
-            mNodeAnimation.setAnimationName(animation.getString("name"));
-        } else {
-            mNodeAnimation.setAnimationName(null);
+        mNodeAnimation.applyProps(props);
+        mNodeAnimation.setAnimationName(props.name);
+        onAnimationPropChanged();
+    }
+
+    /** Called when the `animation` prop was set to different values. */
+    protected void onAnimationPropChanged() {
+        mNodeAnimation.updateAnimation();
+    }
+
+    /**
+     * ViroGameLoopUtils.playAnimation: switch this node's clip without a React render. The name
+     * resolves as the prop's does (the model's own clips first where the node has them, then
+     * ViroAnimations). An unknown name is a warning and leaves the node as it was.
+     *
+     * @param durationMs negative for the clip's own duration
+     * @param restart    what to do when this clip is already playing: start it over, or keep it
+     */
+    public void playAnimationCommand(String name, boolean loop, float delayMs, long durationMs,
+                                     boolean restart) {
+        if (mNodeAnimation == null || isTornDown()) {
+            return;
+        }
+        if (name == null || name.length() == 0) {
+            ViroLog.warn(TAG, "playAnimation needs an animation name");
+            return;
         }
 
-        mNodeAnimation.updateAnimation();
+        if (!restart && name.equals(mNodeAnimation.getAnimationName())) {
+            if (mNodeAnimation.isPlaying()) {
+                return;
+            }
+            if (mNodeAnimation.isPaused()) {
+                mNodeAnimation.resumeFromCommand(loop);
+                return;
+            }
+        }
+
+        // Resolve the clip before touching what is running, so an unknown name changes nothing.
+        String previousName = mNodeAnimation.getAnimationName();
+        mNodeAnimation.setAnimationName(name);
+        ExecutableAnimation animation = mNodeAnimation.loadAnimation();
+        if (animation == null) {
+            mNodeAnimation.setAnimationName(previousName);
+            ViroLog.warn(TAG, "playAnimation: no animation named [" + name + "] on this node"
+                    + " or registered with ViroAnimations");
+            return;
+        }
+        mNodeAnimation.playFromCommand(animation, loop, delayMs, durationMs < 0 ? -1 : durationMs);
+    }
+
+    /**
+     * ViroGameLoopUtils.stopAnimation. A pause keeps the pose and its place in the clip; a reset
+     * ends the clip and returns the node to its rest pose (a model to the pose it loaded in), so
+     * the next play starts it over from there.
+     */
+    public void stopAnimationCommand(boolean reset) {
+        if (mNodeAnimation == null || isTornDown()) {
+            return;
+        }
+        mNodeAnimation.stopFromCommand(reset);
     }
 
     public void setIgnoreEventHandling(boolean ignore){
@@ -1003,6 +1079,8 @@ public class VRTNode extends VRTComponent {
         if (mNodeJni.getGeometry() != null) {
             mNodeJni.getGeometry().copyAndSetMaterials(materials);
         }
+        // The geometry has fresh materials: the node's shader props go on top of these.
+        reapplyNodeShaderProps();
 
         // Register this node for each material it uses (for uniform updates)
         if (materials != null) {
@@ -1044,6 +1122,99 @@ public class VRTNode extends VRTComponent {
             VRTNode node = nodeRef.get();
             if (node != null && !node.isTornDown()) {
                 node.refreshMaterialsOnGeometry();
+            }
+        }
+    }
+
+    public void setNodeShaderModifiers(ReadableMap modifiers) {
+        mNodeShaderModifiers = modifiers;
+        applyNodeShaderProps();
+    }
+
+    public void setNodeMaterialUniforms(ReadableMap wrappedUniforms) {
+        mNodeMaterialUniforms = wrappedUniforms;
+        applyNodeShaderProps();
+    }
+
+    /**
+     * Whether the shaderModifiers / materialUniforms props reach the geometry of descendant
+     * nodes too. Models keep their meshes on child nodes; other nodes' children are their own
+     * components.
+     */
+    protected boolean nodeShaderPropsReachChildren() {
+        return false;
+    }
+
+    /**
+     * Something replaced the geometry's materials: forget the old baseline and apply the
+     * node's shader props over the new ones.
+     */
+    protected void reapplyNodeShaderProps() {
+        if (mNodeShaderBaseline != null) {
+            mNodeShaderBaseline.clear();
+        }
+        applyNodeShaderProps();
+    }
+
+    /**
+     * Applies the per-node shaderModifiers and materialUniforms to copies of the geometry's
+     * materials. The copies are always made from the materials as they were before any prop
+     * was applied, so changing a prop replaces its modifiers instead of stacking them.
+     */
+    protected void applyNodeShaderProps() {
+        if (isTornDown() || mNodeJni == null) {
+            return;
+        }
+        boolean hasProps = mNodeShaderModifiers != null || mNodeMaterialUniforms != null;
+        if (!hasProps && (mNodeShaderBaseline == null || mNodeShaderBaseline.isEmpty())) {
+            return;
+        }
+        if (mNodeShaderBaseline == null) {
+            mNodeShaderBaseline = new java.util.HashMap<>();
+        }
+        JavaOnlyMap definition = new JavaOnlyMap();
+        if (mNodeShaderModifiers != null) {
+            definition.putMap("shaderModifiers", mNodeShaderModifiers);
+        }
+        if (mNodeMaterialUniforms != null) {
+            definition.merge(mNodeMaterialUniforms);
+        }
+        MaterialManager materialManager = getReactContext().getNativeModule(MaterialManager.class);
+        applyNodeShaderPropsTo(mNodeJni, definition, materialManager, hasProps);
+    }
+
+    private void applyNodeShaderPropsTo(Node node, ReadableMap definition,
+                                        MaterialManager materialManager, boolean hasProps) {
+        Geometry geometry = node.getGeometry();
+        if (geometry != null) {
+            List<Material> baseline = mNodeShaderBaseline.get(node);
+            if (baseline == null) {
+                List<Material> current = geometry.getMaterials();
+                if (current != null && !current.isEmpty()) {
+                    baseline = new java.util.ArrayList<>(current);
+                    mNodeShaderBaseline.put(node, baseline);
+                }
+            }
+            if (baseline != null) {
+                if (hasProps) {
+                    java.util.ArrayList<Material> applied = new java.util.ArrayList<>();
+                    for (Material original : baseline) {
+                        Material copy = new Material(original);
+                        materialManager.applyShaderProps(copy, definition);
+                        applied.add(copy);
+                    }
+                    geometry.setMaterials(applied);
+                } else {
+                    // Both props cleared: put the untouched materials back.
+                    geometry.setMaterials(baseline);
+                    mNodeShaderBaseline.remove(node);
+                }
+                geometry.updateSubstrate();
+            }
+        }
+        if (nodeShaderPropsReachChildren()) {
+            for (Node child : node.getChildNodes()) {
+                applyNodeShaderPropsTo(child, definition, materialManager, hasProps);
             }
         }
     }
@@ -1195,6 +1366,9 @@ public class VRTNode extends VRTComponent {
                 applyShaderOverridesToNode(child);
             }
         }
+
+        // The overrides replaced the geometry's materials; the node's own shader props go on top.
+        reapplyNodeShaderProps();
     }
 
     private void applyShaderOverridesToNode(Node node) {

@@ -23,6 +23,7 @@ package com.viromedia.bridge.component;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 
 import com.facebook.react.bridge.ReactContext;
@@ -56,6 +57,18 @@ public abstract class VRTManagedAnimation {
     private boolean mRun = false;
     private boolean mInterruptible = false;
     private AnimationState mState = AnimationState.TERMINATED;
+
+    /*
+     State for the reconciler-free commands (ViroGameLoopUtils.playAnimation and
+     stopAnimation). A command takes the animation over from the `animation` prop until that
+     prop next changes; see playFromCommand.
+     */
+    private boolean mCommandOwned = false;
+    // Loaded by a command to check its clip exists; the next start uses it instead of loading again.
+    private ExecutableAnimation mPreloadedAnimation = null;
+    // True while the node's own transform is captured as its rest pose, from the start of the
+    // first command clip that moves the node itself until a reset (or the prop) ends it.
+    private boolean mOwnRestPoseCaptured = false;
 
     /**
      * The node on which the animation is run.
@@ -97,6 +110,12 @@ public abstract class VRTManagedAnimation {
             mPreviousAnimationInterrupted.terminate(true);
             mPreviousAnimationInterrupted.dispose();
         }
+
+        if (mPreloadedAnimation != null) {
+            mPreloadedAnimation.dispose();
+            mPreloadedAnimation = null;
+        }
+        mMainLoopHandler.removeCallbacks(mDelayedRunner);
     }
 
     /**
@@ -110,12 +129,26 @@ public abstract class VRTManagedAnimation {
     public abstract ExecutableAnimation loadAnimation();
 
     /**
+     * True if the clip loadAnimation resolves now moves this node's own position, rotation or
+     * scale (a ViroAnimations clip does), so a reset has to put the node's transform back as
+     * well. A model's own clip only moves the nodes inside the model, which rest in the pose
+     * they loaded in, and leaves the node itself to the app: subclasses say so here.
+     */
+    protected boolean clipMovesNode() {
+        return true;
+    }
+
+    /**
      * Load the animation fresh from its sources. This is only invoked
      * when an animation is scheduled (just before starting). If null is
      * returned by loadAnimation, then we keep the existing animation.
      */
     private void handleLoadAnimation() {
-        ExecutableAnimation animation = loadAnimation();
+        ExecutableAnimation animation = mPreloadedAnimation;
+        mPreloadedAnimation = null;
+        if (animation == null) {
+            animation = loadAnimation();
+        }
         if (mExecutableAnimation != null) {
             mExecutableAnimation.dispose();
         }
@@ -123,36 +156,32 @@ public abstract class VRTManagedAnimation {
         mExecutableAnimation = animation;
     }
 
+    /**
+     * Reads the playback values of an `animation` prop. A missing key reads as its
+     * default, as does a null map.
+     */
+    public static VRTAnimationProps readProps(ReadableMap map) {
+        String name = map != null && map.hasKey("name") ? map.getString("name") : null;
+        boolean run = map != null && map.hasKey("run") && map.getBoolean("run");
+        boolean loop = map != null && map.hasKey("loop") && map.getBoolean("loop");
+        float delay = map != null && map.hasKey("delay") ? (float) map.getDouble("delay") : -1;
+        long duration = map != null && map.hasKey("duration") ? map.getInt("duration") : -1;
+        boolean interruptible = map != null && map.hasKey("interruptible")
+                && map.getBoolean("interruptible");
+        return new VRTAnimationProps(name, run, loop, delay, duration, interruptible);
+    }
+
+    /** Stores the values. The name is the subclass's to keep. */
+    public void applyProps(VRTAnimationProps props) {
+        setDelay(props.delay);
+        setOverrideDuration(props.duration);
+        setLoop(props.loop);
+        setRun(props.run);
+        setInterruptible(props.interruptible);
+    }
+
     public void parseFromMap(ReadableMap map) {
-        if (map != null && map.hasKey("delay")) {
-            setDelay((float) map.getDouble("delay"));
-        } else {
-            setDelay(-1);
-        }
-
-        if (map != null && map.hasKey("duration")) {
-            setOverrideDuration(map.getInt("duration"));
-        } else {
-            setOverrideDuration(-1);
-        }
-
-        if (map != null && map.hasKey("loop")) {
-            setLoop(map.getBoolean("loop"));
-        } else {
-            setLoop(false);
-        }
-
-        if (map != null && map.hasKey("run")) {
-            setRun(map.getBoolean("run"));
-        } else {
-            setRun(false);
-        }
-
-        if(map != null && map.hasKey("interruptible")) {
-            setInterruptible(map.getBoolean("interruptible"));
-        } else {
-            setInterruptible(false);
-        }
+        applyProps(readProps(map));
     }
 
     public void setInterruptible(boolean interruptible) { mInterruptible = interruptible;}
@@ -187,6 +216,149 @@ public abstract class VRTManagedAnimation {
         }
     }
 
+    /*
+     Reconciler-free commands, backing ViroGameLoopUtils.playAnimation and stopAnimation.
+
+     A command takes the animation over from the `animation` prop. While it owns the animation
+     the prop's onStart and onFinish events are not sent, and the node ignores an `animation`
+     prop equal to the one it last applied (an unchanged prop can be set again when another
+     prop of the view updates). The first prop that differs ends the command; see
+     releaseCommand.
+
+     All of this runs on the main thread, as the prop path does.
+     */
+
+    public boolean isCommandOwned() {
+        return mCommandOwned;
+    }
+
+    /** True while a clip is running or waiting out its delay. */
+    public boolean isPlaying() {
+        return mState == AnimationState.RUNNING || mState == AnimationState.SCHEDULED;
+    }
+
+    public boolean isPaused() {
+        return mState == AnimationState.PAUSED;
+    }
+
+    /**
+     * Play the given, already loaded animation from its start, replacing whatever this node is
+     * running, scheduled to run or has paused. The caller has set the name that
+     * {@link #loadAnimation()} resolves, so a loop loads the same clip again.
+     */
+    public void playFromCommand(ExecutableAnimation animation, boolean loop, float delayMs,
+                                long durationMs) {
+        interruptForCommand();
+        mCommandOwned = true;
+        // Queued on the renderer thread ahead of this clip's execute, so it records the
+        // transform the node had before the clip started.
+        if (clipMovesNode() && !mOwnRestPoseCaptured && mNode != null && !mNode.isTornDown()) {
+            mNode.getNodeJni().captureRestPose(false);
+            mOwnRestPoseCaptured = true;
+        }
+        mPreloadedAnimation = animation;
+        mLoop = loop;
+        mDelayInMilliseconds = delayMs;
+        mOverrideDurationInMilliseconds = durationMs;
+        mRun = true;
+        // Not playAnimation(): that disposes the animation interruptForCommand has just set
+        // aside, before its terminate has reached the renderer thread.
+        scheduleStart();
+    }
+
+    /** Resume the clip a stop command (or the prop) paused, keeping its place. */
+    public void resumeFromCommand(boolean loop) {
+        if (mState != AnimationState.PAUSED || mExecutableAnimation == null) {
+            return;
+        }
+        mCommandOwned = true;
+        mLoop = loop;
+        mRun = true;
+        mExecutableAnimation.resume();
+        mState = AnimationState.RUNNING;
+    }
+
+    /**
+     * Stop from a command. A pause keeps the pose and can be resumed; a reset ends the clip and
+     * returns the node to its rest pose, so the next play starts it over from there.
+     */
+    public void stopFromCommand(boolean reset) {
+        mCommandOwned = true;
+        mRun = false;
+        if (reset) {
+            interruptForCommand();
+            resetToRestPose();
+        } else {
+            pauseAnimation();
+        }
+    }
+
+    /**
+     * Return the node to its rest pose: the model it shows to the pose it loaded in (a skinned
+     * model to its bind pose), and the node itself to the transform it had before the first
+     * command clip that moved it. Each call reaches the renderer thread in order, after the
+     * terminate interruptForCommand has just queued, so the clip cannot write over the reset.
+     */
+    private void resetToRestPose() {
+        if (mNode == null || mNode.isTornDown()) {
+            mOwnRestPoseCaptured = false;
+            return;
+        }
+        mNode.getNodeJni().resetToRestPose();
+        releaseOwnRestPose();
+    }
+
+    /** Forget the node's own captured transform, so a later reset leaves it to the app. */
+    private void releaseOwnRestPose() {
+        if (!mOwnRestPoseCaptured) {
+            return;
+        }
+        mOwnRestPoseCaptured = false;
+        if (mNode != null && !mNode.isTornDown()) {
+            mNode.getNodeJni().clearRestPose();
+        }
+    }
+
+    /**
+     * Called by the prop path when the `animation` prop changes after a command: ends whatever
+     * the command left, so the prop applies from a clean state.
+     */
+    public void releaseCommand() {
+        if (!mCommandOwned) {
+            return;
+        }
+        interruptForCommand();
+        releaseOwnRestPose();
+        mCommandOwned = false;
+    }
+
+    /**
+     * End the current animation where it is, in any state, leaving TERMINATED. Unlike
+     * terminateAnimation this does not jump to the end, so the renderer sends no finish
+     * callback and the next clip starts from the pose this one reached.
+     */
+    private void interruptForCommand() {
+        mMainLoopHandler.removeCallbacks(mDelayedRunner);
+        if (mPreloadedAnimation != null) {
+            mPreloadedAnimation.dispose();
+            mPreloadedAnimation = null;
+        }
+
+        if ((mState == AnimationState.RUNNING || mState == AnimationState.PAUSED)
+                && mExecutableAnimation != null) {
+            // The terminate reaches the renderer thread later, so the animation is kept until
+            // the next play instead of being disposed under it, as an interruptible prop does.
+            if (mPreviousAnimationInterrupted != null) {
+                mPreviousAnimationInterrupted.dispose();
+            }
+            ExecutableAnimation interrupted = mExecutableAnimation;
+            mPreviousAnimationInterrupted = interrupted;
+            mExecutableAnimation = null;
+            interrupted.terminate(false);
+        }
+        mState = AnimationState.TERMINATED;
+    }
+
     /**
      * This method sets us up to play the animation by scheduling a new animation or starting
      * a paused animation.
@@ -215,16 +387,25 @@ public abstract class VRTManagedAnimation {
             mState = AnimationState.RUNNING;
         }
         else if (mState == AnimationState.TERMINATED) {
-            mState = AnimationState.SCHEDULED;
-            // invoke startAnimation() right away if there is no delay provided.
-            if (mDelayInMilliseconds <= 0) {
-                startAnimation();
-            } else {
-                mMainLoopHandler.postDelayed(mDelayedRunner, (long) mDelayInMilliseconds);
-            }
+            scheduleStart();
         }
         else {
-            ViroLog.warn(TAG, "Unable to play animation in state " + mState.name());
+            // Already scheduled or running, and not interruptible: nothing to do. Not a
+            // warning, because playing an animation that is playing is not a fault.
+            if (Log.isLoggable(TAG, Log.VERBOSE)) {
+                Log.v(TAG, "Unable to play animation in state " + mState.name());
+            }
+        }
+    }
+
+    /** From TERMINATED: start now, or after the delay. */
+    private void scheduleStart() {
+        mState = AnimationState.SCHEDULED;
+        // invoke startAnimation() right away if there is no delay provided.
+        if (mDelayInMilliseconds <= 0) {
+            startAnimation();
+        } else {
+            mMainLoopHandler.postDelayed(mDelayedRunner, (long) mDelayInMilliseconds);
         }
     }
 
@@ -287,7 +468,11 @@ public abstract class VRTManagedAnimation {
             mState = AnimationState.TERMINATED;
             return;
         }
-        onStartAnimation();
+        // A command's clip sends no prop events; the flag is read now, for this run.
+        final boolean sendEvents = !mCommandOwned;
+        if (sendEvents) {
+            onStartAnimation();
+        }
 
         final WeakReference<VRTManagedAnimation> weakSelf = new WeakReference<>(this);
         if (mOverrideDurationInMilliseconds > -1) {
@@ -298,7 +483,7 @@ public abstract class VRTManagedAnimation {
             public void onFinish(ExecutableAnimation animation) {
                 VRTManagedAnimation self = weakSelf.get();
                 if (self != null) {
-                    self.onFinishAnimation(animation);
+                    self.onFinishAnimation(animation, sendEvents);
                 }
             }
         });
@@ -317,9 +502,11 @@ public abstract class VRTManagedAnimation {
      * This method should be called by the JNI layer when the animation ends and notifies the JS
      * bridge. It also handles looping logic.
      */
-    private void onFinishAnimation(ExecutableAnimation animation) {
-        ViroEventEmitter.emit(mReactContext, mParentComponent.getId(),
-                ViroEvents.ON_ANIMATION_FINISH, null);
+    private void onFinishAnimation(ExecutableAnimation animation, boolean sendEvents) {
+        if (sendEvents) {
+            ViroEventEmitter.emit(mReactContext, mParentComponent.getId(),
+                    ViroEvents.ON_ANIMATION_FINISH, null);
+        }
 
         // If the animation changed, we won't terminate or loop
         if (mExecutableAnimation == animation) {

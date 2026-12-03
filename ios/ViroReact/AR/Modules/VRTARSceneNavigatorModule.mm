@@ -2159,6 +2159,29 @@ RCT_EXPORT_METHOD(getSemanticLabelFractions:(nonnull NSNumber *)reactTag
     }];
 }
 
+RCT_EXPORT_METHOD(getDepthMap:(nonnull NSNumber *)reactTag
+                      resolve:(RCTPromiseResolveBlock)resolve
+                       reject:(RCTPromiseRejectBlock)reject) {
+    [self rv_withViewForTag:reactTag block:^(RCTViewRegistry *viewRegistry) {
+        @try {
+            VRTView *view = (VRTView *)RCTPaperViewOrCurrentView([viewRegistry viewForReactTag:reactTag]);
+            if (![view isKindOfClass:[VRTARSceneNavigator class]]) {
+                resolve(@{@"success": @NO, @"error": @"Invalid view type"});
+                return;
+            }
+
+            NSDictionary *depthMap = [(VRTARSceneNavigator *)view getDepthMap];
+            if (!depthMap) {
+                resolve(@{@"success": @NO, @"error": @"No depth data in the current frame"});
+                return;
+            }
+            resolve(@{@"success": @YES, @"depthMap": depthMap});
+        } @catch (NSException *exception) {
+            resolve(@{@"success": @NO, @"error": exception.reason ?: exception.name});
+        }
+    }];
+}
+
 RCT_EXPORT_METHOD(getSemanticLabelFraction:(nonnull NSNumber *)reactTag
                                      label:(NSString *)label
                                    resolve:(RCTPromiseResolveBlock)resolve

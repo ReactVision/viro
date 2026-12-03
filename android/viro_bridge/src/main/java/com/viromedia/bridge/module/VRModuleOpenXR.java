@@ -112,6 +112,65 @@ public class VRModuleOpenXR extends ReactContextBaseJavaModule {
         sharedFrameOp(sceneNavTag, groupId, true, promise);
     }
 
+    /** Session recording on the headset: see VRTVRSceneNavigator.startRecording. */
+    @ReactMethod
+    public void startRecording(final int sceneNavTag, final String outputDir, final Promise promise) {
+        withNavigator(sceneNavTag, promise, nav -> nav.startRecording(outputDir, new ARScene.RecordingStartListener() {
+            @Override public void onSuccess() {
+                WritableMap r = Arguments.createMap();
+                r.putBoolean("success", true);
+                promise.resolve(r);
+            }
+            @Override public void onFailure(String error) {
+                resolveFailure(promise, error);
+            }
+        }));
+    }
+
+    /** Resolves once the files are complete, with the AR navigator's keys. */
+    @ReactMethod
+    public void stopRecording(final int sceneNavTag, final Promise promise) {
+        withNavigator(sceneNavTag, promise, nav -> nav.stopRecording(result -> {
+            if (result == null) {
+                resolveFailure(promise, "Recording needs a mixed-reality scene: root it in ViroARScene.");
+                return;
+            }
+            WritableMap map = Arguments.createMap();
+            map.putBoolean("success", result.success);
+            if (result.error != null) map.putString("error", result.error);
+            map.putDouble("durationSec", result.durationSec);
+            map.putInt("frames", result.frames);
+            map.putInt("depthFrames", result.depthFrames);
+            map.putInt("gpsFixes", result.gpsFixes);
+            if (result.bytes >= 0) map.putDouble("bytes", result.bytes);
+            promise.resolve(map);
+        }));
+    }
+
+    private void withNavigator(final int sceneNavTag, final Promise promise,
+                               final java.util.function.Consumer<VRTVRSceneNavigator> op) {
+        UIManager uiManager = UIManagerHelper.getUIManager(getReactApplicationContext(), sceneNavTag);
+        if (uiManager == null) {
+            resolveFailure(promise, "UIManager not available");
+            return;
+        }
+        ((FabricUIManager) uiManager).addUIBlock(new com.facebook.react.fabric.interop.UIBlock() {
+            @Override
+            public void execute(com.facebook.react.fabric.interop.UIBlockViewResolver viewResolver) {
+                try {
+                    View view = viewResolver.resolveView(sceneNavTag);
+                    if (!(view instanceof VRTVRSceneNavigator)) {
+                        resolveFailure(promise, "Invalid view type — this call is for the Quest VR navigator");
+                        return;
+                    }
+                    op.accept((VRTVRSceneNavigator) view);
+                } catch (Exception e) {
+                    resolveFailure(promise, e.getMessage());
+                }
+            }
+        });
+    }
+
     private static void resolveFailure(Promise promise, String error) {
         WritableMap r = Arguments.createMap();
         r.putBoolean("success", false);

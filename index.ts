@@ -51,6 +51,10 @@ import {
   normaliseJoinCode,
 } from "./components/AR/ViroColocationRooms";
 import { ViroReplicationClient } from "./components/AR/ViroReplication";
+import {
+  ViroPhysicsReplicator,
+  extrapolatePhysicsSample,
+} from "./components/AR/ViroPhysicsReplication";
 import { useViroReplicatedState } from "./components/hooks/useViroReplicatedState";
 import {
   useViroSmoothedEntities,
@@ -170,6 +174,10 @@ export type {
   ViroAnimationDict,
   ViroRegisterableAnimation,
 } from "./components/Animation/ViroAnimations";
+export type {
+  PlayAnimationOptions,
+  StopAnimationOptions,
+} from "./components/ViroGameLoopUtils";
 export type { ViroARCloudAnchorProps } from "./components/AR/ViroARCloudAnchor";
 export type { ViroSharedFrameProps } from "./components/AR/ViroSharedFrame";
 export type {
@@ -272,6 +280,17 @@ export type {
   ViroWriteOptions,
 } from "./components/AR/ViroReplication";
 export type {
+  ViroScanCaptureMode,
+  ViroScanCaptureOptions,
+  ViroScanCaptureResult,
+} from "./components/AR/ViroScanCapture";
+export type {
+  ViroPhysicsSample,
+  ViroPhysicsPose,
+  ViroPhysicsBodyBinding,
+  ViroPhysicsReplicationOptions,
+} from "./components/AR/ViroPhysicsReplication";
+export type {
   UseViroReplicatedStateResult,
   UseViroReplicatedStateOptions,
 } from "./components/hooks/useViroReplicatedState";
@@ -322,6 +341,10 @@ import { ViroQuad } from "./components/ViroQuad";
 import { ViroScene } from "./components/ViroScene";
 import { ViroSkyBox } from "./components/ViroSkyBox";
 import { ViroSound } from "./components/ViroSound";
+import type {
+  ViroSoundOneShotOptions,
+  ViroSpatialSoundOneShotOptions,
+} from "./components/Utilities/ViroSoundOneShot";
 import { ViroSoundField } from "./components/ViroSoundField";
 import { ViroSpatialSound } from "./components/ViroSpatialSound";
 import { ViroSphere } from "./components/ViroSphere";
@@ -396,6 +419,8 @@ import {
   ViroARPointCloudUpdateEvent,
   ViroARPointCloud,
   ViroTrackingUpdatedEvent,
+  ViroARSessionError,
+  ViroARSessionErrorCode,
   ViroTrackingState,
   ViroTrackingReason,
   ViroAmbientLightUpdateEvent,
@@ -440,6 +465,8 @@ import {
   ViroMonocularDepthSupportResult,
   ViroMonocularDepthModelAvailableResult,
   ViroMonocularDepthPreferenceResult,
+  ViroDepthMap,
+  ViroDepthMapResult,
   // Quest / OpenXR Hand Tracking Types
   ViroJoint,
   ViroHandJoints,
@@ -465,6 +492,8 @@ import {
 import type {
   VRModuleOpenXRType,
   ViroCaptureResult,
+  ViroExitVROptions,
+  ViroExitVRResult,
   ViroPassthroughStyle,
 } from "./components/Utilities/VRModuleOpenXR";
 import { StreamingAudioManager } from "./components/Utilities/StreamingAudioManager";
@@ -496,6 +525,8 @@ export {
   normaliseJoinCode,
   formatJoinCode,
   ViroReplicationClient,
+  ViroPhysicsReplicator,
+  extrapolatePhysicsSample,
   useViroReplicatedState,
   useViroSmoothedPeers,
   useViroSmoothedEntities,
@@ -682,6 +713,8 @@ export {
   ViroARPointCloudUpdateEvent,
   ViroARPointCloud,
   ViroTrackingUpdatedEvent,
+  ViroARSessionError,
+  ViroARSessionErrorCode,
   ViroTrackingState,
   ViroTrackingReason,
   ViroAmbientLightUpdateEvent,
@@ -731,6 +764,8 @@ export {
   ViroMonocularDepthSupportResult,
   ViroMonocularDepthModelAvailableResult,
   ViroMonocularDepthPreferenceResult,
+  ViroDepthMap,
+  ViroDepthMapResult,
   // Quest / OpenXR Hand Tracking Types
   ViroJoint,
   ViroHandJoints,
@@ -759,7 +794,14 @@ export {
   setInputTuning,
 };
 
-export type { VRModuleOpenXRType, ViroCaptureResult, ViroPassthroughStyle };
+export type {
+  VRModuleOpenXRType,
+  ViroCaptureResult,
+  ViroExitVROptions,
+  ViroExitVRResult,
+  ViroPassthroughStyle,
+};
+export type { ViroSoundOneShotOptions, ViroSpatialSoundOneShotOptions };
 export type {
   ImmersiveSpaceStyle,
   ViroInputTuning,

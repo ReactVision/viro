@@ -33,4 +33,10 @@
 
 - (std::shared_ptr<VROSoundData>)dataForName:(NSString *)name;
 
+/*
+ The driver whose audio plays one-shots: that of the scene given a driver most
+ recently. Held weakly. Main thread only, as every method of this module is.
+ */
++ (void)setActiveDriver:(std::shared_ptr<VRODriver>)driver;
+
 @end

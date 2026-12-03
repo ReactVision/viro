@@ -27,6 +27,7 @@ import android.os.Looper;
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.WritableArray;
+import com.facebook.react.bridge.WritableMap;
 import com.viro.core.ViroViewGVR;
 import com.viro.core.ViroViewOVR;
 import com.viro.core.ViroViewOpenXR;
@@ -35,6 +36,8 @@ import com.viro.core.ARScene;
 import com.viromedia.bridge.component.node.VRTARScene;
 import android.view.View;
 import com.viromedia.bridge.ReactViroPackage;
+import com.viromedia.bridge.utility.ViroEventEmitter;
+import com.viromedia.bridge.utility.ViroEvents;
 import com.viromedia.bridge.utility.ViroLog;
 
 import java.lang.ref.WeakReference;
@@ -188,6 +191,45 @@ public class VRTVRSceneNavigator extends VRT3DSceneNavigator {
         }
     }
 
+    // onHandUpdate: the renderer sends at most 30 updates a second, on the UI
+    // thread. Each hand goes to JS as the renderer's flat array (x, y, z,
+    // radius per joint, from the wrist) or null; ViroVRSceneNavigator names the
+    // joints. One array per hand rather than a map per joint keeps each
+    // update to two arrays of 100 numbers.
+    private static class HandUpdateListenerOpenXR implements ViroViewOpenXR.HandUpdateListener {
+
+        private WeakReference<VRTVRSceneNavigator> mNavigator;
+
+        public HandUpdateListenerOpenXR(VRTVRSceneNavigator navigator) {
+            mNavigator = new WeakReference<VRTVRSceneNavigator>(navigator);
+        }
+
+        @Override
+        public void onHandUpdate(float[] left, float[] right) {
+            VRTVRSceneNavigator navigator = mNavigator.get();
+            if (navigator == null) {
+                return;
+            }
+            WritableMap event = Arguments.createMap();
+            putHand(event, "left", left);
+            putHand(event, "right", right);
+            ViroEventEmitter.emit(navigator.mReactContext, navigator.getId(),
+                    ViroEvents.ON_HAND_UPDATE, event);
+        }
+
+        private static void putHand(WritableMap event, String key, float[] joints) {
+            if (joints == null) {
+                event.putNull(key);
+                return;
+            }
+            WritableArray array = Arguments.createArray();
+            for (float value : joints) {
+                array.pushDouble(value);
+            }
+            event.putArray(key, array);
+        }
+    }
+
     /** JS: `onRoomMoved` in components/Utilities/VRModuleOpenXR.ts. */
     private static final String ROOM_MOVED_EVENT = "ViroRoomMoved";
 
@@ -274,6 +316,31 @@ public class VRTVRSceneNavigator extends VRT3DSceneNavigator {
         arScene.rvCreateSharedFrame(groupId, callback);
     }
 
+    /**
+     * Records the session the way the AR navigator's startRecording does (video.mp4 +
+     * session.jsonl), with the frames from the left passthrough camera, each posed with the
+     * head pose at its exposure. Needs a mixed-reality scene (ViroARScene root) and a headset
+     * with the Passthrough Camera API (Quest 3 / 3S, Horizon OS v74+). No depth.
+     */
+    public void startRecording(String outputDir, ARScene.RecordingStartListener listener) {
+        ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            listener.onFailure("Recording needs a mixed-reality scene: root it in ViroARScene.");
+            return;
+        }
+        arScene.startRecording(outputDir, getContext(), false, listener);
+    }
+
+    /** Finishing the files can take hundreds of milliseconds: the result comes on a background thread. */
+    public void stopRecording(final java.util.function.Consumer<ARScene.RecordingResult> listener) {
+        final ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            listener.accept(null);
+            return;
+        }
+        new Thread(() -> listener.accept(arScene.stopRecording()), "ViroStopRecording").start();
+    }
+
     /** CL-H: recover the frame another headset published to {@code groupId}. */
     public void rvJoinSharedFrame(String groupId, ARScene.RvSharedFrameCallback callback) {
         ARScene arScene = getCurrentARScene();
@@ -312,6 +379,18 @@ public class VRTVRSceneNavigator extends VRT3DSceneNavigator {
     public void setHandTrackingEnabled(boolean enabled) {
         if (mViroView instanceof ViroViewOpenXR) {
             ((ViroViewOpenXR) mViroView).setHandTrackingEnabled(enabled);
+        }
+    }
+
+    /**
+     * Send onHandUpdate while JS has a handler for it. Without one the renderer
+     * copies and sends nothing.
+     * No-op when the underlying view is not a {@link ViroViewOpenXR}.
+     */
+    public void setHasOnHandUpdateCallback(boolean hasCallback) {
+        if (mViroView instanceof ViroViewOpenXR) {
+            ((ViroViewOpenXR) mViroView).setHandUpdateListener(
+                    hasCallback ? new HandUpdateListenerOpenXR(this) : null);
         }
     }
 

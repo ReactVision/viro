@@ -420,8 +420,19 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
                 }
 
                 VRTARSceneNavigator sceneNavigator = (VRTARSceneNavigator) view;
-                boolean depth = options != null && options.hasKey("depth") && options.getBoolean("depth");
-                sceneNavigator.startRecording(outputDir, depth, new VRTARSceneNavigator.RecordingCallback() {
+                com.viro.core.ARScene.RecordingOptions recordingOptions = new com.viro.core.ARScene.RecordingOptions();
+                if (options != null) {
+                    recordingOptions.depth = options.hasKey("depth") && options.getBoolean("depth");
+                    recordingOptions.torch = options.hasKey("torch") && options.getBoolean("torch");
+                    recordingOptions.hevc = options.hasKey("codec") && "hevc".equals(options.getString("codec"));
+                    if (options.hasKey("maxExposure") && !options.isNull("maxExposure")) {
+                        recordingOptions.maxExposureSeconds = options.getDouble("maxExposure");
+                    }
+                    if (options.hasKey("bitrate") && !options.isNull("bitrate")) {
+                        recordingOptions.bitrate = (int) options.getDouble("bitrate");
+                    }
+                }
+                sceneNavigator.startRecording(outputDir, recordingOptions, new VRTARSceneNavigator.RecordingCallback() {
                     @Override
                     public void onSuccess() {
                         WritableMap result = Arguments.createMap();
@@ -510,6 +521,51 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
                         && ((VRTARSceneNavigator) view).isRecordingSupported(depth));
             }
         });
+    }
+
+    /**
+     * The camera's conditions for a scan at the last frame (ViroCaptureConditions); unknown
+     * values are left out. Polled from JS, like getCloudAnchorStatus.
+     */
+    @ReactMethod
+    public void getCaptureConditions(final int sceneNavTag, final Promise promise) {
+        UIManager uiManager = UIManagerHelper.getUIManager(getReactApplicationContext(), sceneNavTag);
+        if (uiManager == null) {
+            promise.resolve(invalidCaptureConditions());
+            return;
+        }
+
+        ((FabricUIManager) uiManager).addUIBlock(new com.facebook.react.fabric.interop.UIBlock() {
+            @Override
+            public void execute(com.facebook.react.fabric.interop.UIBlockViewResolver viewResolver) {
+                View view = resolveViewOrNull(viewResolver, sceneNavTag);
+                com.viro.core.ARScene.CaptureConditions c = view instanceof VRTARSceneNavigator
+                        ? ((VRTARSceneNavigator) view).getCaptureConditions() : null;
+                if (c == null || !c.valid) {
+                    promise.resolve(invalidCaptureConditions());
+                    return;
+                }
+                WritableMap map = Arguments.createMap();
+                map.putBoolean("valid", true);
+                if (c.exposureSeconds >= 0) map.putDouble("exposureSec", c.exposureSeconds);
+                if (c.iso >= 0) map.putDouble("iso", c.iso);
+                if (c.lightIntensity >= 0) {
+                    map.putDouble("lightIntensity", c.lightIntensity);
+                    map.putString("lightUnit", "pixel");
+                }
+                map.putBoolean("trackingNormal", c.trackingNormal);
+                map.putDouble("angularSpeedDegPerSec", c.angularSpeedDegPerSec);
+                if (c.predictedBlurPx >= 0) map.putDouble("predictedBlurPx", c.predictedBlurPx);
+                map.putBoolean("dark", c.dark);
+                promise.resolve(map);
+            }
+        });
+    }
+
+    private static WritableMap invalidCaptureConditions() {
+        WritableMap map = Arguments.createMap();
+        map.putBoolean("valid", false);
+        return map;
     }
 
     @ReactMethod

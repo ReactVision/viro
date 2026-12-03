@@ -1038,7 +1038,7 @@ static NSString *rvMatrixToCsv(const VROMatrix4f &m) {
 }
 
 - (void)startRecording:(NSString *)outputDir
-                 depth:(BOOL)depth
+               options:(NSDictionary *)options
       completionHandler:(RecordingStartCompletionHandler)completionHandler {
     if (!_vroView) {
         if (completionHandler) {
@@ -1065,7 +1065,16 @@ static NSString *rvMatrixToCsv(const VROMatrix4f &m) {
 
     VROARRecordingConfig config;
     config.outputDir = RVStdString(outputDir);
-    config.depth = depth;
+    config.depth = [options[@"depth"] boolValue];
+    if ([options[@"maxExposure"] isKindOfClass:[NSNumber class]]) {
+        config.maxExposureSeconds = [options[@"maxExposure"] doubleValue];
+    }
+    config.torch = [options[@"torch"] boolValue];
+    config.hevc = [options[@"codec"] isKindOfClass:[NSString class]] && [options[@"codec"] isEqualToString:@"hevc"];
+    if ([options[@"bitrate"] isKindOfClass:[NSNumber class]]) {
+        config.bitrate = [options[@"bitrate"] intValue];
+    }
+    config.stills = [options[@"stills"] boolValue];
 
     arSession->startRecording(config,
         [completionHandler] {
@@ -1092,6 +1101,7 @@ static NSDictionary *rvRecordingResultDictionary(const VROARRecordingResult &res
     dictionary[@"frames"] = @(result.frames);
     dictionary[@"depthFrames"] = @(result.depthFrames);
     dictionary[@"gpsFixes"] = @(result.gpsFixes);
+    dictionary[@"stills"] = @(result.stills);
     if (result.bytes >= 0) {
         dictionary[@"bytes"] = @(result.bytes);
     }
@@ -1116,6 +1126,30 @@ static NSDictionary *rvRecordingResultDictionary(const VROARRecordingResult &res
             }
         });
     });
+}
+
+- (NSDictionary *)captureConditions {
+    std::shared_ptr<VROARSession> arSession = _vroView ? [(VROViewAR *)_vroView getARSession] : nullptr;
+    if (!arSession) {
+        return @{ @"valid": @NO };
+    }
+    VROARCaptureConditions c = arSession->getCaptureConditions();
+    if (!c.valid) {
+        return @{ @"valid": @NO };
+    }
+    NSMutableDictionary *d = [NSMutableDictionary new];
+    d[@"valid"] = @YES;
+    if (c.exposureSeconds >= 0) d[@"exposureSec"] = @(c.exposureSeconds);
+    if (c.iso >= 0) d[@"iso"] = @(c.iso);
+    if (c.lightIntensity >= 0) {
+        d[@"lightIntensity"] = @(c.lightIntensity);
+        d[@"lightUnit"] = c.lightInLumens ? @"lumen" : @"pixel";
+    }
+    d[@"trackingNormal"] = @(c.trackingNormal);
+    d[@"angularSpeedDegPerSec"] = @(c.angularSpeedDegPerSec);
+    if (c.predictedBlurPx >= 0) d[@"predictedBlurPx"] = @(c.predictedBlurPx);
+    d[@"dark"] = @(c.dark);
+    return d;
 }
 
 - (BOOL)isRecordingSupported:(BOOL)depth {

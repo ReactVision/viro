@@ -477,7 +477,7 @@ RCT_EXPORT_METHOD(startRecording:(nonnull NSNumber *)reactTag
                         outputDir:(NSString *)outputDir
                           resolve:(RCTPromiseResolveBlock)resolve
                            reject:(RCTPromiseRejectBlock)reject) {
-    [self rv_startRecording:reactTag outputDir:outputDir depth:NO resolve:resolve];
+    [self rv_startRecording:reactTag outputDir:outputDir options:nil resolve:resolve];
 }
 
 RCT_EXPORT_METHOD(startRecordingWithOptions:(nonnull NSNumber *)reactTag
@@ -485,12 +485,12 @@ RCT_EXPORT_METHOD(startRecordingWithOptions:(nonnull NSNumber *)reactTag
                                     options:(NSDictionary *)options
                                     resolve:(RCTPromiseResolveBlock)resolve
                                      reject:(RCTPromiseRejectBlock)reject) {
-    [self rv_startRecording:reactTag outputDir:outputDir depth:[options[@"depth"] boolValue] resolve:resolve];
+    [self rv_startRecording:reactTag outputDir:outputDir options:options resolve:resolve];
 }
 
 - (void)rv_startRecording:(NSNumber *)reactTag
                 outputDir:(NSString *)outputDir
-                    depth:(BOOL)depth
+                  options:(NSDictionary *)options
                   resolve:(RCTPromiseResolveBlock)resolve {
     [self rv_withViewForTag:reactTag block:^(RCTViewRegistry *viewRegistry) {
         @try {
@@ -509,7 +509,7 @@ RCT_EXPORT_METHOD(startRecordingWithOptions:(nonnull NSNumber *)reactTag
             }
 
             [component startRecording:outputDir
-                                depth:depth
+                              options:options
                      completionHandler:^(BOOL success, NSString *error) {
                 NSMutableDictionary *result = [NSMutableDictionary new];
                 [result setObject:@(success) forKey:@"success"];
@@ -555,6 +555,19 @@ RCT_EXPORT_METHOD(isRecordingSupported:(nonnull NSNumber *)reactTag
         BOOL supported = [view isKindOfClass:[VRTARSceneNavigator class]] &&
                          [(VRTARSceneNavigator *)view isRecordingSupported:depth];
         resolve(@(supported));
+    }];
+}
+
+RCT_EXPORT_METHOD(getCaptureConditions:(nonnull NSNumber *)reactTag
+                                resolve:(RCTPromiseResolveBlock)resolve
+                                 reject:(RCTPromiseRejectBlock)reject) {
+    [self rv_withViewForTag:reactTag block:^(RCTViewRegistry *viewRegistry) {
+        VRTView *view = (VRTView *)RCTPaperViewOrCurrentView([viewRegistry viewForReactTag:reactTag]);
+        if ([view isKindOfClass:[VRTARSceneNavigator class]]) {
+            resolve([(VRTARSceneNavigator *)view captureConditions]);
+        } else {
+            resolve(@{ @"valid": @NO });
+        }
     }];
 }
 

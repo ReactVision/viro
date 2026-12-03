@@ -72,6 +72,7 @@ import {
   ViroEarthTrackingStateResult,
   ViroRecordingStatus,
   ViroRecordingOptions,
+  ViroCaptureConditions,
   ViroRecordingResult,
   ViroGeospatialPoseResult,
   ViroVPSAvailabilityResult,
@@ -983,15 +984,26 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     options?: ViroRecordingOptions
   ) => {
     // The options go through their own native method (the bridge checks argument counts), and
-    // only a depth request uses it, so a plain call also works on a binary without it.
+    // only a call that sets one uses it, so a plain call also works on a binary without it.
+    const nativeOptions: { [key: string]: boolean | number | string } = {};
+    if (options?.depth === true) nativeOptions.depth = true;
+    if (typeof options?.maxExposure === "number" && options.maxExposure > 0) {
+      nativeOptions.maxExposure = options.maxExposure;
+    }
+    if (options?.torch === true) nativeOptions.torch = true;
+    if (options?.codec === "hevc") nativeOptions.codec = "hevc";
+    if (typeof options?.bitrate === "number" && options.bitrate > 0) {
+      nativeOptions.bitrate = Math.round(options.bitrate);
+    }
+    if (options?.stills === true) nativeOptions.stills = true;
     if (
-      options?.depth === true &&
+      Object.keys(nativeOptions).length > 0 &&
       NativeModules.VRTARSceneNavigatorModule?.startRecordingWithOptions != null
     ) {
       return await ViroARSceneNavigatorModule.startRecordingWithOptions(
         findNodeHandle(this._component),
         outputDir,
-        { depth: true }
+        nativeOptions
       );
     }
     return await ViroARSceneNavigatorModule.startRecording(
@@ -1074,6 +1086,21 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
    */
   _getRecordingStatus = async (): Promise<ViroRecordingStatus> => {
     return await ViroARSceneNavigatorModule.getRecordingStatus(
+      findNodeHandle(this._component)
+    );
+  };
+
+  /**
+   * The camera's conditions for a scan at the last frame: exposure, light, tracking,
+   * turning speed and the motion blur it gives. Updated every frame, recording or not, so
+   * a scan screen can poll it (a few times a second is enough) and tell the user to add
+   * light or move slower. See {@link ViroCaptureConditions}.
+   */
+  _getCaptureConditions = async (): Promise<ViroCaptureConditions> => {
+    if (NativeModules.VRTARSceneNavigatorModule?.getCaptureConditions == null) {
+      return { valid: false };
+    }
+    return await ViroARSceneNavigatorModule.getCaptureConditions(
       findNodeHandle(this._component)
     );
   };
@@ -2168,6 +2195,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     startScanCapture: this._startScanCapture,
     stopScanCapture: this._stopScanCapture,
     getRecordingStatus: this._getRecordingStatus,
+    getCaptureConditions: this._getCaptureConditions,
     isRecordingSupported: this._isRecordingSupported,
     takeScreenshot: this._takeScreenshot,
     resetARSession: this._resetARSession,
@@ -2257,6 +2285,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     startScanCapture: this._startScanCapture,
     stopScanCapture: this._stopScanCapture,
     getRecordingStatus: this._getRecordingStatus,
+    getCaptureConditions: this._getCaptureConditions,
     isRecordingSupported: this._isRecordingSupported,
     takeScreenshot: this._takeScreenshot,
     resetARSession: this._resetARSession,

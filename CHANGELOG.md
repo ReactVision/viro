@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## Unreleased (3.4.1)
+
+Needs virocore with `ViroViewOpenXR.requestSpaceSetup` (ReactVision/virocore, `feature/quest-request-space-setup`); the bundled native binaries must be rebuilt from it before release.
+
+### Added
+
+- **Quest: `requestSpaceSetup()` asks Horizon OS to run Space Setup.** Quest planes come only from the room model the wearer makes in Space Setup, so with no room `onAnchorFound` never fired and an app could only tell the wearer to leave and find Space Setup in Settings (Soak Squad's device runs got no room planes at all; it can now offer a "Set up my room" button instead). It is on the `sceneNavigator` / `arSceneNavigator` a scene gets on Quest, on the Quest `ViroXRSceneNavigator` ref, and as `requestSpaceSetup(viewTag)` (with `VRModuleOpenXR.requestSpaceSetup(viewTag)` underneath) for apps that call the module themselves. It uses OpenXR `XR_FB_scene_capture`.
+  - Resolves a `ViroSpaceSetupResult` and never rejects: `{ status: "completed" }`; `{ status: "failed", code }` with the OpenXR `XrResult` when the wearer cancels, the runtime refuses, or the headset view closes first (`XR_ERROR_SESSION_LOST`, -17); `{ status: "busy" }` while an earlier request waits; `{ status: "unsupported" }` before the VR scene has mounted, when the runtime does not offer the extension, and on iOS, Android phones, visionOS and the web (with one warning per process).
+  - Only while the headset view runs: the request needs the OpenXR session, which exists only in VRActivity. Nothing starts a VRActivity to make it.
+  - On `completed` the room is queried again at once, so the new planes reach `onAnchorFound`, `onAnchorUpdated` and `onAnchorRemoved` without the renderer's 5 s wait.
+  - Call it from a button the wearer presses, and explain first why the app wants Space Setup. ViroReact never asks by itself. It needs the spatial data permissions the Quest plane path already declares and requests (`com.oculus.permission.USE_SCENE`, `horizonos.permission.USE_ANCHOR_API`); no new manifest entry.
+- **`ViroSpaceSetupResult` type.**
+
 ## v3.4.0 — 2 December 2026
 
 Built on virocore 3.4.0, which ships in this package. The web build works with `@reactvision/viro-web-renderer` 1.4.0 or later (the peer range stays `^1.4.0`); 1.4.1 reports a frame that throws as an abort.

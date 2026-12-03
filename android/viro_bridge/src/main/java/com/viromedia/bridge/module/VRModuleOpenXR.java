@@ -23,6 +23,9 @@ import com.viro.core.ViroMediaRecorder;
 import com.viro.core.ViroView;
 import com.viro.core.ViroViewOpenXR;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * React Native native module for Meta Quest / OpenXR-specific operations.
  * Registered automatically when {@link com.viromedia.bridge.ReactViroPackage} is
@@ -56,6 +59,18 @@ public class VRModuleOpenXR extends ReactContextBaseJavaModule {
     @Override
     public String getName() {
         return "VRModuleOpenXR";
+    }
+
+    /**
+     * Android XR devices declare the OpenXR system feature that an Android XR app
+     * requires in its manifest; a Quest or a phone does not.
+     */
+    @Override
+    public Map<String, Object> getConstants() {
+        Map<String, Object> constants = new HashMap<>();
+        constants.put("isAndroidXR", getReactApplicationContext().getPackageManager()
+                .hasSystemFeature("android.software.xr.api.openxr"));
+        return constants;
     }
 
     /**

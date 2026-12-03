@@ -75,3 +75,14 @@ function detectVisionOS(): boolean {
 }
 
 export const isVisionOS: boolean = detectVisionOS();
+
+/**
+ * True on an Android XR headset.
+ *
+ * Android XR devices declare the `android.software.xr.api.openxr` system feature, which the Android
+ * XR build of this library requires in its manifest. The native module reports it as a constant, so
+ * the value is only present in a build that registers `VRModuleOpenXR` (`xRMode` includes
+ * `"ANDROID_XR"` or `"QUEST"`), and is false everywhere else, a Quest included.
+ */
+export const isAndroidXR: boolean =
+  Platform.OS === "android" && NativeModules.VRModuleOpenXR?.isAndroidXR === true;

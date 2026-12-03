@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+
+- **Web AR: `arOptions.maxFrameRate` on `ViroARSceneNavigator`.** Draws at most that many frames a second while the AR session runs, and returns to every display frame when it stops. The camera and the pose change at the camera's rate, 30 on most phones, so a higher rate only smooths the scene's own animations and costs GPU time and heat. Default: no cap. Needs a `@reactvision/viro-web-renderer` with the `maxFrameRate` session option.
+
+### Changed
+
+- **Web AR: the canvas is drawn at a pixel ratio of at most 2.5.** `ViroARSceneNavigator` on the web sized its canvas by the full `devicePixelRatio`, 3 to 3.5 on recent phones, and at that size a phone's GPU could not draw the camera feed and the scene in one display frame. On a Pixel 6 Pro in Chrome the scene went from 50 to 53 frames a second with 6 to 10 dropped to 60 with none dropped. The camera picture is unchanged (the camera delivers fewer pixels than the canvas has); 3D edges and small text are a little softer, and `takeScreenshot` images are the canvas's new size. Pass `webRendererOptions={{ maxPixelRatio }}` for another limit; needs a `@reactvision/viro-web-renderer` with the `maxPixelRatio` option, and is ignored by an older one. `Viro3DSceneNavigator` and `ViroSceneNavigator` are unchanged.
+
 ## v3.4.0 — 2 December 2026
 
 Built on virocore 3.4.0, which ships in this package. The web build works with `@reactvision/viro-web-renderer` 1.4.0 or later (the peer range stays `^1.4.0`); 1.4.1 reports a frame that throws as an abort.

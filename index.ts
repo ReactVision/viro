@@ -205,6 +205,13 @@ export type {
 export type { ViroVPSQueryCandidate, ViroVPSQueryOptions } from "./components/AR/ViroVPSQuery";
 export type { ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
 export type {
+  Viro2DPoint,
+  Viro3DPoint,
+  ViroRotation,
+  ViroScale,
+  ViroUVCoordinate,
+} from "./components/Types/ViroUtils";
+export type {
   ViroVPSScanTarget,
   ViroVPSScan,
   ViroVPSScanOutput,

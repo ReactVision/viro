@@ -131,6 +131,9 @@ export type ViroMaterial = {
   colorWriteMask?: ("None" | "Red" | "Green" | "Blue" | "Alpha" | "All")[];
   cullMode?: "None" | "Back" | "Front";
   blendMode?: "None" | "Alpha" | "Add" | "Subtract" | "Multiply" | "Screen";
+  /** Where transparency is read from in the diffuse colour and texture: "AOne" (the default)
+   *  from alpha, where 1 is opaque; "RGBZero" from the colour channels, where black is opaque. */
+  transparencyMode?: "AOne" | "RGBZero";
   /** Material transparency, 0 to 1. Multiplied with the node's opacity and with
    *  the diffuse colour's own alpha. Setting it under 1 also turns depth writing
    *  off unless `writesToDepthBuffer` says otherwise. */
@@ -158,6 +161,8 @@ export type ViroMaterial = {
   ambientOcclusionTexture?: any; // TODO: types
   shaderModifiers?: ViroShaderModifiers;
   materialUniforms?: ViroShaderUniform[];
+  /** Another name for `materialUniforms`, read the same way by both native bridges. */
+  shaderUniforms?: ViroShaderUniform[];
   /** Semantic masking — shows or hides the material based on ARCore scene semantics labels.
    *  Requires `setSemanticModeEnabled(true)` on the AR scene navigator.
    *  Only supported on Android (ARCore). Gracefully no-ops on iOS. */

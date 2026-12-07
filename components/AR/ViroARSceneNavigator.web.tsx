@@ -557,6 +557,7 @@ export function ViroARSceneNavigator(props: Props) {
               trackingState: tracking,
               trackingReason: reportedReason,
               playback: !!props.arOptions?.playback,
+              virtual: virtualOn,
             }}
           >
             <ViroParentNodeContext.Provider value={rootNode}>

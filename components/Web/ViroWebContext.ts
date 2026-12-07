@@ -29,6 +29,8 @@ export interface ViroARState {
   trackingReason?: TrackingReason;
   /** A recorded session replayed rather than tracked live. */
   playback?: boolean;
+  /** The navigator's virtualCamera: no camera and no tracker, the viewer moves the view. */
+  virtual?: boolean;
 }
 
 export const ViroARContext = createContext<ViroARState>({

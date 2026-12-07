@@ -72,7 +72,13 @@ describe("web dragging", () => {
   });
 
   it("throws with the velocity of the last 80 ms, capped", () => {
-    close(releaseVelocity([{ t: 0, p: [0, 0, 0] }, { t: 100, p: [9, 9, 9] }, { t: 150, p: [9.1, 9, 9] }]), [2, 0, 0]);
+    const frames = (n: number, ms: number, step: number) => Array.from({ length: n }, (_, i) => ({ t: i * ms, p: [i * step, 0, 0] as Vec3 }));
+    close(releaseVelocity(frames(10, 16, 0.016)), [1, 0, 0]);
+    // A frame every 117 ms, released 19 ms after the last: no sample but the release lies inside the window.
+    const slow = frames(5, 117, 0.1);
+    close(releaseVelocity([...slow, { t: 4 * 117 + 19, p: [0.4, 0, 0] }]), [(0.1 * 61) / 117 / 0.08, 0, 0]);
+    // Held still for longer than the window before letting go.
+    expect(releaseVelocity([...slow, { t: 4 * 117 + 117, p: [0.4, 0, 0] }, { t: 4 * 117 + 200, p: [0.4, 0, 0] }])).toEqual([0, 0, 0]);
     expect(Math.hypot(...releaseVelocity([{ t: 0, p: [0, 0, 0] }, { t: 10, p: [5, 0, 0] }]))).toBeCloseTo(10);
   });
 });

@@ -80,6 +80,7 @@ type ArOptions = Partial<
     | "intrinsicsSize"
     | "tuning"
     | "showCameraBackground"
+    | "maxFrameRate"
     | "detectPlanes"
     | "maxPlanes"
     | "renderWhileLimited"
@@ -91,7 +92,10 @@ type ArOptions = Partial<
 type Props = {
   initialScene: { scene: React.ComponentType<any> };
   viroAppProps?: any;
-  /** WASM renderer asset-loading options (bundler/ESM). See Viro3DSceneNavigator.web. */
+  /**
+   * WASM renderer asset-loading options (bundler/ESM). See Viro3DSceneNavigator.web.
+   * `maxPixelRatio` defaults to 2.5 here.
+   */
   webRendererOptions?: Omit<ViroWebRendererOptions, "canvas">;
   /** Web only: the renderer could not start. See Viro3DSceneNavigator.web. */
   onWebRendererError?: (error: unknown) => void;
@@ -228,6 +232,11 @@ const MOTION_DENIED =
 const MOTION_MISSING = "No motion sensor data. AR can't start tracking on this device.";
 /** How long NoGravity may last before the tracker is taken to have no IMU. */
 const NO_MOTION_AFTER_MS = 3000;
+/**
+ * At a phone's full devicePixelRatio (3 and above) the GPU cannot draw the
+ * camera feed and the scene in one display frame, and camera frames are lost.
+ */
+const MAX_PIXEL_RATIO = 2.5;
 
 function trackingLabel(state: ViroTrackingState): string {
   switch (state) {
@@ -286,6 +295,7 @@ export function ViroARSceneNavigator(props: Props) {
       try {
         created = await ViroWebRenderer.create({
           canvas: canvasRef.current,
+          maxPixelRatio: MAX_PIXEL_RATIO,
           ...props.webRendererOptions,
         });
         if (cancelled) {
@@ -550,6 +560,7 @@ export function ViroARSceneNavigator(props: Props) {
               trackingState: tracking,
               trackingReason: reportedReason,
               playback: !!props.arOptions?.playback,
+              virtual: virtualOn,
             }}
           >
             <ViroParentNodeContext.Provider value={rootNode}>

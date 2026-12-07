@@ -17,7 +17,8 @@ type Props = {
   vertices?: Viro3DPoint[];
   normals?: Viro3DPoint[];
   texcoords?: Viro2DPoint[];
-  triangleIndices?: Viro3DPoint[];
+  /** One index list per submesh, three indices a triangle: [[0, 1, 2, 2, 3, 0]]. */
+  triangleIndices?: number[][];
 };
 
 export class ViroGeometry extends ViroBase<Props> {

@@ -201,6 +201,7 @@ describe("navigators that cannot ask", () => {
       ["AR", "ViroARSceneNavigator.web.tsx"],
       ["ViroSceneNavigator.web.tsx"],
       ["Viro3DSceneNavigator.web.tsx"],
+      ["Viro3DSceneNavigator.tsx"],
     ];
     for (const parts of files) {
       const source = fs.readFileSync(path.join(root, ...parts), "utf-8");

@@ -29,6 +29,7 @@ import { useViroContextRestore } from "./Web/useViroContextRestore";
 import { defaultCameraView, installDefaultCamera, setCameraView } from "./Web/viroDrag";
 import { projectPoint, requireScene, unprojectPoint } from "./Web/viroProjection";
 import { useViroWebCapture } from "./Web/viroCapture";
+import { unsupportedSpaceSetup } from "./Utilities/ViroSpaceSetup";
 import { useViroUsagePing } from "./Utilities/ViroUsagePing";
 import { attachVirtualCamera3D, type ViroVirtualCameraOptions } from "./Web/viroVirtualCamera";
 import { ViroWebStartError, webRendererStartMessage } from "./Web/viroStartError";
@@ -229,6 +230,8 @@ export function ViroSceneNavigator(props: Props) {
     // Through a ref: this object is made once, before the renderer exists.
     project: async (point: number[]) => projectPoint(requireScene(rendererRef.current), point),
     unproject: async (point: number[]) => unprojectPoint(requireScene(rendererRef.current), point),
+    // Space Setup is Meta Quest only: resolves { status: "unsupported" }, warning once.
+    requestSpaceSetup: unsupportedSpaceSetup,
     takeScreenshot: capture.takeScreenshot,
     startVideoRecording: capture.startVideoRecording,
     stopVideoRecording: capture.stopVideoRecording,

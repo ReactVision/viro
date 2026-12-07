@@ -41,6 +41,7 @@ import { useViroContextRestore } from "../Web/useViroContextRestore";
 import { sessionCameraView, setCameraView } from "../Web/viroDrag";
 import { projectPoint, requireScene, unprojectPoint } from "../Web/viroProjection";
 import { useViroWebCapture } from "../Web/viroCapture";
+import { unsupportedSpaceSetup } from "../Utilities/ViroSpaceSetup";
 import { warnUnsupported } from "../Utilities/ViroUnsupported";
 import { useViroUsagePing } from "../Utilities/ViroUsagePing";
 import { trackingReasonToConstant, trackingStateToConstant } from "../Web/viroTracking";
@@ -535,6 +536,8 @@ export function ViroARSceneNavigator(props: Props) {
       warnUnsupported("setWorldOrigin", "the web", "The web tracker cannot move its world origin."),
     project: async (point: number[]) => projectPoint(requireScene(renderer), point),
     unproject: async (point: number[]) => unprojectPoint(requireScene(renderer), point),
+    // Space Setup is Meta Quest only: resolves { status: "unsupported" }, warning once.
+    requestSpaceSetup: unsupportedSpaceSetup,
     takeScreenshot: capture.takeScreenshot,
     startVideoRecording: capture.startVideoRecording,
     stopVideoRecording: capture.stopVideoRecording,

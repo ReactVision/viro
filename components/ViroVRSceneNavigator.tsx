@@ -38,7 +38,7 @@ import {
 } from "./Utilities/ViroHandUpdate";
 import { isVisionOS } from "./Utilities/ViroPlatform";
 import { warnUnsupported } from "./Utilities/ViroUnsupported";
-import { VRCapture } from "./Utilities/VRModuleOpenXR";
+import { VRCapture, requestSpaceSetup } from "./Utilities/VRModuleOpenXR";
 import {
   sendViroUsagePing,
   ViroUsagePingSuppressed,
@@ -532,6 +532,18 @@ export class ViroVRSceneNavigator extends React.Component<Props, State> {
     ViroSceneNavigatorModule.recenterTracking(findNodeHandle(this._component));
   };
 
+  /**
+   * Meta Quest: ask Horizon OS to run Space Setup (`XR_FB_scene_capture`), so
+   * the wearer can capture the room model Quest planes come from. Resolves a
+   * `ViroSpaceSetupResult` and never rejects: `completed`, `failed` with the
+   * `XrResult`, `busy` while a request waits, `unsupported` elsewhere. On
+   * `completed` the room is queried again at once, so new planes reach
+   * `onAnchorFound` without the periodic wait. Call it on a user action.
+   */
+  _requestSpaceSetup = () => {
+    return requestSpaceSetup(findNodeHandle(this._component) ?? null);
+  };
+
   _project = async (point: Viro3DPoint) => {
     return await ViroSceneNavigatorModule.project(findNodeHandle(this._component) ?? null, point);
   };
@@ -617,6 +629,7 @@ export class ViroVRSceneNavigator extends React.Component<Props, State> {
     project: this._project,
     unproject: this._unproject,
     recenterTracking: this._recenterTracking,
+    requestSpaceSetup: this._requestSpaceSetup,
     // Screen capture, with ViroARSceneNavigator's signatures and results, so a
     // scene captures through `sceneNavigator` on any platform. Meta Quest only;
     // elsewhere they report RECORD_ERROR_UNSUPPORTED_PLATFORM.

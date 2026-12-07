@@ -495,6 +495,7 @@ import {
   exitVRScene,
   setPassthroughStyle,
   onRoomMoved,
+  requestSpaceSetup,
 } from "./components/Utilities/VRModuleOpenXR";
 import type {
   VRModuleOpenXRType,
@@ -502,6 +503,7 @@ import type {
   ViroExitVROptions,
   ViroExitVRResult,
   ViroPassthroughStyle,
+  ViroSpaceSetupResult,
 } from "./components/Utilities/VRModuleOpenXR";
 import { StreamingAudioManager } from "./components/Utilities/StreamingAudioManager";
 import { AppRegistry } from "react-native";
@@ -650,6 +652,7 @@ export {
   exitVRScene,
   setPassthroughStyle,
   onRoomMoved,
+  requestSpaceSetup,
   Viro3DSceneNavigator,
   // Streaming audio
   StreamingAudioManager,
@@ -807,6 +810,7 @@ export type {
   ViroExitVROptions,
   ViroExitVRResult,
   ViroPassthroughStyle,
+  ViroSpaceSetupResult,
 };
 export type { ViroSoundOneShotOptions, ViroSpatialSoundOneShotOptions };
 export type {

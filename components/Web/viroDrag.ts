@@ -336,10 +336,20 @@ export function authoredParentSpace(
 export function releaseVelocity(samples: { t: number; p: Vec3 }[], maxSpeed = 10): Vec3 {
   const last = samples[samples.length - 1];
   if (!last) return [0, 0, 0];
-  const first = samples.find((s) => last.t - s.t <= 80) ?? last;
-  const dt = (last.t - first.t) / 1000;
+  // The position 80 ms before the last sample, interpolated between the samples either side: a
+  // slow frame rate (a headless render draws a frame every 100 ms or more) can leave no sample
+  // inside the window but the release itself, which would read every flick as a body held still.
+  const since = last.t - 80;
+  const after = samples.findIndex((s) => s.t >= since);
+  const before = samples[after - 1];
+  const at = samples[after] ?? last;
+  const start: { t: number; p: Vec3 } =
+    before && at.t > before.t
+      ? { t: since, p: add(before.p, scale(sub(at.p, before.p), (since - before.t) / (at.t - before.t))) }
+      : at;
+  const dt = (last.t - start.t) / 1000;
   if (dt <= 0) return [0, 0, 0];
-  const v = scale(sub(last.p, first.p), 1 / dt);
+  const v = scale(sub(last.p, start.p), 1 / dt);
   const speed = length(v);
   return speed > maxSpeed ? scale(v, maxSpeed / speed) : v;
 }

@@ -502,17 +502,25 @@ export function useViroNode(
     let pointer = screenPointOf(view, grab);
     let notified = nodeStart;
     let frame = 0;
+    // The throw's samples come from pointer moves as well as frames, dated by the
+    // event's own time: a slow page (a headless render can draw under 10 frames a
+    // second) handles a release a frame after the last move, which read by the
+    // clock would be a pointer held still before it let go.
+    const sample = (t = performance.now()): Vec3 | null => {
+      const to = pointer && follow(rayAt(view, pointer.x, pointer.y));
+      if (!to) return null;
+      samples.push({ t, p: to });
+      if (samples.length > 24) samples.shift();
+      return to;
+    };
     const step = () => {
       frame = requestAnimationFrame(step);
-      if (!pointer) return;
-      const to = follow(rayAt(view, pointer.x, pointer.y));
+      const to = sample();
       if (!to) return;
       // Each frame, since the parent may itself be moving; before the parent is
       // drawn, or on a renderer that cannot read it, its authored props stand in.
       const local = (drawnParentSpace(scene, parent) ?? authored)(to);
       scene.setNodePosition(node, local[0], local[1], local[2]);
-      samples.push({ t: performance.now(), p: to });
-      if (samples.length > 12) samples.shift();
       // Native's ON_DRAG_DISTANCE_THRESHOLD.
       if (Math.hypot(...sub(to, notified)) < 0.01) return;
       notified = to;
@@ -521,9 +529,10 @@ export function useViroNode(
     };
     const onMove = (e: PointerEvent) => {
       pointer = { x: e.clientX, y: e.clientY };
+      sample(e.timeStamp);
     };
-    const onUp = () => end();
-    const end = (release = true) => {
+    const onUp = (e: PointerEvent) => end(true, e.timeStamp);
+    const end = (release = true, at = performance.now()) => {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerup", onUp, true);
@@ -532,8 +541,11 @@ export function useViroNode(
       heldRef.current = false;
       if (!release) return;
       // Measured to the release, not the last move: a pointer held still fires none.
-      const last = samples[samples.length - 1]!;
-      samples.push({ t: performance.now(), p: last.p });
+      // Frames drawn after the release happened are dropped.
+      const held = samples.filter((s) => s.t <= at);
+      samples.length = 0;
+      samples.push(...(held.length ? held : [{ t: at, p: nodeStart }]));
+      if (!sample(at)) samples.push({ t: at, p: samples[samples.length - 1]!.p });
       const now = propsRef.current.physicsBody;
       if (thrown && now && shownRef.current === true) {
         applyPhysicsBody(scene, node, { ...now, instantVelocity: undefined }, bodyKeyRef.current, viroTagOf);

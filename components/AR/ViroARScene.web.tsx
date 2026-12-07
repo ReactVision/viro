@@ -14,7 +14,8 @@
  * onARPointCloudUpdate and displayPointCloud read the tracker's feature points
  * (viroPointCloud), and hit tests return them as "FeaturePoint" results.
  *
- * MVP scope: plane anchors only (slam has no image/object anchors).
+ * MVP scope: plane anchors only (slam has no image/object anchors). Under the
+ * virtual camera, ViroARImageMarker stands a print in for its target instead.
  */
 import * as React from "react";
 import {

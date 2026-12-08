@@ -49,6 +49,11 @@
 -dontwarn com.google.protobuf.nano.NanoEnumValue
 -dontwarn logs.proto.wireless.performance.mobile.MemoryMetric$**
 
+# The renderer references ARCore classes, and an app without the AR xRMode (a
+# Quest-only or GVR-only build) does not ship ARCore, so R8 stops the release
+# build on them. Those code paths run only in AR mode.
+-dontwarn com.google.ar.core.**
+
 # GVR's native library (libgvr.so) looks classes up by name: VrParamsProviderJni,
 # GvrApi$PoseTracker, ExternalSurfaceManager and others. Only the ones marked
 # @UsedByNative are kept by GVR's own rules, so R8 could remove the rest from a

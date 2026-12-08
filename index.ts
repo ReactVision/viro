@@ -23,6 +23,9 @@ import {
   sharedSpaceState,
   sharedSpaceNextOutgoing,
   sharedSpacePushIncoming,
+  sceneMeshStart,
+  sceneMeshState,
+  sceneMeshSnapshot,
 } from "./components/VisionOS/ViroVisionOSModule";
 import { Viro3DObject } from "./components/Viro3DObject";
 import { Viro360Image } from "./components/Viro360Image";
@@ -119,6 +122,8 @@ import {
   vpsGeometryFrameSource,
   vpsLocationRoomKey,
   worldMeshFromPlanes,
+  visionOSSceneMeshCapture,
+  planesMeshCapture,
 } from "./components/AR/ViroVPSGeometry";
 import { uploadScanRecording, getScan, deleteScan } from "./components/AR/ViroVPSScanUpload";
 import { ViroVPSError, ViroVPSErrorCodes, getVPSServerAddress } from "./components/AR/ViroVPSClient";
@@ -217,6 +222,7 @@ export type {
   ViroVPSGeometryFit,
   ViroVPSGeometryFrameOptions,
   ViroWorldMeshData,
+  ViroSceneMeshCaptureOptions,
 } from "./components/AR/ViroVPSGeometry";
 export type { ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
 export type {
@@ -640,6 +646,8 @@ export {
   encodeRVWM,
   frameFromMapTransform,
   geometryRefusalMessage,
+  visionOSSceneMeshCapture,
+  planesMeshCapture,
   uploadScanRecording,
   getScan,
   deleteScan,
@@ -900,6 +908,9 @@ export {
   sharedSpaceState,
   sharedSpaceNextOutgoing,
   sharedSpacePushIncoming,
+  sceneMeshStart,
+  sceneMeshState,
+  sceneMeshSnapshot,
   exitImmersiveSpace,
   setInputTuning,
 };
@@ -948,6 +959,7 @@ export type {
   ImmersiveSpaceStyle,
   ViroInputTuning,
   ViroSharedSpaceState,
+  ViroSceneMeshState,
 } from "./components/VisionOS/ViroVisionOSModule";
 
 export type {

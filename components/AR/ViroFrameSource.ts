@@ -308,8 +308,10 @@ export function visionOSSharedSpaceFrameSource(
  * Cloud anchors get these from native, which already decomposed them; a shared
  * frame arrives as the matrix alone, so the same numbers are recovered here
  * rather than adding a second native shape for one platform.
+ *
+ * @internal Exported for the other frame sources, not part of the public API.
  */
-function decomposeCsv(csv: string): {
+export function decomposeCsv(csv: string): {
   position: [number, number, number];
   rotation: [number, number, number];
   scale: [number, number, number];

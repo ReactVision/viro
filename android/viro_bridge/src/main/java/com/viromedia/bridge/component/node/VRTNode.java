@@ -49,6 +49,7 @@ import com.viro.core.Geometry;
 import com.viro.core.EventDelegate;
 import com.viro.core.Material;
 import com.viro.core.Node;
+import com.viro.core.Texture;
 import com.viro.core.VideoTexture;
 import com.viro.core.ViroContext;
 import com.viro.core.ViroViewOpenXR;
@@ -1643,6 +1644,9 @@ public class VRTNode extends VRTComponent {
                     totalUpdated++;
                 } else if ("mat4".equalsIgnoreCase(uniformType)) {
                     clonedMaterial.setShaderUniform(uniformName, (float[]) value);
+                    totalUpdated++;
+                } else if ("sampler2D".equalsIgnoreCase(uniformType)) {
+                    clonedMaterial.setShaderUniform(uniformName, (Texture) value);
                     totalUpdated++;
                 }
             }

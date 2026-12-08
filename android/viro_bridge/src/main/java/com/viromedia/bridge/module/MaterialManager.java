@@ -223,7 +223,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 Texture texture = loadTextureFromPath(path);
                 if (texture != null) {
                     material.setShaderUniform(uniformName, texture);
-                    uniformValue = path;
+                    uniformValue = texture;
                 }
             }
         }

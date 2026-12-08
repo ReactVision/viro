@@ -345,6 +345,57 @@ export function vpsGeometryFrameSource(
   };
 }
 
+export type ViroSceneMeshCaptureOptions = {
+  /** Triangles of room to wait for before the first snapshot. Default 20000. */
+  minTriangles?: number;
+  /** Longest wait for them; the snapshot is sent with whatever there is then. Default 8000 ms. */
+  waitMs?: number;
+};
+
+/**
+ * `captureMesh` for vpsGeometryFrameSource on visionOS: starts scene
+ * reconstruction the first time, waits for some of the room, and returns
+ * ARKit's mesh as RVWM. Each later call returns the room as it has grown,
+ * which is what a retry after "too-little-geometry" needs.
+ */
+export function visionOSSceneMeshCapture(
+  options: ViroSceneMeshCaptureOptions = {}
+): () => Promise<Uint8Array> {
+  const minTriangles = options.minTriangles ?? 20000;
+  const waitMs = options.waitMs ?? 8000;
+  let started = false;
+  return async () => {
+    // Imported lazily, as visionOSSharedSpaceFrameSource does: this module loads everywhere.
+    const vision = await import("../VisionOS/ViroVisionOSModule");
+    const { base64ToBytes } = await import("../Utilities/ViroBase64");
+    if (!started) {
+      await vision.sceneMeshStart();
+      started = true;
+    }
+    const deadline = Date.now() + waitMs;
+    while (Date.now() < deadline && (await vision.sceneMeshState()).triangles < minTriangles) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    const snapshot = await vision.sceneMeshSnapshot();
+    if (!snapshot) throw new Error("No room mesh yet: look around the room, walls included");
+    return base64ToBytes(snapshot);
+  };
+}
+
+/**
+ * `captureMesh` for vpsGeometryFrameSource from detected planes, for a Quest
+ * without camera access: its scene model's walls, floor and furniture. `planes`
+ * returns the plane anchors the scene has found so far (from onAnchorFound /
+ * onAnchorUpdated), read at each attempt.
+ */
+export function planesMeshCapture(planes: () => ViroAnchor[]): () => Promise<ViroWorldMeshData> {
+  return async () => {
+    const mesh = worldMeshFromPlanes(planes());
+    if (mesh.indices.length === 0) throw new Error("No planes yet: the room has not been detected");
+    return mesh;
+  };
+}
+
 /** The co-location room key of a VPS location: one room per location, whatever path each device took. */
 export function vpsLocationRoomKey(locationId: string): string {
   return `vps:${locationId}`;

@@ -25,6 +25,7 @@
 ### Fixed
 
 - **Android release builds no longer crash on `ViroGameLoop`'s first frame (`consumer-rules.pro`, `react_viro-release.aar`).** virocore calls `VRTGameLoopView`'s `notifyUpdate`, `notifyLateUpdate` and `notifyFixedUpdate` by name every frame, and nothing in Java calls them, so R8 removed them and the app died with `NoSuchMethodError` from `Renderer.nativeDrawFrame`. Expo 58 turns R8 on for release builds, so every release app using `ViroGameLoop` crashed. The library's consumer rules now keep the three methods.
+- **`ViroParticleEmitter`'s `spawnBehavior.emissionBurst` takes one burst or an array of them.** It was typed as one burst while both bridges read an array: Android threw `UnexpectedNativeTypeException` on the main thread and the app died when the emitter mounted, iOS logged an error and dropped the burst, and the web dropped it silently. The component now sends native an array either way, the Android bridge checks the type and reads a single burst too instead of throwing, iOS reads a single burst, and the web takes one as well. The Android half needs `react_viro-release.aar` rebuilt.
 
 - **Types: `ViroQuad` `uvCoordinates` is one `ViroUVCoordinate`, four numbers `[u0, v0, u1, v1]`,** not an array of them. iOS logs "Expected 4 numbers" for anything else and the web falls back to `[0, 0, 1, 1]`, so the form the old type asked for, `[[0, 0, n, n]]`, type-checked and did not tile on any platform.
 - **Types: `ViroPolygon` `holes` is optional;** a polygon without holes needs no `holes={[]}`.

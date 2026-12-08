@@ -869,16 +869,14 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         return mipmap;
     }
 
+    // ".mp4" with the dot, as iOS checks: a bare "mp4" also matched hosts and folders such as
+    // mp4cdn.example.com or /mp4assets/wood.jpg and loaded those images as video.
     private boolean isVideoTexture(String path, String type) {
-        if (path.contains(("mp4"))) {
-            return path.contains("mp4");
-        }
-
-        if (type != null && type.contains("mp4")) {
+        if (path.contains(".mp4")) {
             return true;
         }
 
-        return false;
+        return type != null && type.contains("mp4");
     }
 
     /**

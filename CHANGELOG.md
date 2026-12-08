@@ -41,6 +41,7 @@
 - **Types: `ViroPolygon` `holes` is optional;** a polygon without holes needs no `holes={[]}`.
 - **Types: `ViroGeometry` `triangleIndices` is `number[][]`,** one index list per submesh with three indices per triangle, not `Viro3DPoint[]`.
 - **Web: a flicked Dynamic body keeps its speed on a slow page.** A dragged body was let go with the speed of the frames drawn in its last 80 ms, and on a page drawing fewer than 10 frames a second the release came a frame after the last move, so every flick dropped the body in place. The drag now also samples on each pointer move, dates samples by the event's own time, ignores frames drawn after the release and reads the position 80 ms back between the samples on either side.
+- **Android: an image texture whose URL has "mp4" in it loads as an image (`react_viro-release.aar`).** Any texture path containing `mp4` was taken for a video, so `https://mp4cdn.example.com/wood.jpg` or `/mp4assets/wood.jpg` drew as a video texture. Android now looks for `.mp4`, as iOS does.
 
 ## v3.4.0 — 3 December 2026
 

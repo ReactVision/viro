@@ -100,6 +100,8 @@ export type ViroWebNodeHandle = {
 type ViroFuseProp = (() => void) | ((source: number) => void) | { callback: (source: number) => void; timeToFuse?: number };
 
 export interface ViroWebNodeProps {
+  /** Viro3DObject only: apply the light and shadow bit masks to the loaded model's nodes, as native does. */
+  recursiveBitMasks?: boolean;
   position?: [number, number, number];
   rotation?: [number, number, number]; // degrees, Viro convention
   scale?: [number, number, number];
@@ -715,18 +717,20 @@ export function useViroNode(
   const renderingOrder = props.renderingOrder;
   const lightReceivingBitMask = props.lightReceivingBitMask;
   const shadowCastingBitMask = props.shadowCastingBitMask;
+  const recursiveMasks = props.recursiveBitMasks === true;
   useEffect(() => {
     if (renderingOrder !== undefined) scene.setNodeRenderingOrder(node, renderingOrder);
-    // Recursive: a loaded model's geometry is on child nodes, so a mask set on
-    // the handle alone would miss everything that actually draws.
+    // The node only, as native: a parent's mask does not reach its children. A loaded
+    // model's geometry is on child nodes, so a Viro3DObject applies its masks to them,
+    // again once the model has loaded (contentReady).
     if (lightReceivingBitMask !== undefined) {
-      scene.setNodeLightReceivingBitMask(node, lightReceivingBitMask, true);
+      scene.setNodeLightReceivingBitMask(node, lightReceivingBitMask, recursiveMasks);
     }
     if (shadowCastingBitMask !== undefined) {
-      scene.setNodeShadowCastingBitMask(node, shadowCastingBitMask, true);
+      scene.setNodeShadowCastingBitMask(node, shadowCastingBitMask, recursiveMasks);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [node, renderingOrder, lightReceivingBitMask, shadowCastingBitMask]);
+  }, [node, renderingOrder, lightReceivingBitMask, shadowCastingBitMask, recursiveMasks, contentReady]);
 
   const behaviorsKey = Array.isArray(props.transformBehaviors)
     ? props.transformBehaviors.join(",")

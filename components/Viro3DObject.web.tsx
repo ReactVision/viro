@@ -62,7 +62,7 @@ export function Viro3DObject(props: Props) {
   const firstMaterial = Array.isArray(props.materials) ? props.materials[0] : props.materials;
   const overrides = props.shaderOverrides === undefined ? [] : ([] as string[]).concat(props.shaderOverrides);
   const shaderOverrides = firstMaterial ? [firstMaterial, ...overrides] : props.shaderOverrides;
-  const node = useViroNode({ ...props, shaderOverrides }, undefined, loaded);
+  const node = useViroNode({ ...props, shaderOverrides, recursiveBitMasks: true }, undefined, loaded);
   const renderer = useViroRenderer();
 
   const url = resolveModelSource(props.source);

@@ -15,9 +15,12 @@
  * *in* the frame. This interface is that seam made explicit, so a new platform
  * is an adapter rather than a fork of the feature.
  *
- * Cross-family co-location is deliberately out of scope: a Quest on a Meta
- * anchor and a phone on a cloud anchor are in unrelated frames, and nothing has
- * observed both. See `plans/viro-colocation-plan.md` §5 decision 6.
+ * The three sources above are per family: a Quest on a Meta anchor and a
+ * phone on a cloud anchor are in unrelated frames, since nothing has observed
+ * both. Devices of different families share a frame through a VPS location
+ * instead, which phones join by image and headsets by geometry
+ * (`vpsGeometryFrameSource` in ViroVPSGeometry). See
+ * `plans/plan-trabajo-colocation-multiplataforma.md`.
  *
  * @providesModule ViroFrameSource
  */

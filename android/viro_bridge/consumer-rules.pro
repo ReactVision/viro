@@ -29,6 +29,14 @@
     native <methods>;
 }
 
+# virocore's game loop (VROGameLoop_JNI.cpp) calls these on the view by name every frame, and nothing in
+# Java does, so without this R8 removes them and a release build crashes with NoSuchMethodError.
+-keepclassmembers class com.viromedia.bridge.component.VRTGameLoopView {
+    void notifyUpdate(float, float);
+    void notifyLateUpdate(float, float);
+    void notifyFixedUpdate(float);
+}
+
 # The bundled GVR SDK (sdk-common) carries VR logging protos whose generated
 # code references protobuf and logging classes the SDK does not ship. They are
 # missing with or without R8, so this changes nothing at runtime; without it,

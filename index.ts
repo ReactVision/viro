@@ -111,6 +111,15 @@ import {
   listScans,
 } from "./components/AR/ViroVPSLocations";
 import { queryLocationsByImage } from "./components/AR/ViroVPSQuery";
+import {
+  encodeRVWM,
+  frameFromMapTransform,
+  geometryRefusalMessage,
+  registerGeometryInLocation,
+  vpsGeometryFrameSource,
+  vpsLocationRoomKey,
+  worldMeshFromPlanes,
+} from "./components/AR/ViroVPSGeometry";
 import { uploadScanRecording, getScan, deleteScan } from "./components/AR/ViroVPSScanUpload";
 import { ViroVPSError, ViroVPSErrorCodes, getVPSServerAddress } from "./components/AR/ViroVPSClient";
 import {
@@ -203,6 +212,12 @@ export type {
   ViroVPSSemanticObject,
 } from "./components/AR/ViroVPSMapDownload";
 export type { ViroVPSQueryCandidate, ViroVPSQueryOptions } from "./components/AR/ViroVPSQuery";
+export type {
+  ViroGeometryRefusal,
+  ViroVPSGeometryFit,
+  ViroVPSGeometryFrameOptions,
+  ViroWorldMeshData,
+} from "./components/AR/ViroVPSGeometry";
 export type { ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
 export type {
   Viro2DPoint,
@@ -618,6 +633,13 @@ export {
   getLocationSemanticDownload,
   fetchLocationSemanticObjects,
   queryLocationsByImage,
+  registerGeometryInLocation,
+  vpsGeometryFrameSource,
+  vpsLocationRoomKey,
+  worldMeshFromPlanes,
+  encodeRVWM,
+  frameFromMapTransform,
+  geometryRefusalMessage,
   uploadScanRecording,
   getScan,
   deleteScan,

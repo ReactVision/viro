@@ -5,6 +5,12 @@
  * planes, the frame recovered from the server's T_map_world, and the frame
  * source's retries.
  */
+// react-native itself does not load under this jest config; the module is replaced whole
+jest.mock("../components/VisionOS/ViroVisionOSModule", () => ({
+  sceneMeshStart: jest.fn(async () => true),
+  sceneMeshState: jest.fn(async () => ({ supported: true, running: true, anchors: 3, triangles: 50000 })),
+  sceneMeshSnapshot: jest.fn(async () => "UlZXTQE="),
+}));
 jest.mock("../components/Studio/VRTStudioModule", () => ({
   VRTStudioModule: {
     rvGetAuthHeaders: async () => ({ mode: "none", baseUrl: null, headers: {}, projectId: null }),
@@ -18,6 +24,8 @@ import {
   vpsGeometryFrameSource,
   vpsLocationRoomKey,
   worldMeshFromPlanes,
+  planesMeshCapture,
+  visionOSSceneMeshCapture,
 } from "../components/AR/ViroVPSGeometry";
 import { parseLocationTransform } from "../components/AR/ViroLocationFrame";
 import type { ViroAnchor } from "../components/Types/ViroEvents";
@@ -166,5 +174,25 @@ describe("vpsGeometryFrameSource", () => {
     });
     expect(out).toEqual({ success: false, error: "This does not look like the scanned place", state: "ErrorInternal" });
     expect(captureMesh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("capture helpers", () => {
+  it("planesMeshCapture reads the planes at each attempt, and refuses none", async () => {
+    let planes: ViroAnchor[] = [];
+    const capture = planesMeshCapture(() => planes);
+    await expect(capture()).rejects.toThrow("No planes yet");
+    planes = [
+      { anchorId: "f", type: "plane", position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], width: 2, height: 2 },
+    ];
+    expect((await capture()).indices).toEqual([0, 1, 2, 0, 2, 3]);
+  });
+
+  it("visionOSSceneMeshCapture starts reconstruction once and returns the snapshot's bytes", async () => {
+    const start = require("../components/VisionOS/ViroVisionOSModule").sceneMeshStart as jest.Mock;
+    const capture = visionOSSceneMeshCapture();
+    expect(Array.from(await capture())).toEqual([0x52, 0x56, 0x57, 0x4d, 1]);
+    await capture();
+    expect(start).toHaveBeenCalledTimes(1);
   });
 });

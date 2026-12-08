@@ -125,6 +125,7 @@ import {
   visionOSSceneMeshCapture,
   planesMeshCapture,
 } from "./components/AR/ViroVPSGeometry";
+import { vpsLocationFrameSource, vpsVisualFrameSource } from "./components/AR/ViroVPSFrameSource";
 import { uploadScanRecording, getScan, deleteScan } from "./components/AR/ViroVPSScanUpload";
 import { ViroVPSError, ViroVPSErrorCodes, getVPSServerAddress } from "./components/AR/ViroVPSClient";
 import {
@@ -224,6 +225,12 @@ export type {
   ViroWorldMeshData,
   ViroSceneMeshCaptureOptions,
 } from "./components/AR/ViroVPSGeometry";
+export type {
+  ViroVPSFramePath,
+  ViroVPSLocationFrameOptions,
+  ViroVPSLocationFrameSource,
+  ViroVPSVisualFrameOptions,
+} from "./components/AR/ViroVPSFrameSource";
 export type { ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
 export type {
   Viro2DPoint,
@@ -641,6 +648,8 @@ export {
   queryLocationsByImage,
   registerGeometryInLocation,
   vpsGeometryFrameSource,
+  vpsLocationFrameSource,
+  vpsVisualFrameSource,
   vpsLocationRoomKey,
   worldMeshFromPlanes,
   encodeRVWM,

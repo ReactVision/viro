@@ -250,6 +250,7 @@ public class VRTVRSceneNavigator extends VRT3DSceneNavigator {
                 return new ViroViewOVR(reactContext.getCurrentActivity(),
                         new StartupListenerOVR(this));
             case QUEST:
+            case ANDROID_XR:
                 ViroViewOpenXR view = new ViroViewOpenXR(reactContext.getCurrentActivity(),
                         new StartupListenerOpenXR(this));
                 view.setInputFocusListener(new InputFocusListenerOpenXR(this));

@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import { ViroARSceneNavigator } from "./AR/ViroARSceneNavigator";
 import { ViroSceneNavigator } from "./ViroSceneNavigator";
-import { isQuest, isVisionOS } from "./Utilities/ViroPlatform";
+import { ViroVRSceneNavigator } from "./ViroVRSceneNavigator";
+import { isAndroidXR, isQuest, isVisionOS } from "./Utilities/ViroPlatform";
 import {
   beginSceneRootScan,
   claimImmersiveSpace,
@@ -79,6 +80,13 @@ const QUEST_RUNTIME_PERMISSIONS: Record<QuestRuntimePermission, string[]> = {
 const DEFAULT_QUEST_PERMISSIONS: QuestRuntimePermission[] = [
   "spatialData",
   "headsetCamera",
+];
+
+// Android XR's runtime permissions. The plane tracker and the hand tracker are
+// created when the session starts, so they are asked for before the scene mounts.
+const ANDROID_XR_RUNTIME_PERMISSIONS = [
+  "android.permission.SCENE_UNDERSTANDING_COARSE",
+  "android.permission.HAND_TRACKING",
 ];
 
 function checkRNVersionForVR(): void {
@@ -320,6 +328,8 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
     const arRef = React.useRef<ViroARSceneNavigator>(null);
     // Same idea on visionOS, where the host is a ViroSceneNavigator instead.
     const visionRef = React.useRef<ViroSceneNavigator>(null);
+    // On Android XR the host is a ViroVRSceneNavigator mounted in this activity.
+    const androidXRRef = React.useRef<ViroVRSceneNavigator>(null);
 
     // Expose navigator interface on the ref.
     // Quest: proxy push/pop/etc. through VRQuestNavigatorBridge to VRActivity.
@@ -422,6 +432,10 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
         // the AR path reach for `arSceneNavigator` (Studio does), and there is no reason for
         // them to learn a third spelling just because the host underneath changed.
         const nav = visionRef.current as any;
+        return { sceneNavigator: nav, arSceneNavigator: nav };
+      }
+      if (isAndroidXR) {
+        const nav = androidXRRef.current as any;
         return { sceneNavigator: nav, arSceneNavigator: nav };
       }
       return arRef.current as any;
@@ -603,6 +617,40 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
       );
     }
 
+    if (isAndroidXR) {
+      // The app's own activity is the immersive one on Android XR, so the scene mounts here
+      // rather than behind a second activity as on Quest. It renders over the room, like the
+      // Quest mixed-reality scene, so passthrough and hand tracking default on.
+      const xrScene = arInitialScene ?? vrInitialScene ?? initialScene;
+      if (!xrScene) {
+        console.warn(
+          "[Viro] ViroXRSceneNavigator on Android XR requires `arInitialScene`, " +
+            "`vrInitialScene` or `initialScene`."
+        );
+        return null;
+      }
+      return (
+        <ViroUsagePingSuppressed.Provider value={true}>
+          <AndroidXRHost
+            navigatorRef={androidXRRef}
+            initialScene={xrScene}
+            hdrEnabled={hdrEnabled}
+            pbrEnabled={pbrEnabled}
+            bloomEnabled={bloomEnabled}
+            shadowsEnabled={shadowsEnabled}
+            multisamplingEnabled={multisamplingEnabled}
+            vrModeEnabled={vrModeEnabled}
+            passthroughEnabled={passthroughEnabled ?? true}
+            handTrackingEnabled={handTrackingEnabled ?? true}
+            handOcclusion={handOcclusion}
+            handOcclusionMode={handOcclusionMode}
+            handOcclusionInflateMm={handOcclusionInflateMm}
+            {...(rest as object)}
+          />
+        </ViroUsagePingSuppressed.Provider>
+      );
+    }
+
     const scene = arInitialScene ?? initialScene;
     if (!scene) {
       console.warn(
@@ -626,6 +674,30 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
     );
   }
 );
+
+/**
+ * Asks for the Android XR runtime permissions, then mounts the scene. The plane and hand trackers
+ * are created when the session starts, so the answer has to be in before the scene is. A denied
+ * permission leaves planes or hands out rather than blocking the scene.
+ */
+function AndroidXRHost({
+  navigatorRef,
+  ...navigatorProps
+}: {
+  navigatorRef: React.Ref<ViroVRSceneNavigator>;
+  [key: string]: unknown;
+}) {
+  const [asked, setAsked] = React.useState(false);
+  React.useEffect(() => {
+    PermissionsAndroid.requestMultiple(ANDROID_XR_RUNTIME_PERMISSIONS as any)
+      .catch(() => undefined)
+      .then(() => setAsked(true));
+  }, []);
+  if (!asked) return null;
+  return (
+    <ViroVRSceneNavigator ref={navigatorRef} exposeArSceneNavigator {...(navigatorProps as any)} />
+  );
+}
 
 const styles = StyleSheet.create({
   /** See the visionOS branch above: present in the tree, absent from the layout. */

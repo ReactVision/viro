@@ -197,6 +197,12 @@ protected:
     bool _releaseCompletesPress = false;
     // Set while a ClickUp ends a cancelled touch: the press is released without a click.
     bool _pressCancelled = false;
+    /*
+     Whether a click follows a hover that is just ending (kClickGraceMillis). It is for a
+     hand-held ray whose aim drifts as the button is pressed; a pointer that goes exactly
+     where it is put turns it off, or a press right after leaving one control goes to it.
+     */
+    bool _clickGraceEnabled = true;
     
     virtual std::shared_ptr<VROInputPresenter> createPresenter(std::shared_ptr<VRODriver> driver) {
         perror("Error: Derived class should create a presenter for BaseInputController to consume!");

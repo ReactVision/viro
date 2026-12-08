@@ -559,7 +559,17 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
             vroMaterial->setShaderUniform(std::string([name UTF8String]), VROVector4f([arr[0] floatValue], [arr[1] floatValue], [arr[2] floatValue], [arr[3] floatValue]));
         }
     } else if ([type isEqualToString:@"mat4"]) {
-        // TODO: parse matrix
+        // 16 numbers in the order Android hands to VROMatrix4f(const float *).
+        NSArray *arr = (NSArray *)value;
+        if (![arr isKindOfClass:[NSArray class]] || arr.count != 16) {
+            RCTLogWarn(@"[Viro] mat4 uniform '%@' needs 16 numbers", name);
+            return;
+        }
+        float elements[16];
+        for (int i = 0; i < 16; i++) {
+            elements[i] = [arr[i] floatValue];
+        }
+        vroMaterial->setShaderUniform(std::string([name UTF8String]), VROMatrix4f(elements));
     } else if ([type isEqualToString:@"sampler2D"]) {
         std::shared_ptr<VROTexture> texture = [self createTexture2D:value sRGB:YES];
         if (texture) {

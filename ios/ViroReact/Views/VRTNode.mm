@@ -1014,6 +1014,9 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
         for (const auto &uniform : shaderMaterial->getShaderUniformMat4s()) {
             clonedMaterial->setShaderUniform(uniform.first, uniform.second);
         }
+        for (const auto &uniform : shaderMaterial->getShaderUniformTextures()) {
+            clonedMaterial->setShaderUniform(uniform.first, uniform.second);
+        }
     }
 }
 
@@ -1045,6 +1048,9 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
             clonedMaterial->setShaderUniform(uniform.first, uniform.second);
         }
         for (const auto &uniform : sourceMaterial->getShaderUniformMat4s()) {
+            clonedMaterial->setShaderUniform(uniform.first, uniform.second);
+        }
+        for (const auto &uniform : sourceMaterial->getShaderUniformTextures()) {
             clonedMaterial->setShaderUniform(uniform.first, uniform.second);
         }
     }

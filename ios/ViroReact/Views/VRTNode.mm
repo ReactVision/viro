@@ -839,6 +839,23 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
 
     [self updateVideoTextures];
 
+    // A cleared `materials` prop gives each mesh its own materials back.
+    if (recursive && self.materials.count == 0 && !_childNodeMaterialMergeOriginals.empty()) {
+        std::function<void(std::shared_ptr<VRONode>)> restoreChildren = [&](std::shared_ptr<VRONode> node) {
+            for (std::shared_ptr<VRONode> child : node->getChildNodes()) {
+                std::shared_ptr<VROGeometry> childGeometry = child->getGeometry();
+                auto original = _childNodeMaterialMergeOriginals.find(child.get());
+                if (childGeometry && original != _childNodeMaterialMergeOriginals.end()) {
+                    childGeometry->setMaterials(original->second);
+                    childGeometry->updateSubstrate();
+                }
+                restoreChildren(child);
+            }
+        };
+        restoreChildren(self.node);
+        _childNodeMaterialMergeOriginals.clear();
+    }
+
     // The root geometry above replaces its materials outright, but a GLB keeps its geometry
     // on child nodes, so without this merge a `materials` prop reaches nothing a model draws.
     if (recursive && self.materials && self.materials.count > 0) {
@@ -901,6 +918,22 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
             applyToChildren(self.node);
         }
     }
+}
+
+- (void)reapplyModelMaterials {
+    // Only a merge or a restore gives the meshes fresh materials; otherwise they still carry the overrides.
+    BOOL meshesReplaced = self.materials.count > 0 || !_childNodeMaterialMergeOriginals.empty();
+    [self applyMaterialsRecursive:YES];
+    // The overrides' saved baseline is the meshes' previous materials.
+    if (meshesReplaced && self.shaderOverrides.count > 0) {
+        _childNodeOriginalMaterials.clear();
+        [self applyShaderOverridesRecursive:YES];
+    }
+}
+
+- (void)forgetModelMaterials {
+    _childNodeMaterialMergeOriginals.clear();
+    _childNodeOriginalMaterials.clear();
 }
 
 - (void)setShaderOverrides:(NSArray<NSString *> *)shaderOverrides {

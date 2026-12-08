@@ -176,9 +176,37 @@ public class VRT3DObject extends VRTControl {
     public void setMaterials(List<Material> materials) {
         if (mObjLoaded) {
             super.setMaterials(materials);
-            mergeMaterialOntoChildren(materials);
+            if (materials == null || materials.isEmpty()) {
+                restoreChildMaterials();
+            } else {
+                mergeMaterialOntoChildren(materials);
+            }
         }
         mMaterials = materials;
+    }
+
+    // A cleared `materials` prop gives each mesh its own materials back.
+    private void restoreChildMaterials() {
+        Node root = getNodeJni();
+        if (root == null || isTornDown() || mChildMaterialMergeOriginals == null
+                || mChildMaterialMergeOriginals.isEmpty()) {
+            return;
+        }
+        restoreChildMaterials(root);
+        mChildMaterialMergeOriginals.clear();
+        reapplyNodeShaderProps();
+    }
+
+    private void restoreChildMaterials(Node node) {
+        for (Node child : node.getChildNodes()) {
+            Geometry geometry = child.getGeometry();
+            List<Material> originals = mChildMaterialMergeOriginals.get(child);
+            if (geometry != null && originals != null) {
+                geometry.setMaterials(originals);
+                geometry.updateSubstrate();
+            }
+            restoreChildMaterials(child);
+        }
     }
 
     // super.setMaterials replaces the root geometry's materials, but a GLB keeps its geometry

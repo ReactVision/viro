@@ -195,6 +195,8 @@ protected:
      press's hit position.
      */
     bool _releaseCompletesPress = false;
+    // Set while a ClickUp ends a cancelled touch: the press is released without a click.
+    bool _pressCancelled = false;
     
     virtual std::shared_ptr<VROInputPresenter> createPresenter(std::shared_ptr<VRODriver> driver) {
         perror("Error: Derived class should create a presenter for BaseInputController to consume!");

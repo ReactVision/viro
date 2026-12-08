@@ -1456,7 +1456,7 @@ public class VRTNode extends VRTComponent {
         }
     }
 
-    private void copyShaderModifiersAndUniforms(Material source, Material dest, ReadableMap authored) {
+    protected void copyShaderModifiersAndUniforms(Material source, Material dest, ReadableMap authored) {
         // Copy shader modifiers and uniforms from source (shader override material)
         // to destination (cloned original material that already has textures)
         Log.d(TAG, "=== copyShaderModifiersAndUniforms START ===");

@@ -25,8 +25,10 @@ import android.net.Uri;
 
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableMap;
+import com.viromedia.bridge.module.MaterialManager;
 import com.viromedia.bridge.utility.ViroEventEmitter;
 import com.viro.core.AsyncObject3DListener;
+import com.viro.core.Geometry;
 import com.viro.core.ViroContext;
 import com.viro.core.internal.ExecutableAnimation;
 import com.viro.core.Material;
@@ -37,6 +39,7 @@ import com.viromedia.bridge.utility.Helper;
 import com.viromedia.bridge.utility.ViroLog;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +97,7 @@ public class VRT3DObject extends VRTControl {
     private List<Pair<String, Float>> mMorphTargets;
     private List<String> mResources = null;
     protected boolean mObjLoaded = false;
+    private HashMap<Node, List<Material>> mChildMaterialMergeOriginals;
     private boolean mSourceChanged = false;
     private Object3D.Type mType;
 
@@ -172,8 +176,58 @@ public class VRT3DObject extends VRTControl {
     public void setMaterials(List<Material> materials) {
         if (mObjLoaded) {
             super.setMaterials(materials);
+            mergeMaterialOntoChildren(materials);
         }
         mMaterials = materials;
+    }
+
+    // super.setMaterials replaces the root geometry's materials, but a GLB keeps its geometry
+    // on child nodes, so without this merge a `materials` prop reaches nothing a model draws.
+    // Each mesh keeps its own material and takes the first material's lighting model, the
+    // properties its author named and its shader modifiers, as VRTNode.mm does on iOS.
+    private void mergeMaterialOntoChildren(List<Material> materials) {
+        Node root = getNodeJni();
+        if (root == null || isTornDown() || materials == null || materials.isEmpty()) {
+            return;
+        }
+        Material override = materials.get(0);
+        MaterialManager.MaterialWrapper wrapper = getReactContext()
+                .getNativeModule(MaterialManager.class).getMaterialWrapper(override.getName());
+        ReadableMap authored = wrapper != null ? wrapper.getMaterialSource() : null;
+        if (mChildMaterialMergeOriginals == null) {
+            mChildMaterialMergeOriginals = new HashMap<>();
+        }
+        mergeMaterialOntoChildren(root, override, authored);
+        // The meshes have fresh materials: the node's shader props go on top of these.
+        reapplyNodeShaderProps();
+    }
+
+    private void mergeMaterialOntoChildren(Node node, Material override, ReadableMap authored) {
+        for (Node child : node.getChildNodes()) {
+            Geometry geometry = child.getGeometry();
+            if (geometry != null) {
+                // Always merge onto the model's own materials, not onto an earlier merge.
+                List<Material> originals = mChildMaterialMergeOriginals.get(child);
+                if (originals == null) {
+                    List<Material> current = geometry.getMaterials();
+                    if (current != null && !current.isEmpty()) {
+                        originals = new ArrayList<>(current);
+                        mChildMaterialMergeOriginals.put(child, originals);
+                    }
+                }
+                if (originals != null) {
+                    ArrayList<Material> merged = new ArrayList<>();
+                    for (Material original : originals) {
+                        Material copy = new Material(original);
+                        copyShaderModifiersAndUniforms(override, copy, authored);
+                        merged.add(copy);
+                    }
+                    geometry.setMaterials(merged);
+                    geometry.updateSubstrate();
+                }
+            }
+            mergeMaterialOntoChildren(child, override, authored);
+        }
     }
 
     @Override
@@ -197,6 +251,7 @@ public class VRT3DObject extends VRTControl {
         Node nodeJni = getNodeJni();
         if (nodeJni != null && !isTornDown()){
             nodeJni.removeAllChildNodes();
+            mChildMaterialMergeOriginals = null;
         }
 
         loadDidStart();

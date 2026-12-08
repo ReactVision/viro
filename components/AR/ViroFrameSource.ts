@@ -18,8 +18,9 @@
  * The three sources above are per family: a Quest on a Meta anchor and a
  * phone on a cloud anchor are in unrelated frames, since nothing has observed
  * both. Devices of different families share a frame through a VPS location
- * instead, which phones join by image and headsets by geometry
- * (`vpsGeometryFrameSource` in ViroVPSGeometry). See
+ * instead, which phones join by image and headsets by geometry:
+ * `vpsLocationFrameSource` (ViroVPSFrameSource) picks the path for the
+ * platform it runs on. See
  * `plans/plan-trabajo-colocation-multiplataforma.md`.
  *
  * @providesModule ViroFrameSource

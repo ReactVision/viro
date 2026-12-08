@@ -336,6 +336,9 @@ public class VRTNode extends VRTComponent {
     private ReadableMap mNodeShaderModifiers;
     private ReadableMap mNodeMaterialUniforms;
     private java.util.Map<Node, List<Material>> mNodeShaderBaseline;
+    // copyAndSetMaterials copies natively and leaves the Geometry's Java list as it was, so
+    // while this is set the geometry holds copies of mMaterials, not what getMaterials() says.
+    private boolean mGeometryHoldsMaterialsProp;
     protected java.util.HashMap<String, java.util.ArrayList<Material>> mShaderOverrideMap;
     // Store original embedded materials from GLB before any shader overrides
     // This allows us to always start from the true baseline when switching shaders
@@ -971,6 +974,7 @@ public class VRTNode extends VRTComponent {
         if (mMaterials != null) {
             setMaterials(mMaterials);
             geometry.copyAndSetMaterials(mMaterials);
+            mGeometryHoldsMaterialsProp = true;
         }
         reapplyNodeShaderProps();
     }
@@ -1074,6 +1078,7 @@ public class VRTNode extends VRTComponent {
         mMaterials = materials;
         if (mNodeJni.getGeometry() != null) {
             mNodeJni.getGeometry().copyAndSetMaterials(materials);
+            mGeometryHoldsMaterialsProp = materials != null;
         }
         // The geometry has fresh materials: the node's shader props go on top of these.
         reapplyNodeShaderProps();
@@ -1099,6 +1104,8 @@ public class VRTNode extends VRTComponent {
     private void refreshMaterialsOnGeometry() {
         if (mMaterials != null && mNodeJni != null && mNodeJni.getGeometry() != null) {
             mNodeJni.getGeometry().copyAndSetMaterials(mMaterials);
+            mGeometryHoldsMaterialsProp = true;
+            reapplyNodeShaderProps();
         }
     }
 
@@ -1185,7 +1192,8 @@ public class VRTNode extends VRTComponent {
         if (geometry != null) {
             List<Material> baseline = mNodeShaderBaseline.get(node);
             if (baseline == null) {
-                List<Material> current = geometry.getMaterials();
+                List<Material> current = node == mNodeJni && mGeometryHoldsMaterialsProp
+                        ? mMaterials : geometry.getMaterials();
                 if (current != null && !current.isEmpty()) {
                     baseline = new java.util.ArrayList<>(current);
                     mNodeShaderBaseline.put(node, baseline);
@@ -1236,6 +1244,7 @@ public class VRTNode extends VRTComponent {
                 if (geometry != null) {
                     geometry.setMaterials(mOriginalEmbeddedMaterials);
                     geometry.updateSubstrate();
+                    mGeometryHoldsMaterialsProp = false;
                 }
                 // Clear stored materials
                 mOriginalEmbeddedMaterials = null;
@@ -1348,6 +1357,7 @@ public class VRTNode extends VRTComponent {
                     // Apply merged materials to geometry
                     Log.d(TAG, "Applying merged materials to geometry");
                     geometry.setMaterials(mergedMaterials);
+                    mGeometryHoldsMaterialsProp = false;
                     Log.d(TAG, "Merged materials applied successfully");
 
                     // Force geometry substrate to reset after shader override materials are applied

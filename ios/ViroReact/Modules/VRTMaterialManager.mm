@@ -516,19 +516,23 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
                 
                 if ([uniformsData isKindOfClass:[NSArray class]]) {
                     NSArray *uniforms = (NSArray *)uniformsData;
-                    for (NSDictionary *uniform in uniforms) {
-                        NSString *name = uniform[@"name"];
-                        NSString *type = uniform[@"type"];
-                        id value = uniform[@"value"];
-                        [self setUniformForMaterial:vroMaterial name:name type:type value:value];
+                    for (id uniform in uniforms) {
+                        if (![uniform isKindOfClass:[NSDictionary class]]) {
+                            continue;
+                        }
+                        [self setUniformForMaterial:vroMaterial name:uniform[@"name"] type:uniform[@"type"] value:uniform[@"value"]];
                     }
                 } else if ([uniformsData isKindOfClass:[NSDictionary class]]) {
+                    // Each entry is {type, value}, or Android's shorthand: a number, or an
+                    // array of 2, 3, 4 or 16 numbers.
                     NSDictionary *uniforms = (NSDictionary *)uniformsData;
                     for (NSString *name in uniforms) {
-                        NSDictionary *uniform = uniforms[name];
-                        NSString *type = uniform[@"type"];
-                        id value = uniform[@"value"];
-                        [self setUniformForMaterial:vroMaterial name:name type:type value:value];
+                        id entry = uniforms[name];
+                        if ([entry isKindOfClass:[NSDictionary class]]) {
+                            [self setUniformForMaterial:vroMaterial name:name type:entry[@"type"] value:entry[@"value"]];
+                        } else {
+                            [self setUniformForMaterial:vroMaterial name:name type:[self uniformTypeForShorthand:entry] value:entry];
+                        }
                     }
                 }
             }
@@ -544,21 +548,44 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
     return materialWrapper;
 }
 
+- (NSString *)uniformTypeForShorthand:(id)value {
+    if ([value isKindOfClass:[NSNumber class]]) {
+        return @"float";
+    }
+    if ([value isKindOfClass:[NSArray class]]) {
+        switch ([(NSArray *)value count]) {
+            case 3: return @"vec3";
+            case 4: return @"vec4";
+            case 16: return @"mat4";
+        }
+    }
+    return nil;
+}
+
+// Type names are matched ignoring case, and a vecN takes the first N numbers of a longer
+// array, as on Android.
 - (void)setUniformForMaterial:(std::shared_ptr<VROMaterial>)vroMaterial
                          name:(NSString *)name
                          type:(NSString *)type
                         value:(id)value {
-    if ([type isEqualToString:@"float"]) {
-        float floatValue = [value floatValue];
-        vroMaterial->setShaderUniform(std::string([name UTF8String]), floatValue);
-    } else if ([type isEqualToString:@"vec3"] || [type isEqualToString:@"vec4"]) {
-        NSArray *arr = (NSArray *)value;
-        if (arr.count == 3) {
+    if (![name isKindOfClass:[NSString class]] || ![type isKindOfClass:[NSString class]]) {
+        RCTLogWarn(@"[Viro] shader uniform '%@' skipped: it needs a name, and a type or a number or array value", name);
+        return;
+    }
+    NSArray *arr = [value isKindOfClass:[NSArray class]] ? (NSArray *)value : nil;
+    if ([type caseInsensitiveCompare:@"float"] == NSOrderedSame) {
+        if ([value isKindOfClass:[NSNumber class]]) {
+            vroMaterial->setShaderUniform(std::string([name UTF8String]), [value floatValue]);
+        }
+    } else if ([type caseInsensitiveCompare:@"vec3"] == NSOrderedSame) {
+        if (arr.count >= 3) {
             vroMaterial->setShaderUniform(std::string([name UTF8String]), VROVector3f([arr[0] floatValue], [arr[1] floatValue], [arr[2] floatValue]));
-        } else if (arr.count == 4) {
+        }
+    } else if ([type caseInsensitiveCompare:@"vec4"] == NSOrderedSame) {
+        if (arr.count >= 4) {
             vroMaterial->setShaderUniform(std::string([name UTF8String]), VROVector4f([arr[0] floatValue], [arr[1] floatValue], [arr[2] floatValue], [arr[3] floatValue]));
         }
-    } else if ([type isEqualToString:@"mat4"]) {
+    } else if ([type caseInsensitiveCompare:@"mat4"] == NSOrderedSame) {
         // 16 numbers in the order Android hands to VROMatrix4f(const float *).
         NSArray *arr = (NSArray *)value;
         if (![arr isKindOfClass:[NSArray class]] || arr.count != 16) {
@@ -570,7 +597,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
             elements[i] = [arr[i] floatValue];
         }
         vroMaterial->setShaderUniform(std::string([name UTF8String]), VROMatrix4f(elements));
-    } else if ([type isEqualToString:@"sampler2D"]) {
+    } else if ([type caseInsensitiveCompare:@"sampler2D"] == NSOrderedSame) {
         std::shared_ptr<VROTexture> texture = [self createTexture2D:value sRGB:YES];
         if (texture) {
             vroMaterial->setShaderUniform(std::string([name UTF8String]), texture);

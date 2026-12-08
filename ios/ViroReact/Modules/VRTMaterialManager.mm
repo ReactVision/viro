@@ -89,6 +89,8 @@
 @implementation MaterialWrapper {
     std::shared_ptr<VROMaterial> _material;
     NSMutableDictionary *_videoTextures;
+    std::shared_ptr<VROTexture> _videoTexture;
+    NSString *_videoTextureProp;
 }
 
 - (instancetype)initWithMaterial:(std::shared_ptr<VROMaterial>) material {
@@ -104,6 +106,23 @@
 
 -(NSDictionary *)getVideoTextures {
     return _videoTextures;
+}
+
+// One video plays per material: the diffuse one, or else the first on another slot.
+- (void)setVideoTexture:(std::shared_ptr<VROTexture>)texture prop:(NSString *)prop {
+    if (_videoTexture && [@"diffuseTexture" caseInsensitiveCompare:prop] != NSOrderedSame) {
+        return;
+    }
+    _videoTexture = texture;
+    _videoTextureProp = prop;
+}
+
+- (std::shared_ptr<VROTexture>)videoTexture {
+    return _videoTexture;
+}
+
+- (NSString *)videoTextureProp {
+    return _videoTextureProp;
 }
 
 - (std::shared_ptr<VROMaterial>)getMaterial {
@@ -372,6 +391,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 #else
                      std::shared_ptr<VROVideoTextureiOS> texture = std::make_shared<VROVideoTextureiOS>(VROStereoMode::None);
                     [materialWrapper setVideoTexturePathForMaterialProp:materialPropertyName path:path];
+                    [materialWrapper setVideoTexture:texture prop:materialPropertyName];
                     [self setTextureForMaterial:vroMaterial texture:texture name:materialPropertyName];
                     [self loadProperties:material forTexture:texture];
 #endif
@@ -892,14 +912,11 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
         return;
     }
     
-    std::shared_ptr<VROMaterial> material = [materialWrapper getMaterial];
-    std::shared_ptr<VROTexture> texture = material->getDiffuse().getTexture();
-#if TARGET_OS_VISION
-    std::shared_ptr<VROVideoTexture> videoTexture = nullptr;
-#else
-    std::shared_ptr<VROVideoTexture> videoTexture = std::dynamic_pointer_cast<VROVideoTextureiOS>(texture);
-#endif
-        RCTImageSource *imageSource = [RCTConvert RCTImageSource:videoTextureDict[@"diffuseTexture"]];
+    std::shared_ptr<VROVideoTexture> videoTexture = std::dynamic_pointer_cast<VROVideoTexture>([materialWrapper videoTexture]);
+    if (!videoTexture) {
+        return;
+    }
+        RCTImageSource *imageSource = [RCTConvert RCTImageSource:videoTextureDict[[materialWrapper videoTextureProp]]];
         NSURL *videoURL = imageSource.request.URL;
         std::string url = std::string([[videoURL description] UTF8String]);
         videoTexture->loadVideo(url, context->getFrameSynchronizer(), driver);
@@ -909,6 +926,11 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
        id<VRTMaterialChangedDelegate> delegate =   (id<VRTMaterialChangedDelegate>)weakMaterialChangeListener.listener;
         [delegate videoMaterialDidChange:materialName];
     }
+}
+
+- (std::shared_ptr<VROTexture>)videoTextureForMaterialName:(NSString *)name {
+    MaterialWrapper *materialWrapper = _materialDictionary[name];
+    return materialWrapper ? [materialWrapper videoTexture] : nullptr;
 }
 
 - (NSDictionary *)getVideoTexturesForMaterialName:(NSString *)name {

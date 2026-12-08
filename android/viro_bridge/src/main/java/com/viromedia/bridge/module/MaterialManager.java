@@ -316,6 +316,12 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 Uri uri = Helper.parseUri(path, mContext);
                 if (path != null) {
                     if (isVideoTexture(path, type)) {
+                        // The renderer samples a video (an external OES texture) on the diffuse
+                        // slot only; the other slots abort on one.
+                        if (!materialPropertyName.equalsIgnoreCase("diffuseTexture")) {
+                            Log.w("VRTMaterialManager", "A video plays on diffuseTexture only on Android; ignored on " + materialPropertyName);
+                            continue;
+                        }
                         materialWrapper.addVideoTexturePath(materialPropertyName, uri);
                         diffuseTexture = videoTexture;
                     } else {

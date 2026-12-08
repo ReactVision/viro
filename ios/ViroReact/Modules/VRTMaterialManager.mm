@@ -590,6 +590,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
     }
     if ([value isKindOfClass:[NSArray class]]) {
         switch ([(NSArray *)value count]) {
+            case 2: return @"vec2";
             case 3: return @"vec3";
             case 4: return @"vec4";
             case 16: return @"mat4";
@@ -612,6 +613,10 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
     if ([type caseInsensitiveCompare:@"float"] == NSOrderedSame) {
         if ([value isKindOfClass:[NSNumber class]]) {
             vroMaterial->setShaderUniform(std::string([name UTF8String]), [value floatValue]);
+        }
+    } else if ([type caseInsensitiveCompare:@"vec2"] == NSOrderedSame) {
+        if (arr.count >= 2) {
+            vroMaterial->setShaderUniform(std::string([name UTF8String]), VROVector2f([arr[0] floatValue], [arr[1] floatValue]));
         }
     } else if ([type caseInsensitiveCompare:@"vec3"] == NSOrderedSame) {
         if (arr.count >= 3) {

@@ -679,7 +679,9 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
             material->setShaderUniform(std::string([name UTF8String]), [value floatValue]);
         } else if ([value isKindOfClass:[NSArray class]]) {
             NSArray *arr = (NSArray *)value;
-            if (arr.count == 3) {
+            if (arr.count == 2) {
+                material->setShaderUniform(std::string([name UTF8String]), VROVector2f([arr[0] floatValue], [arr[1] floatValue]));
+            } else if (arr.count == 3) {
                 material->setShaderUniform(std::string([name UTF8String]), VROVector3f([arr[0] floatValue], [arr[1] floatValue], [arr[2] floatValue]));
             } else if (arr.count == 4) {
                 material->setShaderUniform(std::string([name UTF8String]), VROVector4f([arr[0] floatValue], [arr[1] floatValue], [arr[2] floatValue], [arr[3] floatValue]));
@@ -1005,6 +1007,9 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
         for (const auto &uniform : shaderMaterial->getShaderUniformFloats()) {
             clonedMaterial->setShaderUniform(uniform.first, uniform.second);
         }
+        for (const auto &uniform : shaderMaterial->getShaderUniformVec2s()) {
+            clonedMaterial->setShaderUniform(uniform.first, uniform.second);
+        }
         for (const auto &uniform : shaderMaterial->getShaderUniformVec3s()) {
             clonedMaterial->setShaderUniform(uniform.first, uniform.second);
         }
@@ -1039,6 +1044,9 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
 
         // Update all uniform types from source material to cloned material
         for (const auto &uniform : sourceMaterial->getShaderUniformFloats()) {
+            clonedMaterial->setShaderUniform(uniform.first, uniform.second);
+        }
+        for (const auto &uniform : sourceMaterial->getShaderUniformVec2s()) {
             clonedMaterial->setShaderUniform(uniform.first, uniform.second);
         }
         for (const auto &uniform : sourceMaterial->getShaderUniformVec3s()) {
@@ -1166,6 +1174,9 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
                     mergedMat->setShaderUniform(uniform.first, uniform.second);
                 }
                 // Copy shader uniforms (vec3)
+                for (const auto &uniform : shaderMaterial->getShaderUniformVec2s()) {
+                    mergedMat->setShaderUniform(uniform.first, uniform.second);
+                }
                 for (const auto &uniform : shaderMaterial->getShaderUniformVec3s()) {
                     mergedMat->setShaderUniform(uniform.first, uniform.second);
                 }
@@ -1272,6 +1283,9 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
 
                                 // Copy all uniforms
                                 for (const auto &uniform : shaderMaterial->getShaderUniformFloats()) {
+                                    mergedMat->setShaderUniform(uniform.first, uniform.second);
+                                }
+                                for (const auto &uniform : shaderMaterial->getShaderUniformVec2s()) {
                                     mergedMat->setShaderUniform(uniform.first, uniform.second);
                                 }
                                 for (const auto &uniform : shaderMaterial->getShaderUniformVec3s()) {

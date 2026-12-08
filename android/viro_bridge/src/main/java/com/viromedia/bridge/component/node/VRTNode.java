@@ -1634,6 +1634,10 @@ public class VRTNode extends VRTComponent {
                 if ("float".equalsIgnoreCase(uniformType)) {
                     clonedMaterial.setShaderUniform(uniformName, (Float) value);
                     totalUpdated++;
+                } else if ("vec2".equalsIgnoreCase(uniformType)) {
+                    float[] vec = (float[]) value;
+                    clonedMaterial.setShaderUniform(uniformName, vec[0], vec[1]);
+                    totalUpdated++;
                 } else if ("vec3".equalsIgnoreCase(uniformType)) {
                     float[] vec = (float[]) value;
                     clonedMaterial.setShaderUniform(uniformName, vec[0], vec[1], vec[2]);

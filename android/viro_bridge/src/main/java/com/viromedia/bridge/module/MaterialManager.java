@@ -177,6 +177,14 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             float floatValue = (float) value.asDouble();
             material.setShaderUniform(uniformName, floatValue);
             uniformValue = floatValue;
+        } else if ("vec2".equalsIgnoreCase(uniformType)) {
+            ReadableArray arr = value.asArray();
+            if (arr != null && arr.size() >= 2) {
+                float x = (float) arr.getDouble(0);
+                float y = (float) arr.getDouble(1);
+                material.setShaderUniform(uniformName, x, y);
+                uniformValue = new float[]{x, y};
+            }
         } else if ("vec3".equalsIgnoreCase(uniformType)) {
             ReadableArray arr = value.asArray();
             if (arr != null && arr.size() >= 3) {
@@ -656,14 +664,16 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 while (iter.hasNextKey()) {
                     String name = iter.nextKey();
                     ReadableType valueType = uniforms.getType(name);
-                    // Shorthand, as iOS takes it on a node: {name: number | [x, y, z] | [x, y, z, w]}
+                    // Shorthand, as iOS takes it on a node: {name: number | [x, y] | [x, y, z] | [x, y, z, w]}
                     if (valueType == ReadableType.Number) {
                         material.setShaderUniform(name, (float) uniforms.getDouble(name));
                         continue;
                     }
                     if (valueType == ReadableType.Array) {
                         ReadableArray v = uniforms.getArray(name);
-                        if (v.size() == 3) {
+                        if (v.size() == 2) {
+                            material.setShaderUniform(name, (float) v.getDouble(0), (float) v.getDouble(1));
+                        } else if (v.size() == 3) {
                             material.setShaderUniform(name, (float) v.getDouble(0), (float) v.getDouble(1),
                                     (float) v.getDouble(2));
                         } else if (v.size() == 4) {
@@ -703,6 +713,11 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             float value = (float) uniformData.getDouble("value");
             material.setShaderUniform(name, value);
             Log.d("VRTMaterialManager", "Set float uniform: " + name + " = " + value);
+        } else if ("vec2".equalsIgnoreCase(type)) {
+            ReadableArray arr = uniformData.getArray("value");
+            if (arr != null && arr.size() >= 2) {
+                material.setShaderUniform(name, (float) arr.getDouble(0), (float) arr.getDouble(1));
+            }
         } else if ("vec3".equalsIgnoreCase(type)) {
             ReadableArray arr = uniformData.getArray("value");
             if (arr != null && arr.size() >= 3) {

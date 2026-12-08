@@ -16,6 +16,7 @@
   - A second marker stands beside the first. The print never moves or gets lost, so `onAnchorUpdated` and `onAnchorRemoved` do not fire.
   - With a live camera on the web the marker still draws nothing and warns once (there is no image recognition on the web), and an unknown or `Object` target warns once. Studio's image-triggered assets are still skipped on the web.
 - **Types: `Viro2DPoint`, `Viro3DPoint`, `ViroRotation`, `ViroScale` and `ViroUVCoordinate` are exported** from the package root, so app code can type its own vertex and transform helpers.
+- **iOS and Android: `vec2` shader uniforms.** They were set on the web only and ignored natively. They work in `materialUniforms`, in `updateShaderUniform`, in the node shorthand (`[x, y]`) and on `shaderOverrides` copies. Android needs the `viro_renderer-release.aar` built with virocore's new `Material.setShaderUniform(String, float, float)`.
 - **Types: `transparencyMode` (`"AOne" | "RGBZero"`) and `shaderUniforms` on a `ViroMaterial`.** Both native bridges already read them; `shaderUniforms` is another name for `materialUniforms`.
 
 ### Changed

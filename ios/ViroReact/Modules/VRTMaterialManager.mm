@@ -236,6 +236,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 
 - (std::shared_ptr<VROTexture>)createTexture2D:(id)json sRGB:(BOOL)sRGB {
     UIImage *image = [self retrieveImage:json];
+    if (!image) {
+        return nullptr;
+    }
     VROTextureInternalFormat format = [self parseImageFormat:json];
     VROMipmapMode mipmap = [self parseImageMipmapMode:json];
     
@@ -244,8 +247,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 }
 
 - (std::shared_ptr<VROTexture>)createTextureCubeMap:(NSDictionary *)cubeMapDict {
-    if (!cubeMapDict) {
+    if (![cubeMapDict isKindOfClass:[NSDictionary class]]) {
         RCTLogError(@"Error creating cube map: ensure the nx, px, ny, py, nz, and pz params are passed in the body of the cube map texture");
+        return nullptr;
     }
     
     VROTextureInternalFormat format = [self parseImageFormat:cubeMapDict];
@@ -254,6 +258,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
     CGFloat cubeSize = -1;
     for(id key in cubeMapDict) {
         UIImage *image = [self retrieveImage:cubeMapDict[key]];
+        if (!image) {
+            return nullptr;
+        }
         [cubeMapImages setObject:image forKey:key];
         
         if (cubeSize < 0) {
@@ -273,6 +280,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
        (cubeMapImages[@"nz"] == nil)) {
         
         RCTLogError(@"Some cube map images are null: please check and fix");
+        return nullptr;
     }
     
     // create cube texture with following images in this order
@@ -318,18 +326,20 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 - (UIImage *)retrieveImage:(id)json {
     NSString *path = [self parseImagePath:json];
     
-    UIImage *image = _imageDictionary[path];
+    UIImage *image = path ? _imageDictionary[path] : nil;
     if (!image) {
         image = [self downloadImageSync:json];
         if (!image) {
-            VRTUIImageWrapper *uiWrapper = [RCTConvert VRTUIImageWrapper:[json objectForKey:@"source"]];
-            if(uiWrapper == nil) {
-                NSString *errorMsg = [NSString stringWithFormat:@"Error, unable to create material with source: %@", [json objectForKey:@"source"]];
-                RCTLogError(errorMsg);
-            }
-            image = uiWrapper.image;
+            id source = [json isKindOfClass:[NSDictionary class]] ? json[@"source"] : nil;
+            image = [RCTConvert VRTUIImageWrapper:source].image;
         }
-        [_imageDictionary setObject:image forKey:path];
+        if (!image) {
+            RCTLogWarn(@"[Viro] unable to load the image for a material texture: %@", json);
+            return nil;
+        }
+        if (path) {
+            [_imageDictionary setObject:image forKey:path];
+        }
     }
     
     return image;
@@ -346,6 +356,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
         if ([materialPropertyName hasSuffix:@"texture"] || [materialPropertyName hasSuffix:@"Texture"]) {
             if ([materialPropertyName caseInsensitiveCompare:@"reflectiveTexture"] == NSOrderedSame) {
                 std::shared_ptr<VROTexture> texture = [self createTextureCubeMap:material[key]];
+                if (!texture) {
+                    continue;
+                }
                 [self loadProperties:material forTexture:texture];
                 [self setTextureForMaterial:vroMaterial texture:texture name:materialPropertyName];
                 continue;
@@ -367,6 +380,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
                     || [materialPropertyName caseInsensitiveCompare:@"ambientOcclusionTexture"] == NSOrderedSame;
                     
                     std::shared_ptr<VROTexture> texture = [self createTexture2D:material[key] sRGB:sRGB];
+                    if (!texture) {
+                        continue;
+                    }
                     [self loadProperties:material forTexture:texture];
                     [self setTextureForMaterial:vroMaterial texture:texture name:materialPropertyName];
                 }
@@ -774,6 +790,10 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
         NSDictionary *dictionary = (NSDictionary *)json;
         if ([dictionary objectForKey:@"source"]) {
             dictionary = [dictionary objectForKey:@"source"];
+        }
+        if (![dictionary isKindOfClass:[NSDictionary class]]) {
+            RCTLogConvertError(json, @"an image");
+            return nil;
         }
         
         path = [RCTConvert NSString:dictionary[@"uri"]];

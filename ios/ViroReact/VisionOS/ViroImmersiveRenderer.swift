@@ -51,6 +51,10 @@ public final class ViroImmersiveRenderer: @unchecked Sendable {
     // starts exchanging alignment data — see ViroSharedSpace.
     public let sharedSpace = ViroSharedSpace()
 
+    // Co-location between platforms: the room's mesh, sent to the VPS server to
+    // join a location by geometry. Started from JS only, on this same session.
+    public let sceneMesh = ViroSceneMesh()
+
     // Pinch is latched with hysteresis. A single threshold chatters around the boundary and
     // turns one deliberate pinch into a burst of clicks; closing at 2 cm and only releasing
     // at 3.2 cm costs nothing and makes the gesture read as one event.
@@ -106,6 +110,7 @@ public final class ViroImmersiveRenderer: @unchecked Sendable {
                 do {
                     try await self.arSession.run(providers)
                     self.sharedSpace.start()
+                    self.sceneMesh.attach(session: self.arSession)
                 } catch {
                     NSLog("[Viro] ARKitSession.run() FAILED: %@", error.localizedDescription)
                 }
@@ -116,6 +121,7 @@ public final class ViroImmersiveRenderer: @unchecked Sendable {
 
     public func stopRenderLoop() {
         sharedSpace.stop()
+        sceneMesh.stop()
         renderTask?.cancel()
         renderTask = nil
     }

@@ -22,6 +22,7 @@
   - A `ViroUICard` or `ViroUIPanel` with no `height` stacks its children and grows to fit them; a part that sticks out of its card logs a `[Viro kit]` warning.
   - Importing the package registers the kit's materials and animations, all named `viroUI*`.
   - Types: a `<Component>Props` type for each component (`ViroUICardProps`, `ViroUIButtonProps`, ...), `ViroUITone`, `ViroUIIconName`, `ViroUISurfaceName`.
+- **17 example scenes built with the UI kit** in `examples/scenes` in the repository (not in the npm package), with their house style in `STYLE.md`. They are the templates and samples reactviro-mcp serves.
 
 ### Changed
 

@@ -1,5 +1,5 @@
 import { measure } from "./internal/layout";
-import { flat, pbr, roundedRect } from "./internal/shapes";
+import { circle, flat, hit, lit, pbr, ring, roundedRect } from "./internal/shapes";
 import { sky } from "./surfaces/sky";
 import { surface } from "./surfaces/surfaces";
 import { BAR_H, BUTTON_H, BUTTON_W, CARD_W, GAP, ORDER, PAD, PANEL_PAD, TEXT_SCALE, TEXT_W, textStyle } from "./ViroUIConstants";
@@ -8,11 +8,15 @@ import { THEME } from "./ViroUITheme";
 /** The kit's sizes, theme, draw order and material helpers. */
 export const ViroUI = {
   flat,
+  lit,
   pbr,
+  hit,
   surface,
   sky,
   THEME,
   roundedRect,
+  circle,
+  ring,
   CARD_W,
   PAD,
   TEXT_W,

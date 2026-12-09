@@ -1,6 +1,6 @@
 import { ViroAnimations } from "../Animation/ViroAnimations";
 import { ViroMaterials } from "../Material/ViroMaterials";
-import { flat } from "./internal/shapes";
+import { flat, hit } from "./internal/shapes";
 
 /** The palette: change a colour here to restyle every card and control. White text keeps 4.5:1 on every face, lit ones included. */
 export const THEME = {
@@ -39,8 +39,7 @@ ViroMaterials.createMaterials({
   viroUIInk: flat(THEME.text),
   viroUIInkDim: flat(THEME.secondaryText),
   viroUIInkOff: flat(THEME.disabledText),
-  // Takes taps and draws nothing.
-  viroUIHit: { lightingModel: "Constant", diffuseColor: "#000000", colorWriteMask: ["None"], writesToDepthBuffer: false },
+  viroUIHit: hit,
 });
 ViroAnimations.registerAnimations({
   viroUIPressDown: { properties: { scaleX: 0.94, scaleY: 0.94 }, duration: 70, easing: "EaseOut" },

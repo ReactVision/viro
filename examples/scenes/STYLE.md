@@ -1,6 +1,6 @@
 # House style for templates and samples
 
-Every template and sample in this folder follows this, so a builder who copies two of them gets one look. The shared pieces are viro's UI kit (`components/UI`), which every one imports from `@reactvision/react-viro`: `ViroUICard`, `ViroUIPanel`, `ViroUIRow`, `ViroUIColumn`, `ViroUISlot`, `ViroUITitle`, `ViroUIText`, `ViroUIButton`, `ViroUIIconButton`, `ViroUIIcon`, `ViroUIImage`, `ViroUIToggle`, `ViroUISlider`, `ViroUIDropdown`, `ViroUIProgressBar`, `ViroUIPressable`, `ViroUILightRig`, `ViroUI.THEME`, `ViroUI.roundedRect`, `ViroUI.flat`, `ViroUI.surface`, `ViroUI.sky`, `ViroUI.pbr` and the layout constants. None redefines them; change the look there, once. Agreed on 2026-12-07 from what most of them did, with four choices made by hand: shared text and button components (now `ViroUIText` and `ViroUIButton`), a disabled pill instead of a removed one, lit PBR for annotations in the world, and 0.135 m pills.
+Every template and sample in this folder follows this, so a builder who copies two of them gets one look. The shared pieces are viro's UI kit (`components/UI`), which every one imports from `@reactvision/react-viro`: `ViroUICard`, `ViroUIPanel`, `ViroUIRow`, `ViroUIColumn`, `ViroUISlot`, `ViroUITitle`, `ViroUIText`, `ViroUIButton`, `ViroUIIconButton`, `ViroUIIcon`, `ViroUIImage`, `ViroUIToggle`, `ViroUISlider`, `ViroUIDropdown`, `ViroUIProgressBar`, `ViroUIPressable`, `ViroUILightRig`, `ViroUI.THEME`, `ViroUI.roundedRect`, `ViroUI.circle`, `ViroUI.ring`, `ViroUI.flat`, `ViroUI.lit`, `ViroUI.hit`, `ViroUI.surface`, `ViroUI.sky`, `ViroUI.pbr` and the layout constants. None redefines them; change the look there, once. Agreed on 2026-12-07 from what most of them did, with four choices made by hand: shared text and button components (now `ViroUIText` and `ViroUIButton`), a disabled pill instead of a removed one, lit PBR for annotations in the world, and 0.135 m pills.
 
 ### Card
 - Always the kit's `<ViroUICard position={...}>` with its labels and pills as children: `ViroUI.roundedRect(w, h, 0.06)` in the kit's `viroUICard` (`ViroUI.flat("#1C1E21")`), opaque, no border.
@@ -47,6 +47,7 @@ Every template and sample in this folder follows this, so a builder who copies t
 - List row: `ViroUI.roundedRect(ViroUI.TEXT_W, 0.13, 0.03)` inside a `ViroUIPressable` (0.13 m, the guide's smallest target at 2.2 m). Unselected #3A3B3C, hover #4C4D4F; selected #0B66E4, lit #1A6FEE, with a bold white label.
 - Ring around a selected item: `ViroUI.roundedRect(w + 0.03, h + 0.03, r + 0.015)` with `holes={[ViroUI.roundedRect(w, h, r)]}`, at ORDER.highlight. For r 0.06 the ring radius is 0.075. Never use a filled polygon behind the item on an extra render layer.
 - Ring colour is #0B66E4. It is white only where the items are themselves coloured (air-paint swatches).
+- Round ring or disc (a placement ring, a reticle): `<ViroPolygon {...ViroUI.ring(outer, inner)} />`, or `vertices={ViroUI.circle(r)}`.
 
 ### Layering
 - The kit's `ViroUI.ORDER`: card, highlight, text, then popup and popupText for an open dropdown. Never literal numbers.
@@ -83,11 +84,11 @@ Every template and sample in this folder follows this, so a builder who copies t
 
 ### Materials
 - The kit's `ViroUI.flat` for every UI piece. The kit registers the card, pill and bar materials; a scene's own `ViroMaterials.createMaterials` holds only its own.
-- Constant is otherwise used only for invisible floors and pads (`colorWriteMask: ["None"], writesToDepthBuffer: false`), the portal window and a video.
+- Constant is otherwise used only for invisible floors and pads (the kit's `viroUIHit`, `ViroUI.hit`: `colorWriteMask: ["None"], writesToDepthBuffer: false`), the portal window and a video.
 - Textured surfaces use the kit's `ViroUI.surface(name)`, whose colour, normal and ARM maps are drawn in code, even for a single textured material. `ViroUI.pbr(color, normal, arm)` is only for a project's own texture files. Metal surfaces stop at metalness 0.4, since there is no lighting environment to reflect.
 - Untextured lit pieces:
-  - Small glossy pieces (balls, orbs, ink, lines): PBR, roughness 0.25 to 0.4, metalness 0.1.
-  - Annotations in the world (a placement ring, a marker frame, a dimension or measuring line) are lit too: PBR #3D8BFF, roughness 0.4, metalness 0.1, never Constant.
+  - Small glossy pieces (balls, orbs, ink, lines): PBR, roughness 0.25 to 0.4, metalness 0.1 (`ViroUI.lit(color, roughness)`).
+  - Annotations in the world (a placement ring, a marker frame, a dimension or measuring line) are lit too: PBR #3D8BFF, roughness 0.4, metalness 0.1 (`ViroUI.lit("#3D8BFF")`), never Constant.
   - A plinth is a main surface, so it takes a surface (`ViroUI.surface("marble")`).
 - A scene's own material names are `<prefix><Thing>`, the prefix short and unique across the folder. `viroUI` is the kit's.
 

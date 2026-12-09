@@ -9,8 +9,8 @@ export const BUTTON_H = 0.135;
 export const BAR_H = 0.04;
 export const TEXT_SCALE = 0.115;
 // Card, highlights, text: drawn in this order whatever their depth, so text is never hidden by its card.
-// An open dropdown draws over all of them.
-export const ORDER = { card: 1, highlight: 2, text: 3, popup: 4, popupText: 5 };
+// An open dropdown draws over all of them, and a lit card's shadow under them.
+export const ORDER = { shadow: 0, card: 1, highlight: 2, text: 3, popup: 4, popupText: 5 };
 export const textStyle = { fontFamily: "sans-serif", textAlignVertical: "center" as const };
 export const GAP = 0.04;
 export const PANEL_PAD = 0.03;

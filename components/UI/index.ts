@@ -4,7 +4,8 @@
  * textures in code, so a scene needs no texture files. A ViroUICard or ViroUIPanel with no height stacks its
  * children top to bottom and grows to fit them; a ViroUIRow puts parts side by side and a ViroUIColumn stacks
  * them with no background. A part that sticks out of its card logs a "[Viro kit]" warning. A scene's own
- * control gets the buttons' press dip from ViroUIPressable. The kit plays no sound.
+ * control gets the buttons' press dip from ViroUIPressable. A `lit` ViroUICard is a PBR slab with a soft shadow,
+ * for scenes with lights. The kit plays no sound.
  *
  * Importing viro registers the kit's materials and animations, all named viroUI* (ViroUITheme.ts).
  * reactviro-mcp's validate_scene reads these files to size text: keep each text component's fontSize a

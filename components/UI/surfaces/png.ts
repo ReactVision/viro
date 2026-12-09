@@ -7,11 +7,11 @@ const crcTable = Array.from({ length: 256 }, (_, n) => {
 });
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-/** An RGB image as an uncompressed PNG data URI: every platform's image loader takes one. */
-export function pngUri(width: number, pixels: Uint8Array, height = width): string {
-  const row = width * 3 + 1;
+/** An RGB (or with `channels` 4, RGBA) image as an uncompressed PNG data URI: every platform's image loader takes one. */
+export function pngUri(width: number, pixels: Uint8Array, height = width, channels: 3 | 4 = 3): string {
+  const row = width * channels + 1;
   const raw = new Uint8Array(row * height);
-  for (let y = 0; y < height; y++) raw.set(pixels.subarray(y * width * 3, (y + 1) * width * 3), y * row + 1);
+  for (let y = 0; y < height; y++) raw.set(pixels.subarray(y * width * channels, (y + 1) * width * channels), y * row + 1);
   // zlib with stored (uncompressed) blocks of at most 65535 bytes.
   const blocks = Math.ceil(raw.length / 65535);
   const z = new Uint8Array(2 + raw.length + blocks * 5 + 4);
@@ -53,7 +53,7 @@ export function pngUri(width: number, pixels: Uint8Array, height = width): strin
   const ihdr = new Uint8Array(13);
   new DataView(ihdr.buffer).setUint32(0, width);
   new DataView(ihdr.buffer).setUint32(4, height);
-  ihdr.set([8, 2, 0, 0, 0], 8);
+  ihdr.set([8, channels === 4 ? 6 : 2, 0, 0, 0], 8);
   const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", z), chunk("IEND", new Uint8Array(0))];
   const bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   parts.reduce((at, p) => (bytes.set(p, at), at + p.length), 0);

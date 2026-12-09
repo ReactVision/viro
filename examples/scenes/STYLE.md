@@ -4,6 +4,7 @@ Every template and sample in this folder follows this, so a builder who copies t
 
 ### Card
 - Always the kit's `<ViroUICard position={...}>` with its labels and pills as children: `ViroUI.roundedRect(w, h, 0.06)` in the kit's `viroUICard` (`ViroUI.flat("#1C1E21")`), opaque, no border.
+- `lit` makes it a 3 cm slab in PBR #1C1E21 (roughness 0.8, metalness 0) that takes the rig's light and casts its shadows, with a soft shadow under it. Use it where the card is the scene's main object (a menu, a product card); with no lights it renders black.
 - Leave `height` out: the card stacks its children top to bottom, `ViroUI.GAP` (0.04) apart inside `ViroUI.PAD`, and grows to fit them. `ViroUIRow` puts parts side by side; a `ViroUIText`, `ViroUIProgressBar`, `ViroUISlider`, `ViroUIColumn` or `ViroUIPanel` with no `width` shares the row's space left, and so does a `ViroUIButton` in a row of several (`justify="between"`, the default). `ViroUIColumn` stacks parts with no background. A part the kit cannot measure (a scene's own component, a bare Viro element) goes in `<ViroUISlot width height>`. Every card here is built this way, hud-panel first. A `ViroUIRow` centres parts of different heights; `align="top"` or `"bottom"` lines them up at an edge instead. `ViroUI.measure(<ViroUICard>...</ViroUICard>)` gives a stacked card's size, for whatever must match it (gaze-dwell's highlight ring and gaze targets).
 - Each kit part checks itself against its card and logs a `[Viro kit]` warning when it sticks out; `test:examples` fails on one. A `height` turns the stack off and each child is placed by hand with `x` and `y`: none does that any more.
 - Width is always **1.1 m**, drawn for a reader about **2.2 m** away. `ViroUI.PAD = 0.07`, `ViroUI.TEXT_W = ViroUI.CARD_W - 2 * ViroUI.PAD = 0.96`.
@@ -50,7 +51,7 @@ Every template and sample in this folder follows this, so a builder who copies t
 - Round ring or disc (a placement ring, a reticle): `<ViroPolygon {...ViroUI.ring(outer, inner)} />`, or `vertices={ViroUI.circle(r)}`.
 
 ### Layering
-- The kit's `ViroUI.ORDER`: card, highlight, text, then popup and popupText for an open dropdown. Never literal numbers.
+- The kit's `ViroUI.ORDER`: shadow (a lit card's), card, highlight, text, then popup and popupText for an open dropdown. Never literal numbers.
 - Every card piece, text, receiver, invisible floor and pad, particle and video sets `shadowCastingBitMask={0}` on the element itself. World objects set no bitmask.
 
 ### Type

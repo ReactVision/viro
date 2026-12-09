@@ -512,6 +512,48 @@ import {
   ViroSynthTone,
   ViroSynthWaveform,
 } from "./components/Utilities/ViroSynth";
+import {
+  ViroUIRow,
+  ViroUISlot,
+  ViroUIColumn,
+  ViroUIText,
+  ViroUITitle,
+  ViroUIPressable,
+  ViroUIButton,
+  ViroUICard,
+  ViroUIPanel,
+  ViroUIImage,
+  ViroUIIcon,
+  ViroUIIconButton,
+  ViroUIToggle,
+  ViroUIProgressBar,
+  ViroUISlider,
+  ViroUIDropdown,
+  ViroUILightRig,
+  ViroUI,
+} from "./components/UI";
+import type {
+  ViroUIIconName,
+  ViroUIButtonProps,
+  ViroUICardProps,
+  ViroUIColumnProps,
+  ViroUIDropdownProps,
+  ViroUIIconProps,
+  ViroUIIconButtonProps,
+  ViroUIImageProps,
+  ViroUILightRigProps,
+  ViroUIPanelProps,
+  ViroUIPressableProps,
+  ViroUIProgressBarProps,
+  ViroUIRowProps,
+  ViroUISliderProps,
+  ViroUISlotProps,
+  ViroUITextProps,
+  ViroUITitleProps,
+  ViroUIToggleProps,
+  ViroUISurfaceName,
+  ViroUITone,
+} from "./components/UI";
 import { AppRegistry } from "react-native";
 
 // Auto-register the Quest VR entry point. VRActivity launches this component
@@ -663,6 +705,25 @@ export {
   // Streaming audio
   StreamingAudioManager,
   ViroSynth,
+  // UI kit
+  ViroUIRow,
+  ViroUISlot,
+  ViroUIColumn,
+  ViroUIText,
+  ViroUITitle,
+  ViroUIPressable,
+  ViroUIButton,
+  ViroUICard,
+  ViroUIPanel,
+  ViroUIImage,
+  ViroUIIcon,
+  ViroUIIconButton,
+  ViroUIToggle,
+  ViroUIProgressBar,
+  ViroUISlider,
+  ViroUIDropdown,
+  ViroUILightRig,
+  ViroUI,
   // Utilities
   hasOpenXRSupport,
   isQuest,
@@ -821,6 +882,28 @@ export type {
 };
 export type { ViroSoundOneShotOptions, ViroSpatialSoundOneShotOptions };
 export type { ViroSynthPreset, ViroSynthTone, ViroSynthWaveform };
+export type {
+  ViroUIIconName,
+  ViroUIButtonProps,
+  ViroUICardProps,
+  ViroUIColumnProps,
+  ViroUIDropdownProps,
+  ViroUIIconProps,
+  ViroUIIconButtonProps,
+  ViroUIImageProps,
+  ViroUILightRigProps,
+  ViroUIPanelProps,
+  ViroUIPressableProps,
+  ViroUIProgressBarProps,
+  ViroUIRowProps,
+  ViroUISliderProps,
+  ViroUISlotProps,
+  ViroUITextProps,
+  ViroUITitleProps,
+  ViroUIToggleProps,
+  ViroUISurfaceName,
+  ViroUITone,
+};
 export type {
   ImmersiveSpaceStyle,
   ViroInputTuning,

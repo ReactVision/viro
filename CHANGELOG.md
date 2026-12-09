@@ -18,6 +18,10 @@
 - **Types: `Viro2DPoint`, `Viro3DPoint`, `ViroRotation`, `ViroScale` and `ViroUVCoordinate` are exported** from the package root, so app code can type its own vertex and transform helpers.
 - **iOS and Android: `vec2` shader uniforms.** They were set on the web only and ignored natively. They work in `materialUniforms`, in `updateShaderUniform`, in the node shorthand (`[x, y]`) and on `shaderOverrides` copies. Android needs the `viro_renderer-release.aar` built with virocore's new `Material.setShaderUniform(String, float, float)`.
 - **Types: `transparencyMode` (`"AOne" | "RGBZero"`) and `shaderUniforms` on a `ViroMaterial`.** Both native bridges already read them; `shaderUniforms` is another name for `materialUniforms`.
+- **UI kit: cards, text, buttons and controls for scenes.** `ViroUICard`, `ViroUIPanel`, `ViroUIRow`, `ViroUIColumn`, `ViroUISlot`, `ViroUITitle`, `ViroUIText`, `ViroUIButton`, `ViroUIIconButton`, `ViroUIIcon`, `ViroUIImage`, `ViroUIToggle`, `ViroUISlider`, `ViroUIDropdown`, `ViroUIProgressBar`, `ViroUIPressable` and `ViroUILightRig`, built from viro's own components, so they draw the same on every platform. The `ViroUI` object holds the kit's sizes, `THEME`, draw `ORDER` and material helpers: `roundedRect`, `flat`, `pbr`, `surface(name)` (21 PBR surfaces such as oak, marble and silver, whose colour, normal and roughness maps are drawn in code, so a scene needs no texture files) and `sky()` (a 360 sky for `Viro360Image`).
+  - A `ViroUICard` or `ViroUIPanel` with no `height` stacks its children and grows to fit them; a part that sticks out of its card logs a `[Viro kit]` warning.
+  - Importing the package registers the kit's materials and animations, all named `viroUI*`.
+  - Types: a `<Component>Props` type for each component (`ViroUICardProps`, `ViroUIButtonProps`, ...), `ViroUITone`, `ViroUIIconName`, `ViroUISurfaceName`.
 
 ### Changed
 

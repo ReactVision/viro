@@ -69,8 +69,6 @@ public:
      */
     void setEventDelegate(std::shared_ptr<VROEventDelegate> delegate){
         _eventDelegate = delegate;
-        _warnedNoClickDelegate = false;
-        _warnedClickDisabled = false;
     }
 
     virtual void onHover(int source, std::shared_ptr<VRONode> node, bool isHovering, std::vector<float> position) {
@@ -87,23 +85,13 @@ public:
         
         std::shared_ptr<VROEventDelegate> delegate = getDelegate();
         if (delegate == nullptr) {
+            // A scene without a ViroController is the normal case: nothing to report.
             pinput("presenter onClick source=%d state=%d dropped: no controller delegate", source, (int) clickState);
-            if (!_warnedNoClickDelegate) {
-                _warnedNoClickDelegate = true;
-                pinfo("A controller click (source %d) arrived with no controller event delegate set: "
-                      "no ViroController hears clicks", source);
-            }
             return;
         }
         if (!delegate->isEventEnabled(VROEventDelegate::EventAction::OnClick)) {
             pinput("presenter onClick source=%d state=%d dropped: OnClick is not enabled on the controller delegate",
                    source, (int) clickState);
-            if (!_warnedClickDisabled) {
-                _warnedClickDisabled = true;
-                pinfo("A controller click (source %d) arrived but clicks are not enabled on the "
-                      "controller event delegate: no ViroController with onClick or onClickState "
-                      "hears clicks", source);
-            }
             return;
         }
         pinput("presenter onClick source=%d state=%d -> controller delegate", source, (int) clickState);
@@ -275,9 +263,6 @@ protected:
 private:
 
     std::shared_ptr<VROEventDelegate> _eventDelegate;
-    // Each logged once per delegate set: a scene without a ViroController is normal.
-    bool _warnedNoClickDelegate = false;
-    bool _warnedClickDisabled = false;
 
     std::shared_ptr<VROReticle> _reticle;
     bool _reticleInitialPositionSet;

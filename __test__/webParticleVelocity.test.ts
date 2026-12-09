@@ -125,6 +125,11 @@ describe("particleBursts", () => {
         "burst",
       ]),
     ).toEqual([]);
-    expect(particleBursts({ time: 0, min: 1, max: 1 })).toEqual([]);
+  });
+
+  test("takes one burst on its own as an array of one", () => {
+    expect(particleBursts({ time: 0, min: 1, max: 1 })).toEqual(particleBursts([{ time: 0, min: 1, max: 1 }]));
+    expect(particleBursts({ time: 0, min: 1, max: 1 })).toHaveLength(1);
+    expect(particleBursts(null)).toEqual([]);
   });
 });

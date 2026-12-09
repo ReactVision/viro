@@ -199,6 +199,14 @@ public:
      Set the background to a textured sphere.
      */
     void setBackgroundSphere(std::shared_ptr<VROTexture> textureSphere);
+
+    /*
+     For a background on the scene's root portal: draws it just behind the background of
+     every portal in the scene. Portals draw before their parent, and at the same depth the
+     root's background, drawn last, covered a portal's sky seen through its doorway. Call
+     after setting the background; a camera feed at the far plane stays behind both.
+     */
+    void useRootBackgroundDepth();
     
     /*
      Set the background to an arbitrary geometry. All this guarantees is that

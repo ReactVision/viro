@@ -1,11 +1,14 @@
 import React from "react";
 import { ViroNode } from "../../ViroNode";
 import { ViroPolygon } from "../../ViroPolygon";
-import { ICONS, pieceVertices, type ViroUIIconName } from "../internal/icons";
+import { ICONS, pieceHoles, pieceVertices, type ViroUIIconName } from "../internal/icons";
 import { useFits } from "../internal/layout";
 import { ORDER } from "../ViroUIConstants";
 
-const INK = { primary: "viroUIInk", secondary: "viroUIInkDim", disabled: "viroUIInkOff", accent: "viroUIButton" };
+const INK = {
+  primary: "viroUIInk", secondary: "viroUIInkDim", disabled: "viroUIInkOff", accent: "viroUIButton",
+  success: "viroUISuccessLit", warning: "viroUIWarningLit", danger: "viroUIDangerLit",
+};
 
 export type ViroUIIconProps = {
   name: ViroUIIconName; x?: number; y?: number; size?: number; tone?: keyof typeof INK; order?: number;
@@ -17,7 +20,7 @@ export function ViroUIIcon({ name, x = 0, y = 0, size = 0.06, tone = "primary", 
   return (
     <ViroNode position={[x, y, 0.004]}>
       {ICONS[name].map((piece, i) => (
-        <ViroPolygon highAccuracyEvents key={i} vertices={pieceVertices(piece, size)} holes={[]} materials={[INK[tone]]} renderingOrder={order} shadowCastingBitMask={0} />
+        <ViroPolygon highAccuracyEvents key={i} vertices={pieceVertices(piece, size)} holes={pieceHoles(piece, size)} materials={[INK[tone]]} renderingOrder={order} shadowCastingBitMask={0} />
       ))}
     </ViroNode>
   );

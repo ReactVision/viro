@@ -15,6 +15,7 @@ import {
   ViroPolygon,
   ViroQuad,
   ViroSynth,
+  ViroUI,
   ViroUIButton,
   ViroUICard,
   ViroUIColumn,
@@ -25,7 +26,7 @@ import {
 } from "@reactvision/react-viro";
 
 ViroMaterials.createMaterials({
-  reticleRing: { lightingModel: "PBR" as const, diffuseColor: "#3D8BFF", roughness: 0.4, metalness: 0.1, cullMode: "None" as const },
+  reticleRing: { ...ViroUI.lit("#3D8BFF"), cullMode: "None" as const },
 });
 
 const circle = (radius: number): [number, number][] =>

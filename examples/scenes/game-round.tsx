@@ -25,7 +25,7 @@ import {
   ViroUITitle,
 } from "@reactvision/react-viro";
 
-const orb = (diffuseColor: string) => ({ lightingModel: "PBR" as const, diffuseColor, roughness: 0.25, metalness: 0.1 });
+const orb = (diffuseColor: string) => ViroUI.lit(diffuseColor, 0.25);
 ViroMaterials.createMaterials({
   roundOrbA: orb("#2DD4FF"),
   roundOrbB: orb("#FF5CA8"),

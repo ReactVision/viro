@@ -28,7 +28,7 @@ import {
 } from "@reactvision/react-viro";
 
 ViroMaterials.createMaterials({
-  measureLine: { lightingModel: "PBR", diffuseColor: "#3D8BFF", roughness: 0.4, metalness: 0.1 },
+  measureLine: ViroUI.lit("#3D8BFF"),
   measurePin: ViroUI.surface("gold"),
 });
 

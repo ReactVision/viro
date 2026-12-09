@@ -21,7 +21,7 @@ import {
 
 ViroMaterials.createMaterials({
   placedPlinth: ViroUI.surface("marble"),
-  placedOrb: { lightingModel: "PBR", diffuseColor: "#FF7043", roughness: 0.25, metalness: 0.1 },
+  placedOrb: ViroUI.lit("#FF7043", 0.25),
 });
 
 /** A prompt card: what to do, in bold, over why, in grey. */

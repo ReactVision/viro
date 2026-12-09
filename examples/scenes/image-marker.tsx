@@ -26,7 +26,7 @@ import {
 } from "@reactvision/react-viro";
 
 ViroMaterials.createMaterials({
-  imgFrame: { lightingModel: "PBR", diffuseColor: "#3D8BFF", roughness: 0.4, metalness: 0.1, cullMode: "None" },
+  imgFrame: { ...ViroUI.lit("#3D8BFF"), cullMode: "None" },
 });
 
 ViroAnimations.registerAnimations({

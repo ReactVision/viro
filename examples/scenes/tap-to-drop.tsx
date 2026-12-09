@@ -14,6 +14,7 @@ import {
   ViroQuad,
   ViroSphere,
   ViroSynth,
+  ViroUI,
   ViroUIButton,
   ViroUICard,
   ViroUIColumn,
@@ -24,11 +25,9 @@ import {
 } from "@reactvision/react-viro";
 
 ViroMaterials.createMaterials({
-  // Draws nothing but still stops what falls on it.
-  dropFloor: { lightingModel: "Constant", diffuseColor: "#000000", colorWriteMask: ["None"], writesToDepthBuffer: false },
-  dropBallA: { lightingModel: "PBR", diffuseColor: "#E53935", roughness: 0.3, metalness: 0.1 },
-  dropBallB: { lightingModel: "PBR", diffuseColor: "#FDD835", roughness: 0.3, metalness: 0.1 },
-  dropBallC: { lightingModel: "PBR", diffuseColor: "#1E88E5", roughness: 0.3, metalness: 0.1 },
+  dropBallA: ViroUI.lit("#E53935", 0.3),
+  dropBallB: ViroUI.lit("#FDD835", 0.3),
+  dropBallC: ViroUI.lit("#1E88E5", 0.3),
 });
 
 const BALLS = ["dropBallA", "dropBallB", "dropBallC"];
@@ -74,7 +73,8 @@ export default function TapToDropTemplate() {
       {floor && (
         <ViroARPlane key={floor} anchorId={floor}>
           {/* A Static floor 5 cm thick with its top at the plane, sized by width, height and length, not scale. */}
-          <ViroBox position={[0, -0.025, 0]} width={6} height={0.05} length={6} materials={["dropFloor"]}
+          {/* Draws nothing but still stops what falls on it. */}
+          <ViroBox position={[0, -0.025, 0]} width={6} height={0.05} length={6} materials={["viroUIHit"]}
             physicsBody={{ type: "Static", restitution: 0.5 }} shadowCastingBitMask={0} />
           {/* Takes the taps and shows the balls' shadows on the real floor. */}
           <ViroQuad rotation={[-90, 0, 0]} position={[0, 0.001, 0]} width={6} height={6} arShadowReceiver shadowCastingBitMask={0} onClick={drop} />

@@ -20,8 +20,6 @@ import {
 } from "@reactvision/react-viro";
 
 ViroMaterials.createMaterials({
-  // Draws nothing but still stops what falls on it.
-  grabFloor: { lightingModel: "Constant", diffuseColor: "#000000", colorWriteMask: ["None"], writesToDepthBuffer: false },
   grabTable: ViroUI.surface("oak"),
   grabBlock0: ViroUI.surface("cardboard"),
   grabBlock1: ViroUI.surface("dark-wood"),
@@ -68,7 +66,8 @@ export default function GrabAndThrowSample() {
       </ViroUICard>
       {/* The floor is at y = -1 in AR. To stand it on a detected surface, place this node the way placed-content does. */}
       {/* Static bodies get real thickness, set by width, height and length, never by scale. */}
-      <ViroBox position={[0, FLOOR_Y - 0.025, TABLE.z]} width={6} height={0.05} length={6} materials={["grabFloor"]}
+      {/* Draws nothing but still stops what falls on it. */}
+      <ViroBox position={[0, FLOOR_Y - 0.025, TABLE.z]} width={6} height={0.05} length={6} materials={["viroUIHit"]}
         physicsBody={{ type: "Static", restitution: 0.3, friction: 0.8 }} shadowCastingBitMask={0} />
       <ViroQuad rotation={[-90, 0, 0]} position={[0, FLOOR_Y + 0.001, TABLE.z]} width={6} height={6} arShadowReceiver shadowCastingBitMask={0} />
       <ViroBox position={[TABLE.x, FLOOR_Y + TABLE.h / 2, TABLE.z]} width={TABLE.w} height={TABLE.h} length={TABLE.d} materials={["grabTable"]}

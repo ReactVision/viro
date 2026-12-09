@@ -29,7 +29,7 @@ import {
 // specular_color is zero unless a body sets it, so each body sets its own and shininess then shapes a visible highlight.
 const surface = (body: string, shininess: number) => ({ lightingModel: "Blinn" as const, diffuseColor: "#FFFFFF", shininess, shaderModifiers: { surface: { body } } });
 ViroMaterials.createMaterials({
-  smPlinth: { lightingModel: "PBR", diffuseColor: "#ECEFF1", roughness: 0.6, metalness: 0 },
+  smPlinth: ViroUI.lit("#ECEFF1", 0.6, 0),
   smWood: surface(`
     highp vec2 p = _surface.diffuse_texcoord;
     highp float rings = 0.5 + 0.5 * sin((p.x * 9.0 + 0.6 * sin(p.y * 6.0 + p.x * 4.0)) * 6.2832);

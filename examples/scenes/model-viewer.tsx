@@ -25,7 +25,7 @@ import {
 } from "@reactvision/react-viro";
 
 ViroMaterials.createMaterials({
-  mvDimension: { lightingModel: "PBR", diffuseColor: "#3D8BFF", roughness: 0.4, metalness: 0.1 },
+  mvDimension: ViroUI.lit("#3D8BFF"),
   mvPlinth: ViroUI.surface("marble"),
 });
 

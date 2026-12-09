@@ -27,7 +27,7 @@ import {
   ViroUITitle,
 } from "@reactvision/react-viro";
 
-const ink = (diffuseColor: string) => ({ lightingModel: "PBR" as const, diffuseColor, roughness: 0.35, metalness: 0.1 });
+const ink = (diffuseColor: string) => ViroUI.lit(diffuseColor, 0.35);
 const COLOURS = [
   { name: "Red", hex: "#E5484D", lit: "#F27A7E" },
   { name: "Green", hex: "#1F9D55", lit: "#3DBE78" },
@@ -36,8 +36,6 @@ const COLOURS = [
 
 ViroMaterials.createMaterials({
   paintRing: ViroUI.flat("#FFFFFF"),
-  // Draws nothing, but a drag that starts on it is still reported.
-  paintPad: { lightingModel: "Constant", diffuseColor: "#000000", colorWriteMask: ["None"], writesToDepthBuffer: false },
   paintShelf: ViroUI.surface("oak"),
   ...Object.fromEntries(COLOURS.map((c, i) => [`paintSwatch${i}`, ViroUI.flat(c.hex)])),
   ...Object.fromEntries(COLOURS.map((c, i) => [`paintSwatchLit${i}`, ViroUI.flat(c.lit)])),
@@ -135,7 +133,8 @@ export default function AirPaintSample() {
       <ViroBox position={[0, -0.795, -1.5]} width={ViroUI.CARD_W * CARD_SCALE} height={0.41} length={0.2} materials={["paintShelf"]} />
       <ViroQuad rotation={[-90, 0, 0]} position={[0, -1, -1.8]} width={3} height={3} arShadowReceiver shadowCastingBitMask={0} />
 
-      <ViroQuad key={pad} position={[PAD_AT[0], PAD_AT[1], PAD_Z]} width={5} height={PAD_HEIGHT} materials={["paintPad"]} shadowCastingBitMask={0}
+      {/* Draws nothing, but a drag that starts on it is still reported. */}
+      <ViroQuad key={pad} position={[PAD_AT[0], PAD_AT[1], PAD_Z]} width={5} height={PAD_HEIGHT} materials={["viroUIHit"]} shadowCastingBitMask={0}
         dragType="FixedToPlane" dragPlane={{ planePoint: [0, 0, PAD_Z], planeNormal: [0, 0, 1], maxDistance: 5 }}
         onDrag={draw} onClickState={padState} />
       {strokes.map((s) => (

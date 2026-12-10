@@ -970,10 +970,14 @@ public class VRTNode extends VRTComponent {
         if (isTornDown()) {
             return;
         }
+        // Materials first: each call is a separate renderer task, and a geometry attached before its materials
+        // draws a frame with the default white material (a polygon rebuilt at every step of a resize flashes).
+        if (mMaterials != null) {
+            geometry.copyAndSetMaterials(mMaterials);
+        }
         mNodeJni.setGeometry(geometry);
         if (mMaterials != null) {
             setMaterials(mMaterials);
-            geometry.copyAndSetMaterials(mMaterials);
             mGeometryHoldsMaterialsProp = true;
         }
         reapplyNodeShaderProps();

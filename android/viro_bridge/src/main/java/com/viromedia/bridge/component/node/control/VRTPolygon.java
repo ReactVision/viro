@@ -52,12 +52,16 @@ public class VRTPolygon extends VRTControl {
         mGeometryNeedsUpdate = true;
     }
 
+    // A rebuilt polygon draws one frame with the default white material before its materials land, so the
+    // same shape sent again (any re-render can resend it) must not rebuild it.
     public void setVertices(List<Vector> coords) {
+        if (coords.equals(mVertices)) return;
         mVertices = coords;
         mGeometryNeedsUpdate = true;
     }
 
     public void setHoles(List<List<Vector>> holes) {
+        if (holes.equals(mHoles)) return;
         mHoles = holes;
         mGeometryNeedsUpdate = true;
     }
@@ -82,6 +86,7 @@ public class VRTPolygon extends VRTControl {
             mNativePolygon = new Polygon(mVertices, mHoles, mU0, mV0, mU1, mV1);
             setGeometry(mNativePolygon);
         }
+        mGeometryNeedsUpdate = false;
 
         applyMaterials();
     }

@@ -141,7 +141,8 @@ type Props = ViewProps & {
   /**
    * Draw the user's hands as a white outline over virtual content in Meta Quest passthrough, as Horizon OS does over
    * its panels, so a hand behind a card still shows. Only draws while `passthroughEnabled` and `handTrackingEnabled`
-   * are both on. Independent of `handOcclusion`, using the same hand geometry. Quest only. Defaults to false.
+   * are both on. Independent of `handOcclusion`, using the same hand geometry. Quest only. Defaults to false. To
+   * toggle it while the scene is running, call `VRModuleOpenXR.setHandOutline(viewTag, enabled)`.
    */
   handOutline?: boolean;
 

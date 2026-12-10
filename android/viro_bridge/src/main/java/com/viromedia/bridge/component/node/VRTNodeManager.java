@@ -268,6 +268,7 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
     @ReactProp(name = "materials")
     public void setMaterials(T view, @Nullable ReadableArray materials) {
         safelyApplyProp(view, "materials", v -> {
+            v.cancelAwaitedMaterial();
             // get material manager
             MaterialManager materialManager = getContext().getNativeModule(MaterialManager.class);
 
@@ -288,7 +289,13 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
                     }
 
                     if (nativeMaterial == null) {
-                        throw new IllegalArgumentException("Material [" + materials.getString(i) + "] not found. Did you create it?");
+                        // createMaterials runs on another thread and may not have reached this
+                        // material yet.
+                        String missing = materials.getString(i);
+                        v.retryWhenMaterialRegisters(missing, () -> setMaterials(view, materials));
+                        ViroLog.warn(TAG, "Material [" + missing + "] is not registered yet. The node takes it"
+                                + " once createMaterials registers it; if it never does, check the name.");
+                        return;
                     }
 
                     nativeMaterials.add(nativeMaterial);

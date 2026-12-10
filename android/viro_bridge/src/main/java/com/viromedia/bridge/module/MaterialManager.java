@@ -35,6 +35,7 @@ import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.ReadableMapKeySetIterator;
 import com.facebook.react.bridge.ReadableType;
+import com.facebook.react.bridge.UiThreadUtil;
 import com.facebook.react.module.annotations.ReactModule;
 import com.viro.core.VideoTexture;
 import com.viro.core.internal.Image;
@@ -65,17 +66,19 @@ public class MaterialManager extends ReactContextBaseJavaModule {
      is caused by a React Native bug, if/when they fix it, we need to revert the maps back to instance
      variables.
      */
+    // Props read this map on the UI thread while setJSMaterials writes it on the native modules
+    // thread, so every access holds this module's lock.
     private static Map<String, MaterialWrapper> sMaterialsMap;
     private static Map<String, Image> sImageMap;
     private static Map<String, WeakReference<MaterialChangeListener>> sMaterialChangeListeners;
-    public void clearMaterials() {
+    public synchronized void clearMaterials() {
         sMaterialsMap = new HashMap<>();
         sImageMap = new HashMap<>();
         sMaterialChangeListeners = new HashMap<>();
     }
 
     private final ReactApplicationContext mContext;
-    private boolean mShouldReload = false;
+    private volatile boolean mShouldReload = false;
 
     public MaterialManager(ReactApplicationContext reactContext) {
         super(reactContext);
@@ -96,7 +99,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         return "VRTMaterialManager";
     }
 
-    public Material getMaterial(String name) {
+    public synchronized Material getMaterial(String name) {
         reloadMaterials();
         if (sMaterialsMap.containsKey(name)) {
             return sMaterialsMap.get(name).getNativeMaterial();
@@ -104,7 +107,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         return null;
     }
 
-    public MaterialWrapper getMaterialWrapper(String name) {
+    public synchronized MaterialWrapper getMaterialWrapper(String name) {
         reloadMaterials();
         if (sMaterialsMap.containsKey(name)) {
             return sMaterialsMap.get(name);
@@ -112,7 +115,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         return null;
     }
 
-    public boolean isVideoMaterial(String name) {
+    public synchronized boolean isVideoMaterial(String name) {
         if (sMaterialsMap.containsKey(name)) {
             if (sMaterialsMap.get(name).hasVideoTextures()) {
                 return true;
@@ -132,7 +135,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
     /**
      * This function goes through every material and reloads the material
      */
-    public void reloadMaterials() {
+    public synchronized void reloadMaterials() {
         if (mShouldReload) {
             for (String key : sMaterialsMap.keySet()) {
                 MaterialWrapper material = sMaterialsMap.get(key);
@@ -152,7 +155,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
-    public void deleteMaterials(ReadableArray materials) {
+    public synchronized void deleteMaterials(ReadableArray materials) {
         for (int i = 0; i < materials.size(); i++) {
             String materialName = materials.getString(i);
             if (sMaterialsMap.containsKey(materialName)) {
@@ -255,7 +258,12 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             String key = iter.nextKey();
             ReadableMap material = newMaterials.getMap(key);
             MaterialWrapper materialWrapper = createMaterial(key, material);
-            sMaterialsMap.put(key, materialWrapper);
+            synchronized (this) {
+                sMaterialsMap.put(key, materialWrapper);
+            }
+            // A node can mount before this method reaches its material; it takes the material now.
+            UiThreadUtil.runOnUiThread(() ->
+                    com.viromedia.bridge.component.node.VRTNode.onMaterialRegistered(key));
         }
     }
 

@@ -353,6 +353,12 @@ public class VRTNode extends VRTComponent {
     // Track all nodes using each material (for direct material updates, not shader overrides)
     private static java.util.Map<String, java.util.Set<WeakReference<VRTNode>>> sMaterialUsageRegistry =
         new java.util.concurrent.ConcurrentHashMap<>();
+    // Nodes whose materials prop named a material that was not registered yet, by that name.
+    // UI thread only.
+    private static final java.util.Map<String, java.util.Set<WeakReference<VRTNode>>> sNodesAwaitingMaterial =
+        new java.util.HashMap<>();
+    private String mAwaitedMaterialName;
+    private Runnable mAwaitedMaterialRetry;
     protected EventDelegate mEventDelegateJni;
     private ComponentEventDelegate mComponentEventDelegate;
     private NodeTransformDelegate mTransformDelegate;
@@ -478,6 +484,8 @@ public class VRTNode extends VRTComponent {
                 mEventDelegateJni = null;
             }
             
+            cancelAwaitedMaterial();
+
             // Clean up materials — registry must be cleaned BEFORE clearing mMaterials
             if (mMaterials != null) {
                 for (Material mat : mMaterials) {
@@ -1110,6 +1118,50 @@ public class VRTNode extends VRTComponent {
             mNodeJni.getGeometry().copyAndSetMaterials(mMaterials);
             mGeometryHoldsMaterialsProp = true;
             reapplyNodeShaderProps();
+        }
+    }
+
+    /**
+     * Runs `retry` on the UI thread once a material with this name is registered.
+     */
+    public void retryWhenMaterialRegisters(String materialName, Runnable retry) {
+        cancelAwaitedMaterial();
+        mAwaitedMaterialName = materialName;
+        mAwaitedMaterialRetry = retry;
+        sNodesAwaitingMaterial
+            .computeIfAbsent(materialName, k -> new java.util.HashSet<>())
+            .add(new WeakReference<>(this));
+    }
+
+    public void cancelAwaitedMaterial() {
+        if (mAwaitedMaterialName == null) {
+            return;
+        }
+        java.util.Set<WeakReference<VRTNode>> nodes = sNodesAwaitingMaterial.get(mAwaitedMaterialName);
+        if (nodes != null) {
+            nodes.removeIf(ref -> ref.get() == this || ref.get() == null);
+            if (nodes.isEmpty()) {
+                sNodesAwaitingMaterial.remove(mAwaitedMaterialName);
+            }
+        }
+        mAwaitedMaterialName = null;
+        mAwaitedMaterialRetry = null;
+    }
+
+    public static void onMaterialRegistered(String materialName) {
+        java.util.Set<WeakReference<VRTNode>> nodes = sNodesAwaitingMaterial.remove(materialName);
+        if (nodes == null) {
+            return;
+        }
+        for (WeakReference<VRTNode> nodeRef : nodes) {
+            VRTNode node = nodeRef.get();
+            if (node == null || node.isTornDown() || node.mAwaitedMaterialRetry == null) {
+                continue;
+            }
+            Runnable retry = node.mAwaitedMaterialRetry;
+            node.mAwaitedMaterialName = null;
+            node.mAwaitedMaterialRetry = null;
+            retry.run();
         }
     }
 

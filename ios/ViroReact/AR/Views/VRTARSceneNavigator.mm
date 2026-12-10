@@ -657,7 +657,7 @@ static NSString * const kRVWatermarkURL =
 
     // Clear bridge reference (was strong, creating cycle)
     if (_bridge) {
-        VRTMaterialManager *materialManager = [_bridge materialManager];
+        VRTMaterialManager *materialManager = [_bridge moduleForClass:[VRTMaterialManager class]];
         [materialManager clearAllMaterials];
         // RCTPerfMonitor (dev) holds a STRONG ref to the AR view (set in initWithBridge via
         // [_bridge.perfMonitor setView:_vroView]). If left set, it keeps VROViewAR alive

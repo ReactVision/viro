@@ -182,6 +182,7 @@ RCT_EXPORT_METHOD(deleteMaterials:(NSArray *)materials) {
         for (NSString *material in materials) {
             // Remove material wrapper (RAII will handle cleanup)
             [_materialDictionary removeObjectForKey:material];
+            [_materials removeObjectForKey:material];
         }
         // Also remove change listeners for deleted materials
         for (NSString *material in materials) {
@@ -900,8 +901,22 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
     }
 }
 
+// clearAllMaterials drops every built material when a navigator goes away, because its textures
+// belong to that navigator's GL context. A lookup after that rebuilds from the JS definition.
+- (MaterialWrapper *)wrapperForName:(NSString *)name {
+    MaterialWrapper *materialWrapper = name ? _materialDictionary[name] : nil;
+    if (materialWrapper == nil && name != nil) {
+        NSDictionary *definition = _materials[name];
+        if (definition != nil) {
+            materialWrapper = [self createMaterial:definition name:name];
+            [_materialDictionary setObject:materialWrapper forKey:name];
+        }
+    }
+    return materialWrapper;
+}
+
 - (std::shared_ptr<VROMaterial>)getMaterialByName:(NSString *)name {
-    MaterialWrapper *materialWrapper = _materialDictionary[name];
+    MaterialWrapper *materialWrapper = [self wrapperForName:name];
     if(materialWrapper != nil){
         return [materialWrapper getMaterial];
     }
@@ -910,7 +925,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 
 - (void)loadVideoTextureForMaterial:(NSString *)materialName driver:(std::shared_ptr<VRODriver>)driver context:(VRORenderContext *)context
 {
-    MaterialWrapper *materialWrapper = _materialDictionary[materialName];
+    MaterialWrapper *materialWrapper = [self wrapperForName:materialName];
     NSDictionary *videoTextureDict = [materialWrapper getVideoTextures];
     if ([videoTextureDict count] == 0) {
         RCTLogWarn(@"No video textures found for material: %@", materialName);
@@ -934,12 +949,12 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 }
 
 - (std::shared_ptr<VROTexture>)videoTextureForMaterialName:(NSString *)name {
-    MaterialWrapper *materialWrapper = _materialDictionary[name];
+    MaterialWrapper *materialWrapper = [self wrapperForName:name];
     return materialWrapper ? [materialWrapper videoTexture] : nullptr;
 }
 
 - (NSDictionary *)getVideoTexturesForMaterialName:(NSString *)name {
-    MaterialWrapper *materialWrapper = _materialDictionary[name];
+    MaterialWrapper *materialWrapper = [self wrapperForName:name];
     if (materialWrapper != nil && ([[materialWrapper getVideoTextures] count] > 0) ){
         return [materialWrapper getVideoTextures];
     }
@@ -948,7 +963,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 
 
 - (BOOL)isVideoMaterial:(NSString *)materialName {
-    MaterialWrapper *materialWrapper = _materialDictionary[materialName];
+    MaterialWrapper *materialWrapper = [self wrapperForName:materialName];
     if(materialWrapper != nil && ([[materialWrapper getVideoTextures] count] > 0) ){
         return YES;
     }

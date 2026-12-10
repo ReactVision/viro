@@ -216,7 +216,7 @@
 
   // Clear all materials and textures from material manager
   if (_bridge) {
-    VRTMaterialManager *materialManager = [_bridge materialManager];
+    VRTMaterialManager *materialManager = [_bridge moduleForClass:[VRTMaterialManager class]];
     if (materialManager) {
       [materialManager clearAllMaterials];
     }

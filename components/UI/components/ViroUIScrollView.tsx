@@ -69,6 +69,7 @@ export function ViroUIScrollView({ x = 0, y = 0, width = TEXT_W, height, gap = G
   // The bar's ends in world space, read when a press starts, as the slider does.
   const top = useRef<ViroNode>(null);
   const bottom = useRef<ViroNode>(null);
+  const swipeNode = useRef<ViroNode>(null);
   const ends = useRef<Promise<[Vec, Vec] | null> | null>(null);
   const down = useRef<Vec | null>(null);
   const [target, setTarget] = useState(0);
@@ -99,8 +100,8 @@ export function ViroUIScrollView({ x = 0, y = 0, width = TEXT_W, height, gap = G
     }
   };
   // A swipe on the rows: their node's ReportOnly drag reports where the pointer has moved and moves nothing.
-  // A press's first report is measured from where the press began, which is not known here, so it only starts the
-  // swipe; a gap of 250 ms between reports means a new press.
+  // Each report is the node's own position plus the pointer's travel since the press, so the first report's travel
+  // is measured from the node; a gap of 250 ms between reports means a new press.
   const swipe = useRef<{ last: Vec | null; at: number; axis: Promise<{ up: Vec; perMetre: number } | null> | null }>({ last: null, at: 0, axis: null });
   const onSwipe = (p: Vec) => {
     if (maxOffset === 0) return;
@@ -117,6 +118,13 @@ export function ViroUIScrollView({ x = 0, y = 0, width = TEXT_W, height, gap = G
           return len > 0 ? { up: [d[0] / len, d[1] / len, d[2] / len] as Vec, perMetre: travel / len } : null;
         })
         .catch(() => null);
+      const first = p;
+      Promise.all([sw.axis, swipeNode.current?.getTransformAsync().catch(() => null)]).then(([a, o]) => {
+        if (!a || !o) return;
+        const d = [first[0] - o.position[0], first[1] - o.position[1], first[2] - o.position[2]];
+        const along = (d[0] * a.up[0] + d[1] * a.up[1] + d[2] * a.up[2]) * a.perMetre;
+        set(Math.min(maxOffset, Math.max(0, latest.current + along)));
+      });
       return;
     }
     const d = [p[0] - sw.last[0], p[1] - sw.last[1], p[2] - sw.last[2]];
@@ -153,7 +161,7 @@ export function ViroUIScrollView({ x = 0, y = 0, width = TEXT_W, height, gap = G
   const thumbY = travel / 2 - (maxOffset > 0 ? (off / maxOffset) * travel : 0);
   return (
     <ViroNode position={[x, y, 0.0005]}>
-      <ViroNode onDrag={onSwipe} dragType="ReportOnly">
+      <ViroNode ref={swipeNode} onDrag={onSwipe} dragType="ReportOnly">
         {/* Behind the rows, so a swipe that starts between two rows scrolls too. */}
         <ViroQuad position={[-BAR_ZONE / 2, 0, 0.0001]} width={contentW} height={height} materials={["viroUIHit"]}
           renderingOrder={(layers ? layers.rows : outer).card} shadowCastingBitMask={0} />

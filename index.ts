@@ -529,6 +529,7 @@ import {
   ViroUIProgressBar,
   ViroUISlider,
   ViroUIDropdown,
+  ViroUIScrollView,
   ViroUILightRig,
   ViroUI,
 } from "./components/UI";
@@ -546,6 +547,7 @@ import type {
   ViroUIPressableProps,
   ViroUIProgressBarProps,
   ViroUIRowProps,
+  ViroUIScrollViewProps,
   ViroUISliderProps,
   ViroUISlotProps,
   ViroUITextProps,
@@ -553,6 +555,11 @@ import type {
   ViroUIToggleProps,
   ViroUISurfaceName,
   ViroUITone,
+  ViroUIPalette,
+  ViroUIThemeName,
+  ViroUIThemeState,
+  ViroUIMaterials,
+  ViroUIMaterialRole,
 } from "./components/UI";
 import { AppRegistry } from "react-native";
 
@@ -722,6 +729,7 @@ export {
   ViroUIProgressBar,
   ViroUISlider,
   ViroUIDropdown,
+  ViroUIScrollView,
   ViroUILightRig,
   ViroUI,
   // Utilities
@@ -896,6 +904,7 @@ export type {
   ViroUIPressableProps,
   ViroUIProgressBarProps,
   ViroUIRowProps,
+  ViroUIScrollViewProps,
   ViroUISliderProps,
   ViroUISlotProps,
   ViroUITextProps,
@@ -903,6 +912,11 @@ export type {
   ViroUIToggleProps,
   ViroUISurfaceName,
   ViroUITone,
+  ViroUIPalette,
+  ViroUIThemeName,
+  ViroUIThemeState,
+  ViroUIMaterials,
+  ViroUIMaterialRole,
 };
 export type {
   ImmersiveSpaceStyle,

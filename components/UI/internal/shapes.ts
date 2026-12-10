@@ -105,3 +105,19 @@ export function circle(radius: number, segments = 48): [number, number][] {
 export function ring(outer: number, inner: number, segments = 48) {
   return { vertices: circle(outer, segments), holes: [circle(inner, segments)] };
 }
+
+/**
+ * An L-shaped band `thickness` wide that follows a rounded corner of `radius`, `offset` outside it, with arms `arm`
+ * long down the right edge and along the top edge. The corner's arc is centred on the origin, so the band hugs the
+ * top-right corner of a roundedRect whose arc centre is moved to the origin; mirror x or y for the other corners.
+ */
+export function cornerBand(radius: number, offset: number, thickness: number, arm: number): [number, number][] {
+  const inner = radius + offset;
+  const outer = inner + thickness;
+  const arc = (r: number, from: number, to: number) =>
+    Array.from({ length: 9 }, (_, i): [number, number] => {
+      const a = ((from + ((to - from) * i) / 8) * Math.PI) / 180;
+      return [r * Math.cos(a), r * Math.sin(a)];
+    });
+  return [[inner, -arm], [outer, -arm], ...arc(outer, 0, 90), [-arm, outer], [-arm, inner], ...arc(inner, 90, 0)];
+}

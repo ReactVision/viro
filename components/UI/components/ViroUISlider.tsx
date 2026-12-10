@@ -2,10 +2,10 @@ import React, { useRef, useState } from "react";
 import { ViroNode } from "../../ViroNode";
 import { ViroPolygon } from "../../ViroPolygon";
 import { ViroQuad } from "../../ViroQuad";
-import { AreaContext, useFits } from "../internal/layout";
+import { AreaContext, useFits, useLayer } from "../internal/layout";
 import { roundedRect, type Vec } from "../internal/shapes";
-import { BUTTON_H, GAP, ORDER, TEXT_W } from "../ViroUIConstants";
-import { THEME } from "../ViroUITheme";
+import { BUTTON_H, GAP, TEXT_W } from "../ViroUIConstants";
+import { useTheme } from "../ViroUITheme";
 import { ViroUIProgressBar } from "./ViroUIProgressBar";
 import { ViroUIText } from "./ViroUIText";
 import { KNOB } from "./ViroUIToggle";
@@ -24,6 +24,8 @@ export type ViroUISliderProps = {
  */
 export function ViroUISlider({ x = 0, y = 0, width = TEXT_W, value, min = 0, max = 1, steps = 10, format, disabled = false, onChange, onChangeEnd }: ViroUISliderProps) {
   const knob = KNOB;
+  const { colors, materials } = useTheme();
+  const layer = useLayer();
   useFits("ViroUISlider", x, y, width + knob, knob);
   const barW = format ? width - VALUE_W - GAP : width;
   const barX = format ? -(VALUE_W + GAP) / 2 : 0;
@@ -82,17 +84,17 @@ export function ViroUISlider({ x = 0, y = 0, width = TEXT_W, value, min = 0, max
         <ViroUIProgressBar x={barX} y={0} width={barW} progress={t} />
         {format && (
           <ViroNode position={[width / 2 + knob / 2 - VALUE_W / 2, 0, 0]}>
-            <ViroUIText text={format(value)} width={VALUE_W} lines={1} color={disabled ? THEME.disabledText : THEME.text} align="right" />
+            <ViroUIText text={format(value)} width={VALUE_W} lines={1} color={disabled ? colors.disabledText : colors.text} align="right" />
           </ViroNode>
         )}
       </AreaContext.Provider>
       <ViroNode ref={left} position={[at(0), 0, 0]} />
       <ViroNode ref={right} position={[at(1), 0, 0]} />
       <ViroPolygon highAccuracyEvents position={[at(t), 0, 0.004]} vertices={roundedRect(knob, knob, knob / 2)} holes={[]}
-        materials={[disabled ? "viroUIInkOff" : "viroUIInk"]} renderingOrder={ORDER.text} shadowCastingBitMask={0} />
+        materials={[disabled ? materials.inkOff : materials.ink]} renderingOrder={layer.text} shadowCastingBitMask={0} />
       {/* A tap goes to what is drawn last, so the target shares the knob's layer and sits nearer than it. */}
       <ViroQuad key={target} position={[barX, 0, 0.008]} width={barW + knob} height={BUTTON_H} materials={["viroUIHit"]} shadowCastingBitMask={0}
-        renderingOrder={ORDER.text} onClickState={press} onDrag={drag} />
+        renderingOrder={layer.text} onClickState={press} onDrag={drag} />
     </ViroNode>
   );
 }

@@ -2,11 +2,11 @@ import React, { useEffect, useState } from "react";
 import { ViroNode } from "../../ViroNode";
 import { ViroPolygon } from "../../ViroPolygon";
 import { type ViroUIIconName } from "../internal/icons";
-import { useFits, warned } from "../internal/layout";
+import { useFits, useLayer, warned } from "../internal/layout";
 import { roundedRect } from "../internal/shapes";
 import { BOLD_W, EM, ems } from "../internal/textMetrics";
-import { BUTTON_H, BUTTON_W, ORDER, TEXT_SCALE } from "../ViroUIConstants";
-import { THEME, TONE, type ViroUITone } from "../ViroUITheme";
+import { BUTTON_H, BUTTON_W, TEXT_SCALE } from "../ViroUIConstants";
+import { TONE, useTheme, type ViroUITone } from "../ViroUITheme";
 import { ViroUIIcon } from "./ViroUIIcon";
 import { ViroUIPressable } from "./ViroUIPressable";
 import { ViroUIText } from "./ViroUIText";
@@ -31,6 +31,8 @@ export type ViroUIButtonProps = {
  */
 export function ViroUIButton({ label, icon, x = 0, y = 0, width, tone = "primary", disabled = false, onPress }: ViroUIButtonProps) {
   const [hover, setHover] = useState(false);
+  const { colors, materials } = useTheme();
+  const layer = useLayer();
   const w = width ?? buttonWidth(label, icon);
   useFits(`ViroUIButton "${label}"`, x, y, w, BUTTON_H);
   useEffect(() => {
@@ -39,14 +41,14 @@ export function ViroUIButton({ label, icon, x = 0, y = 0, width, tone = "primary
     const message = `[Viro kit] ViroUIButton "${label}" needs about ${need.toFixed(2)} m for its label but is ${width} m wide. Leave width out, or shorten the label.`;
     if (!warned.has(message)) { warned.add(message); console.warn(message); }
   }, [label, icon, width]);
-  const ink = disabled ? THEME.disabledText : THEME.text;
+  const ink = disabled ? colors.disabledText : colors.text;
   // The label and icon are centred together; the label's own x and y stay 0 so the scene check can read them.
   const shift = icon ? (BUTTON_ICON + ICON_GAP) / 2 : 0;
   const labelW = w - iconWidth(icon);
   return (
     <ViroUIPressable x={x} y={y} disabled={disabled} onPress={onPress} onHover={setHover}>
       <ViroPolygon highAccuracyEvents vertices={roundedRect(w, BUTTON_H, BUTTON_H / 2)} holes={[]}
-        materials={[disabled ? "viroUIButtonOff" : TONE[tone][hover ? 1 : 0]]} renderingOrder={ORDER.highlight} shadowCastingBitMask={0} />
+        materials={[disabled ? materials.buttonOff : materials[TONE[tone][hover ? 1 : 0]]]} renderingOrder={layer.highlight} shadowCastingBitMask={0} />
       {icon && <ViroUIIcon name={icon} x={shift - Math.min(labelWidth(label), labelW) / 2 - ICON_GAP - BUTTON_ICON / 2} y={0} size={BUTTON_ICON} tone={disabled ? "disabled" : "primary"} />}
       <ViroNode position={[shift, 0, 0]}>
         <ViroUIText text={label} width={labelW} y={0} lines={1} color={ink} bold align="center" />

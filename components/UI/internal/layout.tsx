@@ -1,11 +1,17 @@
 import React, { createContext, useContext, useEffect } from "react";
 import { ViroNode } from "../../ViroNode";
+import { ORDER } from "../ViroUIConstants";
 
 // The area a part may fill, inside its card's or panel's padding, in the part's own coordinates, and the
 // card's own top and bottom edges in the same coordinates.
 type Area = { left: number; right: number; bottom: number; top: number; owner: string; pad: number; cardTop: number; cardBottom: number };
 export const AreaContext = createContext<Area | null>(null);
 export const warned = new Set<string>();
+
+/** The draw order a part's faces and text take: a card's, a scroll view's rows' or an open dropdown's. */
+export type Layer = { card: number; highlight: number; text: number };
+export const LayerContext = createContext<Layer>({ card: ORDER.card, highlight: ORDER.highlight, text: ORDER.text });
+export const useLayer = () => useContext(LayerContext);
 
 // A text box is usually wider than its letters, so text is let reach the edge sideways.
 export function useFits(name: string, x: number, y: number, w: number, h: number, text = false) {

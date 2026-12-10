@@ -1,7 +1,7 @@
 import React from "react";
 import { Place } from "../internal/layout";
 import { TEXT_SCALE, TEXT_W } from "../ViroUIConstants";
-import { THEME } from "../ViroUITheme";
+import { useTheme } from "../ViroUITheme";
 import { textHeight, type TextProps, ViroUIText } from "./ViroUIText";
 
 const TITLE_SIZE = 60;
@@ -12,10 +12,11 @@ export type ViroUITitleProps = {
 
 /** A card's title: 60, bold, white. */
 export function ViroUITitle({ text, x = 0, y = 0, width = TEXT_W, lines, align = "left" }: ViroUITitleProps) {
+  const { colors } = useTheme();
   // Placed by its node, not by Text's x and y, so the scene check can read where its text is.
   return (
     <Place x={x} y={y}>
-      <ViroUIText text={text} width={width} lines={lines} fontSize={TITLE_SIZE} color={THEME.text} bold align={align} />
+      <ViroUIText text={text} width={width} lines={lines} fontSize={TITLE_SIZE} color={colors.text} bold align={align} />
     </Place>
   );
 }

@@ -1,7 +1,7 @@
 import React from "react";
 import { ViroImage } from "../../ViroImage";
 import { useFits } from "../internal/layout";
-import { ORDER } from "../ViroUIConstants";
+import { useLayer } from "../internal/layout";
 
 export type ViroUIImageProps = { source: any; x?: number; y?: number; width: number; height: number };
 
@@ -9,7 +9,7 @@ export type ViroUIImageProps = { source: any; x?: number; y?: number; width: num
 export function ViroUIImage({ source, x = 0, y = 0, width, height }: ViroUIImageProps) {
   useFits("ViroUIImage", x, y, width, height);
   return (
-    <ViroImage source={source} position={[x, y, 0.002]} width={width} height={height} renderingOrder={ORDER.highlight} shadowCastingBitMask={0} />
+    <ViroImage source={source} position={[x, y, 0.002]} width={width} height={height} renderingOrder={useLayer().highlight} shadowCastingBitMask={0} />
   );
 }
 Object.assign(ViroUIImage, { size: (p: { width: number; height: number }) => [p.width, p.height] });

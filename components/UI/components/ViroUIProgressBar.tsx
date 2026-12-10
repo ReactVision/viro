@@ -1,11 +1,12 @@
 import React from "react";
 import { ViroNode } from "../../ViroNode";
 import { ViroPolygon } from "../../ViroPolygon";
-import { fill, useFits } from "../internal/layout";
+import { fill, useFits, useLayer } from "../internal/layout";
 import { roundedRect } from "../internal/shapes";
-import { BAR_H, ORDER, TEXT_W } from "../ViroUIConstants";
+import { BAR_H, TEXT_W } from "../ViroUIConstants";
+import { useTheme } from "../ViroUITheme";
 
-const FILL = { primary: "viroUIFill", success: "viroUISuccess", warning: "viroUIWarning", danger: "viroUIDanger" } as const;
+const FILL = { primary: "fill", success: "success", warning: "warning", danger: "danger" } as const;
 
 export type ViroUIProgressBarProps = {
   x?: number; y?: number; width?: number; height?: number; progress: number; tone?: keyof typeof FILL; vertical?: boolean;
@@ -16,16 +17,18 @@ export type ViroUIProgressBarProps = {
  * colours the fill, such as "danger" for a timer running low. A vertical bar is `height` tall.
  */
 export function ViroUIProgressBar({ x = 0, y = 0, width = TEXT_W, height = 0.4, progress, tone = "primary", vertical = false }: ViroUIProgressBarProps) {
+  const { materials } = useTheme();
+  const layer = useLayer();
   const length = vertical ? height : width;
   const fill = Math.max(BAR_H, Math.min(1, progress) * length);
   useFits("ViroUIProgressBar", x, y, vertical ? BAR_H : width, vertical ? height : BAR_H);
   return (
     <ViroNode position={[x, y, 0]} rotation={vertical ? [0, 0, 90] : undefined}>
       <ViroPolygon highAccuracyEvents position={[0, 0, 0.001]} vertices={roundedRect(length, BAR_H, BAR_H / 2)} holes={[]}
-        materials={["viroUITrack"]} renderingOrder={ORDER.highlight} shadowCastingBitMask={0} />
+        materials={[materials.track]} renderingOrder={layer.highlight} shadowCastingBitMask={0} />
       {progress > 0 && (
         <ViroPolygon highAccuracyEvents position={[-length / 2 + fill / 2, 0, 0.002]} vertices={roundedRect(fill, BAR_H, BAR_H / 2)} holes={[]}
-          materials={[FILL[tone]]} renderingOrder={ORDER.highlight} shadowCastingBitMask={0} />
+          materials={[materials[FILL[tone]]]} renderingOrder={layer.highlight} shadowCastingBitMask={0} />
       )}
     </ViroNode>
   );

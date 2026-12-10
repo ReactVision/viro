@@ -1,7 +1,7 @@
 /**
  * Sample: a product viewer in AR. A model stands on a plinth with studio lighting and a soft shadow
  * on the floor. A Horizon-style card gives its name, material and real size; "Turn" spins the model
- * a quarter turn, "Size" shows or hides a dimension line beside it. Pinch to scale on a phone.
+ * a quarter turn, "Size" shows or hides a dimension line beside it. Pinch anywhere to scale it on a phone.
  * Copy from list_assets: wooden-chair
  */
 import React, { useState } from "react";
@@ -49,7 +49,13 @@ export default function ModelViewerSample() {
   const height = MODEL.size[1] * scale;
   const dims = `${(MODEL.size[0] * scale).toFixed(2)} x ${height.toFixed(2)} x ${(MODEL.size[2] * scale).toFixed(2)} m`;
   return (
-    <ViroARScene>
+    <ViroARScene
+      onPinch={(state, factor) => {
+        if (state === ViroPinchStateTypes.PINCH_END) {
+          setBaseScale((s) => clamp(s * factor));
+          setPinch(1);
+        } else setPinch(factor);
+      }}>
       <ViroUILightRig shadowsAt={[0, -1, -2.2]} />
 
       {/* The floor is at y = -1 in AR. To stand it on a detected surface, place this node the way placed-content does. */}
@@ -59,13 +65,9 @@ export default function ModelViewerSample() {
         <ViroNode position={[0, PLINTH_H, 0]} scale={[scale, scale, scale]}>
           {/* The spin runs on its own node: pinch scales the parent, the animation never sets scale. */}
           <ViroNode animation={{ name: "mvTurn", run: spinning, loop: false, onFinish: () => setSpinning(false) }}>
-            <Viro3DObject source={require("./assets/models/wooden-chair.glb")} type="GLB"
-              onPinch={(state, factor) => {
-                if (state === ViroPinchStateTypes.PINCH_END) {
-                  setBaseScale((s) => clamp(s * factor));
-                  setPinch(1);
-                } else setPinch(factor);
-              }} />
+            {/* Taps go by bounding box, and past about 1.25x the chair's box is in front of the card's buttons, so the
+                chair takes no events and the scene takes the pinch. */}
+            <Viro3DObject source={require("./assets/models/wooden-chair.glb")} type="GLB" ignoreEventHandling />
           </ViroNode>
         </ViroNode>
         {showSize && (

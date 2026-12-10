@@ -1727,6 +1727,8 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
             _node->setDragType(VRODragType::FixedToWorld);
         } else if ([dragType caseInsensitiveCompare:@"FixedToPlane"] == NSOrderedSame) {
             _node->setDragType(VRODragType::FixedToPlane);
+        } else if ([dragType caseInsensitiveCompare:@"ReportOnly"] == NSOrderedSame) {
+            _node->setDragType(VRODragType::ReportOnly);
         } else {
             RCTLogError(@"Received unknown drag type: %@", dragType);
         }

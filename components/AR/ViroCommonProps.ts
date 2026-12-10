@@ -35,7 +35,10 @@ export type ViroCommonProps = Omit<ViewProps, "onClick"> & {
     | "FixedDistance"
     | "FixedDistanceOrigin"
     | "FixedToWorld"
-    | "FixedToPlane";
+    | "FixedToPlane"
+    // The node stays put; onDrag gets where a FixedDistance drag would take it, in 2 mm steps,
+    // and once the drag passes a small slop its release is not a click: for a scroll or swipe.
+    | "ReportOnly";
   dragPlane?: {
     planePoint: Viro3DPoint;
     planeNormal: Viro3DPoint;

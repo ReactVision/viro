@@ -43,6 +43,8 @@ import { warnUnsupported } from "../Utilities/ViroUnsupported";
 const DEG2RAD = Math.PI / 180;
 
 const controllerDragListeners = new WeakMap<ViroSceneApi, Set<(to: Vec3, source: number) => void>>();
+// Scenes whose current press became a ReportOnly swipe past its slop, so its release is no click.
+const swipedScenes = new WeakSet<ViroSceneApi>();
 
 /** ViroController's onDrag: every node drag in the scene, as it is reported. */
 export function onControllerDrag(scene: ViroSceneApi, listener: (to: Vec3, source: number) => void): () => void {
@@ -148,7 +150,7 @@ export interface ViroWebNodeProps {
   viroTag?: string;
   /** Called with the other body's viroTag, the contact point and its normal. */
   onCollision?: (viroTag: string, collidedPoint: ViroPosition, collidedNormal: ViroPosition) => void;
-  dragType?: "FixedDistance" | "FixedDistanceOrigin" | "FixedToWorld" | "FixedToPlane";
+  dragType?: "FixedDistance" | "FixedDistanceOrigin" | "FixedToWorld" | "FixedToPlane" | "ReportOnly";
   dragPlane?: DragPlane;
   /** The node's new world position while it is dragged. */
   onDrag?: (dragToPos: ViroPosition, source: number) => void;
@@ -496,8 +498,9 @@ export function useViroNode(
       warnUnsupported(`dragType "${dragType}"`, "the web");
       return;
     }
+    const reportOnly = dragType === "ReportOnly";
     const body = p.physicsBody;
-    const thrown = !!body && body.enabled !== false && (body.type ?? "").toLowerCase() === "dynamic";
+    const thrown = !reportOnly && !!body && body.enabled !== false && (body.type ?? "").toLowerCase() === "dynamic";
     heldRef.current = thrown;
     if (thrown) applyPhysicsBody(scene, node, { ...body, type: "Kinematic", instantVelocity: undefined }, bodyKeyRef.current, viroTagOf);
     const samples: { t: number; p: Vec3 }[] = [{ t: performance.now(), p: nodeStart }];
@@ -521,10 +524,15 @@ export function useViroNode(
       if (!to) return;
       // Each frame, since the parent may itself be moving; before the parent is
       // drawn, or on a renderer that cannot read it, its authored props stand in.
-      const local = (drawnParentSpace(scene, parent) ?? authored)(to);
-      scene.setNodePosition(node, local[0], local[1], local[2]);
-      // Native's ON_DRAG_DISTANCE_THRESHOLD.
-      if (Math.hypot(...sub(to, notified)) < 0.01) return;
+      if (reportOnly) {
+        // Native's ON_SWIPE_SLOP_RADIANS, of the grab's distance from the camera.
+        if (Math.hypot(...sub(to, nodeStart)) > 0.02 * len) swipedScenes.add(scene);
+      } else {
+        const local = (drawnParentSpace(scene, parent) ?? authored)(to);
+        scene.setNodePosition(node, local[0], local[1], local[2]);
+      }
+      // Native's ON_DRAG_DISTANCE_THRESHOLD, and ON_REPORT_DISTANCE_THRESHOLD for ReportOnly.
+      if (Math.hypot(...sub(to, notified)) < (reportOnly ? 0.002 : 0.01)) return;
       notified = to;
       propsRef.current.onDrag?.(to, 0);
       controllerDragListeners.get(scene)?.forEach((listener) => listener(to, 0));
@@ -590,6 +598,7 @@ export function useViroNode(
     renderer.setNodeEventHandlers(node, {
       onClick: (clickState, source, position) => {
         if (clickState === ViroClickState.ClickDown) {
+          swipedScenes.delete(scene);
           nearestNode(scene, node, (p) => !!p.onDrag)?.startDrag(position);
         } else if (clickState === ViroClickState.ClickUp) {
           // A release has already ended the drag; this is for a press a second
@@ -598,6 +607,8 @@ export function useViroNode(
         }
         const p = nearestNode(scene, node, (q) => !!(q.onClick || q.onClickState))?.props();
         p?.onClickState?.(clickState, position as ViroPosition, source);
+        // As native: a press that became a ReportOnly swipe is no click.
+        if (clickState === ViroClickState.Clicked && swipedScenes.has(scene)) return;
         if (clickState === ViroClickState.Clicked) {
           p?.onClick?.(position as ViroPosition, source);
         }

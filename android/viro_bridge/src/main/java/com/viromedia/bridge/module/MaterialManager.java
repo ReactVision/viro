@@ -325,13 +325,16 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 if (path != null) {
                     if (isVideoTexture(path, type)) {
                         // The renderer samples a video (an external OES texture) on the diffuse
-                        // slot only; the other slots abort on one.
-                        if (!materialPropertyName.equalsIgnoreCase("diffuseTexture")) {
-                            Log.w("VRTMaterialManager", "A video plays on diffuseTexture only on Android; ignored on " + materialPropertyName);
+                        // and emission slots only; the other slots abort on one.
+                        if (materialPropertyName.equalsIgnoreCase("diffuseTexture")) {
+                            diffuseTexture = videoTexture;
+                        } else if (materialPropertyName.equalsIgnoreCase("emissionTexture")) {
+                            emissionTexture = videoTexture;
+                        } else {
+                            Log.w("VRTMaterialManager", "A video plays on diffuseTexture or emissionTexture only on Android; ignored on " + materialPropertyName);
                             continue;
                         }
                         materialWrapper.addVideoTexturePath(materialPropertyName, uri);
-                        diffuseTexture = videoTexture;
                     } else {
                         if (sImageMap.get(materialPropertyName) != null) {
                             Texture texture = parseTexture(sImageMap.get(materialPropertyName), sRGB, mipmap,
@@ -438,6 +441,16 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             writesToDepthBuffer = false;
         }
 
+        // One video plays per material, as on iOS: the diffuse one, or else the emission one.
+        if (materialWrapper.hasVideoTexturePath("diffuseTexture") && materialWrapper.hasVideoTexturePath("emissionTexture")) {
+            Log.w("VRTMaterialManager", "One video plays per material; the emissionTexture video of " + materialName + " is ignored");
+            materialWrapper.removeVideoTexturePath("emissionTexture");
+            emissionTexture = null;
+        }
+        if (videoTexture != null && materialWrapper.hasVideoTextures()) {
+            materialWrapper.setVideoTexture(videoTexture);
+        }
+
         Material nativeMaterial = new Material(lightingModel, diffuseColor, diffuseTexture,
                 diffuseIntensity, specularTexture, shininess, fresnelExponent, normalMap,
                 cullMode, transparencyMode, blendMode, transparency, bloomThreshold,
@@ -496,7 +509,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         if (normalMap != null) {
             normalMap.dispose();
         }
-        if (emissionTexture != null) {
+        if (emissionTexture != null && emissionTexture != videoTexture) {
             emissionTexture.dispose();
         }
         if (reflectiveTexture != null) {
@@ -948,6 +961,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         // the source map that specified this material.
         private final ReadableMap mMaterialSource;
         private Map<String, Uri> mVideoTextures;
+        private VideoTexture mVideoTexture;
 
         public MaterialWrapper(String materialName, ReadableMap source) {
             mVideoTextures = new HashMap<String, Uri>();
@@ -971,6 +985,23 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             mVideoTextures.put(name, videoUri);
         }
 
+        public boolean hasVideoTexturePath(String name) {
+            return mVideoTextures.containsKey(name);
+        }
+
+        public void removeVideoTexturePath(String name) {
+            mVideoTextures.remove(name);
+        }
+
+        public void setVideoTexture(VideoTexture videoTexture) {
+            mVideoTexture = videoTexture;
+        }
+
+        // The video on this material's diffuse or emission slot, once a node has created it.
+        public VideoTexture getVideoTexture() {
+            return mVideoTexture;
+        }
+
         public boolean hasVideoTextures() {
             if(!mVideoTextures.isEmpty()) {
                 return true;
@@ -979,12 +1010,13 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         }
 
         /**
-         * Get the URI for the diffuse video texture. Return null if this material is not
-         * a video material.
+         * Get the URI for the video texture, on the diffuse or the emission slot. Return null if
+         * this material is not a video material.
          * @return URI of video texture if this a video material. Null otherwise.
          */
         public Uri getVideoTextureURI(){
-            return mVideoTextures.get("diffuseTexture");
+            Uri diffuse = mVideoTextures.get("diffuseTexture");
+            return diffuse != null ? diffuse : mVideoTextures.get("emissionTexture");
         }
 
         public void recreate(VideoTexture videoTexture) {
@@ -993,6 +1025,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 mNativeMaterial.dispose();
                 mNativeMaterial = other.mNativeMaterial;
                 mVideoTextures = other.mVideoTextures;
+                mVideoTexture = other.mVideoTexture;
                 if (sMaterialChangeListeners.get(mMaterialName) != null &&
                         sMaterialChangeListeners.get(mMaterialName).get() != null) {
                     MaterialChangeListener listener = sMaterialChangeListeners.get(mMaterialName).get();
@@ -1007,6 +1040,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 mNativeMaterial.dispose();
                 mNativeMaterial = other.mNativeMaterial;
                 mVideoTextures = other.mVideoTextures;
+                mVideoTexture = other.mVideoTexture;
             }
         }
     }

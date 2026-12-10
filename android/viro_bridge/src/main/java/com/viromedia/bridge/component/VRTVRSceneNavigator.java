@@ -407,6 +407,16 @@ public class VRTVRSceneNavigator extends VRT3DSceneNavigator {
     }
 
     /**
+     * Draw the tracked hands as a white outline over virtual content.
+     * No-op when the underlying view is not a {@link ViroViewOpenXR}.
+     */
+    public void setHandOutlineEnabled(boolean enabled) {
+        if (mViroView instanceof ViroViewOpenXR) {
+            ((ViroViewOpenXR) mViroView).setHandOutlineEnabled(enabled);
+        }
+    }
+
+    /**
      * Hand occlusion geometry: "mesh" (default) or "capsules". A null mode
      * (prop removed) resets to "mesh".
      * No-op when the underlying view is not a {@link ViroViewOpenXR}.

@@ -139,6 +139,13 @@ type Props = ViewProps & {
   handOcclusionInflateMm?: number;
 
   /**
+   * Draw the user's hands as a white outline over virtual content in Meta Quest passthrough, as Horizon OS does over
+   * its panels, so a hand behind a card still shows. Only draws while `passthroughEnabled` and `handTrackingEnabled`
+   * are both on. Independent of `handOcclusion`, using the same hand geometry. Quest only. Defaults to false.
+   */
+  handOutline?: boolean;
+
+  /**
    * Meta Quest: where the joints of both hands are, in metres in scene
    * coordinates, with each joint's radius. Up to 30 times a second while
    * either hand is tracked, and once when neither is any longer. A hand that is

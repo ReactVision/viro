@@ -128,6 +128,11 @@ public class VRTVRSceneNavigatorManager extends VRTViroViewGroupManager<VRTVRSce
         navigator.setHandOcclusionEnabled(enabled);
     }
 
+    @ReactProp(name = "handOutline", defaultBoolean = false)
+    public void setHandOutline(VRTVRSceneNavigator navigator, boolean enabled) {
+        navigator.setHandOutlineEnabled(enabled);
+    }
+
     @ReactProp(name = "handOcclusionMode")
     public void setHandOcclusionMode(VRTVRSceneNavigator navigator, String mode) {
         navigator.setHandOcclusionMode(mode);

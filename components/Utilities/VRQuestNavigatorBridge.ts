@@ -44,6 +44,7 @@ export type VRQuestRendererConfig = {
   handOcclusion?: boolean;
   handOcclusionMode?: "capsules" | "mesh";
   handOcclusionInflateMm?: number;
+  handOutline?: boolean;
   debug?: boolean;
   onExitViro?: () => void;
   /** ViroXRSceneNavigator's `onHandUpdate`, handed to ViroVRSceneNavigator. */

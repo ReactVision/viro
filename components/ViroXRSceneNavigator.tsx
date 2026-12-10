@@ -192,6 +192,13 @@ type Props = ViewProps & {
   /** Hand occluder inflation past the tracked hand, in millimetres. Defaults to 2. */
   handOcclusionInflateMm?: number;
   /**
+   * Quest passthrough: draw the user's hands as a white outline over virtual content, as Horizon OS does over its
+   * panels, so a hand behind a card still shows. Needs `passthroughEnabled` and `handTrackingEnabled`; independent
+   * of `handOcclusion`, which cuts the real hand out of content in front of it. Defaults to false; read when the
+   * headset view launches.
+   */
+  handOutline?: boolean;
+  /**
    * Meta Quest: where the joints of both hands are, with `handTrackingEnabled`: up to 30
    * times a second while either hand is tracked, and once when neither is any longer. A
    * hand that is not tracked is null. Whether to listen is decided when the headset view
@@ -307,6 +314,7 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
       handOcclusion,
       handOcclusionMode,
       handOcclusionInflateMm,
+      handOutline,
       onHandUpdate,
       onExitViro,
       debug,
@@ -533,6 +541,7 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
             handOcclusion,
             handOcclusionMode,
             handOcclusionInflateMm,
+            handOutline,
             // Only when asked for: the event fires every frame.
             onHandUpdate: onHandUpdate
               ? (event: NativeSyntheticEvent<ViroHandUpdateEvent>) =>

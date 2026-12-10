@@ -2,8 +2,8 @@
  * Sample: three procedural materials made only with shaderModifiers, no image files: wood grain on a block,
  * stripes on a sphere and value noise on a cube, side by side on a plinth with a label under each. A card
  * names the one in front; "Next" moves the next one forward on the plinth and "Turn" spins it an eighth of a
- * turn so the light moves across the pattern. The surface modifier sets the colour and a faint specular;
- * the lights shade it (Blinn).
+ * turn so the light moves across the pattern. The surface modifier sets the colour; the lights shade it
+ * (PBR, each material with its own roughness).
  */
 import React, { useState } from "react";
 import {
@@ -23,11 +23,10 @@ import {
   ViroUITitle,
 } from "@reactvision/react-viro";
 
-// Each body runs in the surface entry point and writes _surface.diffuse_color from the UV; Blinn lighting shades it.
+// Each body runs in the surface entry point and writes _surface.diffuse_color from the UV; PBR lighting shades it.
 // No uniforms and no time: the pattern is fixed, and the turn animation moves the light across it.
-// Blinn, not PBR: in viro 3.4.0 and earlier, PBR drops the colour a surface modifier sets.
-// specular_color is zero unless a body sets it, so each body sets its own and shininess then shapes a visible highlight.
-const surface = (body: string, shininess: number) => ({ lightingModel: "Blinn" as const, diffuseColor: "#FFFFFF", shininess, shaderModifiers: { surface: { body } } });
+// Needs a viro newer than 3.4.0: up to 3.4.0, PBR drew the material's base colour (white) instead of the modifier's.
+const surface = (body: string, roughness: number) => ({ lightingModel: "PBR" as const, diffuseColor: "#FFFFFF", roughness, metalness: 0, shaderModifiers: { surface: { body } } });
 ViroMaterials.createMaterials({
   smPlinth: ViroUI.lit("#ECEFF1", 0.6, 0),
   smWood: surface(`
@@ -36,14 +35,12 @@ ViroMaterials.createMaterials({
     highp float fibre = 0.5 + 0.5 * sin(p.x * 140.0 + sin(p.y * 18.0) * 3.0);
     highp float t = rings * rings * 0.75 + fibre * 0.25;
     _surface.diffuse_color = vec4(mix(vec3(0.42, 0.24, 0.11), vec3(0.82, 0.60, 0.36), t), 1.0);
-    _surface.specular_color = vec3(0.1);
-  `, 8),
+  `, 0.75),
   smStripes: surface(`
     highp vec2 p = _surface.diffuse_texcoord;
     highp float band = smoothstep(0.2, 0.28, abs(fract(p.y * 6.0 + p.x * 3.0) - 0.5));
     _surface.diffuse_color = vec4(mix(vec3(0.96, 0.93, 0.86), vec3(0.04, 0.45, 0.55), band), 1.0);
-    _surface.specular_color = vec3(0.45);
-  `, 40),
+  `, 0.3),
   smNoise: surface(`
     highp vec2 q = _surface.diffuse_texcoord * vec2(8.0, 8.0);
     highp vec2 i = floor(q);
@@ -66,8 +63,7 @@ ViroMaterials.createMaterials({
     highp float d = fract((h3.x + h3.y) * h3.z);
     highp float n = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
     _surface.diffuse_color = vec4(mix(vec3(0.16, 0.18, 0.47), vec3(0.95, 0.72, 0.29), n), 1.0);
-    _surface.specular_color = vec3(0.25);
-  `, 20),
+  `, 0.5),
 });
 // "+=45" turns from wherever the node is, so the node's own rotation prop is never set.
 ViroAnimations.registerAnimations({

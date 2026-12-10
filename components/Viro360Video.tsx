@@ -19,6 +19,7 @@ import {
   requireNativeComponent,
   ViewProps,
 } from "react-native";
+import { dispatchMediaCommand, MEDIA_COMMAND } from "./Utilities/ViroMediaCommands";
 
 // @ts-ignore
 // The visionOS-safe resolver. Image.resolveAssetSource returns an empty uri there;
@@ -146,11 +147,7 @@ export class Viro360Video extends React.Component<Props> {
         );
         break;
       case "android":
-        NativeModules.UIManager.dispatchViewManagerCommand(
-          findNodeHandle(this),
-          NativeModules.UIManager.VRT360Video.Commands.seekToTime,
-          [timeInSeconds]
-        );
+        dispatchMediaCommand(findNodeHandle(this), MEDIA_COMMAND.seekToTime, [timeInSeconds]);
         break;
     }
   };

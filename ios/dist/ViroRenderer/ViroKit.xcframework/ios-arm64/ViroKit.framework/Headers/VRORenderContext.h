@@ -308,6 +308,18 @@ public:
         return _depthPrepass;
     }
 
+    /*
+     Draw run by the base render pass after the scene, against the scene's depth, before the pencil. Used on Quest
+     to outline the user's tracked hands where scene content covers them. Same contract as the depth prepass.
+     */
+    typedef std::function<void(const VRORenderContext &, std::shared_ptr<VRODriver> &)> OverlayPass;
+    void setOverlayPass(OverlayPass pass) {
+        _overlayPass = pass;
+    }
+    const OverlayPass &getOverlayPass() const {
+        return _overlayPass;
+    }
+
 private:
     
     int _frame;
@@ -385,6 +397,7 @@ private:
      See setDepthPrepass().
      */
     DepthPrepass _depthPrepass;
+    OverlayPass _overlayPass;
 
     /*
      The input controller being used.

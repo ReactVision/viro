@@ -50,6 +50,7 @@ function useFloor() {
 }
 
 export default function MeasureSample() {
+  const { materials } = ViroUI.useTheme();
   const [points, setPoints] = useState<Viro3DPoint[]>([]);
   const { anchorId: floor, onAnchor } = useFloor();
   const done = points.length === 2;
@@ -95,7 +96,7 @@ export default function MeasureSample() {
           <ViroPolyline points={[a, b]} thickness={0.016} materials={["measureLine"]} />
           {/* Half a metre of text is read from about 2 m: billboardY keeps it facing the camera. */}
           <ViroNode position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.14, (a[2] + b[2]) / 2]} transformBehaviors={["billboardY"]}>
-            <ViroPolygon vertices={ViroUI.roundedRect(0.4, 0.14, 0.06)} holes={[]} materials={["viroUICard"]} renderingOrder={ViroUI.ORDER.card} shadowCastingBitMask={0} />
+            <ViroPolygon vertices={ViroUI.roundedRect(0.4, 0.14, 0.06)} holes={[]} materials={[materials.card]} renderingOrder={ViroUI.ORDER.card} shadowCastingBitMask={0} />
             <ViroUIText text={`${cm} cm`} width={0.4} y={0} fontSize={60} color="#FFFFFF" bold align="center" />
           </ViroNode>
         </>

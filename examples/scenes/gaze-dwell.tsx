@@ -66,6 +66,7 @@ const TARGETS = [
 const Z = -2.2;
 
 export default function GazeDwellSample() {
+  const { materials } = ViroUI.useTheme();
   const [chosen, setChosen] = useState<string | null>(null);
   const [gaze, setGaze] = useState<string | null>(null);
   const [step, setStep] = useState(0);
@@ -151,7 +152,7 @@ export default function GazeDwellSample() {
           <ViroNode key={t.id} position={[t.x, TILE.y, Z]} onClick={() => tap(t.id)}>
             {(on || chosen === t.id) && (
               <ViroPolygon vertices={ViroUI.roundedRect(TILE.w + 0.03, TILE.h + 0.03, 0.075)} holes={[ViroUI.roundedRect(TILE.w, TILE.h, 0.06)]}
-                materials={["viroUIButton"]} renderingOrder={ViroUI.ORDER.highlight} shadowCastingBitMask={0} />
+                materials={[materials.button]} renderingOrder={ViroUI.ORDER.highlight} shadowCastingBitMask={0} />
             )}
             {tileCard(
               t.name,

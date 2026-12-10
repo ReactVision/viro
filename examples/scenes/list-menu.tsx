@@ -28,7 +28,8 @@ function ListRow({ label, detail, selected, onSelect }: {
   label: string; detail: string; selected: boolean; onSelect: () => void;
 }) {
   const [hover, setHover] = useState(false);
-  const material = selected ? (hover ? "viroUIButtonLit" : "viroUIButton") : hover ? "viroUIControlLit" : "viroUIControl";
+  const { colors, materials } = ViroUI.useTheme();
+  const material = selected ? (hover ? materials.buttonLit : materials.button) : hover ? materials.controlLit : materials.control;
   const labelW = 0.52;
   const detailW = 0.28;
   const inset = 0.04;
@@ -36,8 +37,8 @@ function ListRow({ label, detail, selected, onSelect }: {
     <ViroUIPressable onPress={onSelect} onHover={setHover}>
       <ViroPolygon highAccuracyEvents vertices={ViroUI.roundedRect(ROW_W, ROW_H, 0.03)} holes={[]} materials={[material]} renderingOrder={ViroUI.ORDER.highlight}
         shadowCastingBitMask={0} />
-      <ViroUIText text={label} x={-ROW_W / 2 + inset + labelW / 2} y={0} width={labelW} color={ViroUI.THEME.text} bold={selected} />
-      <ViroUIText text={detail} x={ROW_W / 2 - inset - detailW / 2} y={0} width={detailW} color={selected ? ViroUI.THEME.text : ViroUI.THEME.secondaryText} />
+      <ViroUIText text={label} x={-ROW_W / 2 + inset + labelW / 2} y={0} width={labelW} color={colors.text} bold={selected} />
+      <ViroUIText text={detail} x={ROW_W / 2 - inset - detailW / 2} y={0} width={detailW} color={selected ? colors.text : colors.secondaryText} />
     </ViroUIPressable>
   );
 }

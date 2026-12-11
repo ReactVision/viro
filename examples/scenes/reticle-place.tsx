@@ -33,6 +33,8 @@ const circle = (radius: number): [number, number][] =>
   Array.from({ length: 40 }, (_, i) => [radius * Math.cos((i / 40) * 2 * Math.PI), radius * Math.sin((i / 40) * 2 * Math.PI)]);
 
 const MAX_PLACED = 5;
+// The centre hit test also returns feature points, on walls and furniture; only these are a surface to stand on.
+const SURFACES = ["ExistingPlaneUsingExtent", "ExistingPlane", "EstimatedHorizontalPlane"];
 
 type Placed = { id: number; at: Viro3DPoint; turn: number };
 
@@ -45,8 +47,8 @@ export default function ReticlePlaceTemplate() {
   const full = placed.length >= MAX_PLACED;
 
   // Runs every frame: keep the latest hit in a ref and only re-render about ten times a second.
-  const onHitTest = (e: { hitTestResults?: { transform: { position: Viro3DPoint } }[]; cameraOrientation?: { position: Viro3DPoint } }) => {
-    const first = e?.hitTestResults?.[0];
+  const onHitTest = (e: { hitTestResults?: { type: string; transform: { position: Viro3DPoint } }[]; cameraOrientation?: { position: Viro3DPoint } }) => {
+    const first = e?.hitTestResults?.find((r) => SURFACES.includes(r.type));
     last.current = first ? { at: first.transform.position, camera: e.cameraOrientation?.position ?? [0, 0, 0] } : null;
     const now = Date.now();
     if (now - lastUpdate.current < 100 && !!first === !!hit) return;

@@ -7,6 +7,7 @@ import React, { useRef, useState } from "react";
 import {
   ViroARScene,
   ViroBox,
+  ViroClickStateTypes,
   ViroMaterials,
   ViroQuad,
   ViroUI,
@@ -41,14 +42,19 @@ export default function GrabAndThrowSample() {
   const [moved, setMoved] = useState(0);
   // Remounting the blocks with a new key puts each body back at its start position, speed zero.
   const [round, setRound] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // onDrag has no end event: a drop is the moment the stream of drag updates stops.
+  const dragged = useRef(false);
+  // onDrag has no end event: a drop is the release after a drag, and onDrag only fires once the block has moved.
   const dragging = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMoved((m) => m + 1), 700);
+    dragged.current = true;
+  };
+  const press = (state: number) => {
+    if (state === ViroClickStateTypes.CLICK_DOWN) dragged.current = false;
+    if (state === ViroClickStateTypes.CLICK_UP && dragged.current) {
+      dragged.current = false;
+      setMoved((m) => m + 1);
+    }
   };
   const reset = () => {
-    if (timer.current) clearTimeout(timer.current);
     setMoved(0);
     setRound((r) => r + 1);
   };
@@ -74,7 +80,7 @@ export default function GrabAndThrowSample() {
         physicsBody={{ type: "Static", restitution: 0.2, friction: 0.8 }} />
       {START.map((at, i) => (
         <ViroBox key={`${round}-${i}`} position={at} width={SIZE} height={SIZE} length={SIZE} materials={[`grabBlock${i}`]}
-          dragType="FixedToWorld" onDrag={dragging}
+          dragType="FixedToWorld" onDrag={dragging} onClickState={press}
           physicsBody={{ type: "Dynamic", mass: 0.5, restitution: 0.2, friction: 0.8, shape: { type: "Box", params: [SIZE, SIZE, SIZE] } }} />
       ))}
     </ViroARScene>

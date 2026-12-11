@@ -982,13 +982,14 @@ public class VRTNode extends VRTComponent {
         // draws a frame with the default white material (a polygon rebuilt at every step of a resize flashes).
         if (mMaterials != null) {
             geometry.copyAndSetMaterials(mMaterials);
+            mGeometryHoldsMaterialsProp = true;
         }
         mNodeJni.setGeometry(geometry);
         if (mMaterials != null) {
             setMaterials(mMaterials);
-            mGeometryHoldsMaterialsProp = true;
+        } else {
+            reapplyMaterialLayers(false);
         }
-        reapplyNodeShaderProps();
     }
 
     public void setAnimation(ReadableMap animation) {
@@ -1087,13 +1088,20 @@ public class VRTNode extends VRTComponent {
         if (isTornDown()) {
             return;
         }
+        setMaterialsOnRootGeometry(materials);
+        reapplyMaterialLayers(false);
+    }
+
+    // Puts the materials prop on the root geometry. The caller applies the layers above it.
+    protected void setMaterialsOnRootGeometry(List<Material> materials) {
+        if (isTornDown()) {
+            return;
+        }
         mMaterials = materials;
         if (mNodeJni.getGeometry() != null) {
             mNodeJni.getGeometry().copyAndSetMaterials(materials);
             mGeometryHoldsMaterialsProp = materials != null;
         }
-        // The geometry has fresh materials: the node's shader props go on top of these.
-        reapplyNodeShaderProps();
 
         // Register this node for each material it uses (for uniform updates)
         if (materials != null) {
@@ -1117,7 +1125,7 @@ public class VRTNode extends VRTComponent {
         if (mMaterials != null && mNodeJni != null && mNodeJni.getGeometry() != null) {
             mNodeJni.getGeometry().copyAndSetMaterials(mMaterials);
             mGeometryHoldsMaterialsProp = true;
-            reapplyNodeShaderProps();
+            reapplyMaterialLayers(false);
         }
     }
 
@@ -1216,6 +1224,23 @@ public class VRTNode extends VRTComponent {
     }
 
     /**
+     * Something replaced the root geometry's materials, and the child meshes' too when
+     * meshesReplaced is set. The shader overrides merge again over the new materials, and the
+     * node's shader props go on top of them.
+     */
+    protected void reapplyMaterialLayers(boolean meshesReplaced) {
+        if (mShaderOverrides == null || mShaderOverrides.isEmpty()) {
+            reapplyNodeShaderProps();
+            return;
+        }
+        mOriginalEmbeddedMaterials = null;
+        if (meshesReplaced && mChildNodeOriginalMaterials != null) {
+            mChildNodeOriginalMaterials.clear();
+        }
+        applyShaderOverrides();
+    }
+
+    /**
      * Applies the per-node shaderModifiers and materialUniforms to copies of the geometry's
      * materials. The copies are always made from the materials as they were before any prop
      * was applied, so changing a prop replaces its modifiers instead of stacking them.
@@ -1298,9 +1323,16 @@ public class VRTNode extends VRTComponent {
             if (mOriginalEmbeddedMaterials != null && mNodeJni != null) {
                 Geometry geometry = mNodeJni.getGeometry();
                 if (geometry != null) {
-                    geometry.setMaterials(mOriginalEmbeddedMaterials);
+                    // Under the materials prop the saved list is the shared registered materials,
+                    // so the geometry takes copies of them, as the prop gives it.
+                    if (mMaterials != null) {
+                        geometry.copyAndSetMaterials(mMaterials);
+                        mGeometryHoldsMaterialsProp = true;
+                    } else {
+                        geometry.setMaterials(mOriginalEmbeddedMaterials);
+                        mGeometryHoldsMaterialsProp = false;
+                    }
                     geometry.updateSubstrate();
-                    mGeometryHoldsMaterialsProp = false;
                 }
                 // Clear stored materials
                 mOriginalEmbeddedMaterials = null;
@@ -1312,6 +1344,7 @@ public class VRTNode extends VRTComponent {
                 mChildNodeOriginalMaterials.clear();
                 mChildNodeOriginalMaterials = null;
             }
+            reapplyNodeShaderProps();
         } else {
             Log.d(TAG, "Setting shader overrides: " + shaderOverrides);
             // Register this node for uniform updates (replace any existing entry)
@@ -1321,9 +1354,9 @@ public class VRTNode extends VRTComponent {
     }
 
     protected void applyShaderOverrides() {
-        // CRITICAL: Use recursive=true because GLB/VRX models have geometry on child nodes
-        // Without this, shader changes only affect root node (which has no geometry)
-        applyShaderOverridesRecursive(true);
+        // A model's meshes are its child nodes; any other node's children are components of
+        // their own, with their own materials.
+        applyShaderOverridesRecursive(nodeShaderPropsReachChildren());
     }
 
     protected void applyShaderOverridesRecursive(boolean recursive) {
@@ -1349,8 +1382,13 @@ public class VRTNode extends VRTComponent {
         Geometry geometry = mNodeJni.getGeometry();
         Log.d(TAG, "Node geometry: " + (geometry != null ? "found" : "null"));
         if (geometry != null) {
-            // Get materials from geometry
-            List<Material> currentMaterials = geometry.getMaterials();
+            // copyAndSetMaterials leaves the Geometry's Java list stale, so under the materials
+            // prop the materials it holds are copies of mMaterials. A primitive drawn with its
+            // default material has none in the Java list, and the overrides merge onto a default one.
+            List<Material> currentMaterials = mGeometryHoldsMaterialsProp ? mMaterials : geometry.getMaterials();
+            if ((currentMaterials == null || currentMaterials.isEmpty()) && !nodeShaderPropsReachChildren()) {
+                currentMaterials = java.util.Collections.singletonList(new Material());
+            }
             Log.d(TAG, "Current materials count: " + (currentMaterials != null ? currentMaterials.size() : "null"));
 
             // Check if we have materials to work with
@@ -1444,7 +1482,7 @@ public class VRTNode extends VRTComponent {
             // Store original materials for this child node on first call
             java.util.ArrayList<Material> originalMaterials;
             if (!mChildNodeOriginalMaterials.containsKey(node)) {
-                List<Material> currentMaterials = geometry.getMaterials();
+                List<Material> currentMaterials = meshOwnMaterials(node, geometry);
                 if (currentMaterials != null && !currentMaterials.isEmpty()) {
                     // Save a copy of the original materials (with skinning modifiers, textures, etc.)
                     originalMaterials = new java.util.ArrayList<>(currentMaterials);
@@ -1481,6 +1519,7 @@ public class VRTNode extends VRTComponent {
                     java.util.ArrayList<Material> mergedMaterials = new java.util.ArrayList<>();
                     for (Material originalMat : originalMaterials) {
                         Material mergedMat = new Material(originalMat);
+                        mergeMaterialsPropOntoMesh(mergedMat);
                         copyShaderModifiersAndUniforms(shaderMaterial, mergedMat,
                                 shaderWrapper != null ? shaderWrapper.getMaterialSource() : null);
                         mergedMaterials.add(mergedMat);
@@ -1499,6 +1538,18 @@ public class VRTNode extends VRTComponent {
         for (Node child : node.getChildNodes()) {
             applyShaderOverridesToNode(child);
         }
+    }
+
+    // The materials a child mesh had before any merge. Material setters run later on the renderer
+    // thread while a copy is made at once, so a copy of a material merged moments ago misses the
+    // merge; the overrides copy these instead and merge the materials prop onto the copy themselves.
+    protected List<Material> meshOwnMaterials(Node node, Geometry geometry) {
+        return geometry.getMaterials();
+    }
+
+    // Merges the materials prop onto a copy of a child mesh's own material, for nodes that merge
+    // it onto their meshes.
+    protected void mergeMaterialsPropOntoMesh(Material copy) {
     }
 
     private void restoreChildNodeMaterials(Node node) {

@@ -762,6 +762,16 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
 // via the materials prop
 - (void)applyMaterials {
     [self applyMaterialsRecursive:NO];
+    // The geometry has fresh materials, so the overrides merge again over them. A model does
+    // this in reapplyModelMaterials, once its meshes have taken the materials too.
+    if (![self shaderOverridesReachChildren] && self.shaderOverrides.count > 0) {
+        _originalEmbeddedMaterials.clear();
+        [self applyShaderOverridesRecursive:NO];
+    }
+}
+
+- (BOOL)shaderOverridesReachChildren {
+    return NO;
 }
 
 // Apply materials recursively to all child nodes in the hierarchy.
@@ -875,7 +885,11 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
 
                         // Save original embedded materials on first call; use stored ones thereafter
                         if (_childNodeMaterialMergeOriginals.find(childPtr) == _childNodeMaterialMergeOriginals.end()) {
-                            childOriginalMaterials = childGeometry->getMaterials();
+                            // Under shaderOverrides the mesh holds merged copies, and the model's
+                            // own materials are what the overrides saved.
+                            auto overridden = _childNodeOriginalMaterials.find(childPtr);
+                            childOriginalMaterials = overridden != _childNodeOriginalMaterials.end()
+                                ? overridden->second : childGeometry->getMaterials();
                             if (!childOriginalMaterials.empty()) {
                                 _childNodeMaterialMergeOriginals[childPtr] = childOriginalMaterials;
                             }
@@ -974,9 +988,7 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
         return;
     }
 
-    // CRITICAL: Use recursive=YES because GLB/VRX models have geometry on child nodes
-    // Without this, shader changes only affect root node (which has no geometry)
-    [self applyShaderOverridesRecursive:YES];
+    [self applyShaderOverridesRecursive:[self shaderOverridesReachChildren]];
 }
 
 // Update uniforms on cloned materials from shader override source materials

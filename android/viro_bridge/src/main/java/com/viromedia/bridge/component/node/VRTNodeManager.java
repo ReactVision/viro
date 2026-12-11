@@ -265,6 +265,20 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
         });
     }
 
+    // For the managers whose nodes read shaderOverrides: models and the primitive shapes.
+    protected void setShaderOverridesFromProp(T view, @Nullable ReadableArray shaderOverrides) {
+        ArrayList<String> names = new ArrayList<>();
+        if (shaderOverrides != null) {
+            for (int i = 0; i < shaderOverrides.size(); i++) {
+                String materialName = shaderOverrides.getString(i);
+                if (materialName != null && !materialName.isEmpty()) {
+                    names.add(materialName);
+                }
+            }
+        }
+        view.setShaderOverrides(names.isEmpty() ? null : names);
+    }
+
     @ReactProp(name = "materials")
     public void setMaterials(T view, @Nullable ReadableArray materials) {
         safelyApplyProp(view, "materials", v -> {

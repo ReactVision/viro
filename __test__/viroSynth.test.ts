@@ -53,8 +53,11 @@ describe("renderTone", () => {
 
   it("keeps every waveform inside the volume", () => {
     for (const waveform of ["sine", "square", "triangle", "sawtooth", "noise"] as const) {
-      const s = renderTone({ frequency: 500, duration: 0.05, volume: 0.3, waveform });
-      expect(Math.max(...Array.from(s).map(Math.abs))).toBeLessThanOrEqual(0.3 + 1e-6);
+      // 8000 Hz is a noise cutoff high enough for the filter to pass nearly all of the input.
+      for (const frequency of [500, 8000]) {
+        const s = renderTone({ frequency, duration: 0.05, volume: 0.3, waveform });
+        expect(Math.max(...Array.from(s).map(Math.abs))).toBeLessThanOrEqual(0.3 + 1e-6);
+      }
     }
   });
 

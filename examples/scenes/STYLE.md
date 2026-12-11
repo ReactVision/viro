@@ -42,7 +42,8 @@ Every template and sample in this folder follows this, so a builder who copies t
 - `ViroUIDropdown`: a grey field (radius 0.04) with the value and a chevron; open, its list draws over the card on `ViroUI.ORDER.popup` and `ViroUI.ORDER.popupText`, 2 cm nearer the camera, rows 0.13 m, the chosen row blue. It opens upward when its card has more room above. While it is open, a tap anywhere else only closes it.
 - `ViroUIImage`: a picture on a card at the highlight layer.
 - `ViroUIPressable`: a scene's own tappable (list-menu's rows, air-paint's swatches) puts its face and label inside it and gets the kit's press dip; `onHover` gives the lit state. In a stack it takes `width` and `height`.
-- Left out of the kit, since Viro cannot do them well: text input (no keyboard in the scene), an overlay locked to the view (HUDs stay in the world), and a scroll view (nothing clips).
+- `ViroUIScrollView`: a window `height` tall onto a stack of rows that may be taller, with a scrollbar at its right edge; swipe the rows, drag the thumb or tap the bar. Rows past its edges are cut off and take no taps. It has no background of its own, so it sits on a card or in a Panel. A scene's own part in a row takes its draw order from `ViroUI.useLayer()`, or it is not cut off, and a scroll view inside another is not cut off. A row that scrolls out is unmounted, so a row's state lives in the scene.
+- Left out of the kit, since Viro cannot do them well: text input (no keyboard in the scene) and an overlay locked to the view (HUDs stay in the world).
 
 ### Selection
 - List row: `ViroUI.roundedRect(ViroUI.TEXT_W, 0.13, 0.03)` inside a `ViroUIPressable` (0.13 m, the guide's smallest target at 2.2 m). Unselected #3A3B3C, hover #4C4D4F; selected #0B66E4, lit #1A6FEE, with a bold white label.

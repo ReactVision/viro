@@ -45,20 +45,26 @@ function useFloor() {
     lowest.current = { id: a.anchorId, y: a.position[1] };
     setAnchorId(a.anchorId);
   };
-  return { anchorId, onAnchor };
+  // Planes merge as tracking improves; when the picked one goes, the next plane found or updated is taken.
+  const onAnchorRemoved = (a?: ViroAnchor) => {
+    if (a?.anchorId !== lowest.current?.id) return;
+    lowest.current = null;
+    setAnchorId(undefined);
+  };
+  return { anchorId, onAnchor, onAnchorRemoved };
 }
 
 export default function TapToDropTemplate() {
   const [balls, setBalls] = useState<Ball[]>([]);
   const next = useRef(0);
-  const { anchorId: floor, onAnchor } = useFloor();
+  const { anchorId: floor, onAnchor, onAnchorRemoved } = useFloor();
   const drop = (position: Viro3DPoint) => {
     // 0.5 m above where the floor was tapped; the oldest ball goes once there are MAX_BALLS.
     setBalls((b) => [...b.slice(-(MAX_BALLS - 1)), { id: next.current++, at: [position[0], position[1] + 0.5, position[2]] }]);
     ViroSynth.play("pop");
   };
   return (
-    <ViroARScene physicsWorld={{ gravity: [0, -9.81, 0] }} onAnchorFound={onAnchor} onAnchorUpdated={onAnchor}>
+    <ViroARScene physicsWorld={{ gravity: [0, -9.81, 0] }} onAnchorFound={onAnchor} onAnchorUpdated={onAnchor} onAnchorRemoved={onAnchorRemoved}>
       <ViroUILightRig shadowsAt={[-0.04, -0.93, -2.43]} />
       {/* Status card: what to do, how many are down, and a Clear pill that is disabled until there is something to clear. */}
       <ViroUICard anchor="top" position={[0, 0.41, -2.2]}>

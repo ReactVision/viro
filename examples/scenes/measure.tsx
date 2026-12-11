@@ -46,13 +46,19 @@ function useFloor() {
     lowest.current = { id: a.anchorId, y: a.position[1] };
     setAnchorId(a.anchorId);
   };
-  return { anchorId, onAnchor };
+  // Planes merge as tracking improves; when the picked one goes, the next plane found or updated is taken.
+  const onAnchorRemoved = (a?: ViroAnchor) => {
+    if (a?.anchorId !== lowest.current?.id) return;
+    lowest.current = null;
+    setAnchorId(undefined);
+  };
+  return { anchorId, onAnchor, onAnchorRemoved };
 }
 
 export default function MeasureSample() {
   const { materials } = ViroUI.useTheme();
   const [points, setPoints] = useState<Viro3DPoint[]>([]);
-  const { anchorId: floor, onAnchor } = useFloor();
+  const { anchorId: floor, onAnchor, onAnchorRemoved } = useFloor();
   const done = points.length === 2;
   // Markers sit on the floor and the line runs through their centres.
   const [a, b] = points.map((p): Viro3DPoint => [p[0], p[1] + PIN, p[2]]);
@@ -69,7 +75,7 @@ export default function MeasureSample() {
   const detail = done ? "Clear to start over." : !floor ? "Move slowly to find it." : "Taps land on the floor.";
 
   return (
-    <ViroARScene onAnchorFound={onAnchor} onAnchorUpdated={onAnchor}>
+    <ViroARScene onAnchorFound={onAnchor} onAnchorUpdated={onAnchor} onAnchorRemoved={onAnchorRemoved}>
       <ViroUILightRig shadowsAt={[0, -1, -2.2]} />
 
       <ViroUICard anchor="top" position={[0, 0.41, -2.2]}>

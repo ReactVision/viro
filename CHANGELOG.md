@@ -35,6 +35,7 @@
 ### Changed
 
 - **Web AR: the canvas is drawn at a pixel ratio of at most 2.5.** `ViroARSceneNavigator` on the web sized its canvas by the full `devicePixelRatio`, 3 to 3.5 on recent phones, and at that size a phone's GPU could not draw the camera feed and the scene in one display frame. On a Pixel 6 Pro in Chrome the scene went from 50 to 53 frames a second with 6 to 10 dropped to 60 with none dropped. The camera picture is unchanged (the camera delivers fewer pixels than the canvas has); 3D edges and small text are a little softer, and `takeScreenshot` images are the canvas's new size. Pass `webRendererOptions={{ maxPixelRatio }}` for another limit; needs a `@reactvision/viro-web-renderer` with the `maxPixelRatio` option, and is ignored by an older one. `Viro3DSceneNavigator` and `ViroSceneNavigator` are unchanged.
+- **Web AR: the session stops while its page is hidden.** `ViroARSceneNavigator` closes the camera and shows Start AR again when the tab or browser goes to the background, and a tap starts it again. The tracker lost the world while no frames were drawn anyway, and Chrome on Android kept a hidden tab's camera open, so a second AR tab stayed on "Starting…" for good. Replay sessions (`arOptions.playback`) are left running.
 - **Web AR: the tracking chip says what to do.** While tracking is limited it reads "Move your phone slowly from side to side", "Point at a surface with more detail", "More light is needed to track" or "Move your phone more slowly" by the tracker's reason, and "Tracking limited" when there is none.
 
 ### Fixed

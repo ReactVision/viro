@@ -492,6 +492,25 @@ export function ViroARSceneNavigator(props: Props) {
     return () => setCameraView(renderer.scene, null);
   }, [started, renderer]);
 
+  // A hidden page draws no frames, so the tracker has lost the world by the time
+  // it returns, and Chrome on Android keeps a hidden tab's camera open, where a
+  // second tab's getUserMedia then never settles. The session stops, and the
+  // viewer starts it again with a tap.
+  useEffect(() => {
+    if (!started || props.arOptions?.playback) return;
+    const onVisibility = () => {
+      if (document.visibilityState !== "hidden") return;
+      sessionRef.current?.stop();
+      sessionRef.current = null;
+      setAnchors([]);
+      setTracking(ViroTrackingState.Unavailable);
+      setTrackingReason(TrackingReason.None);
+      setStarted(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [started, props.arOptions?.playback]);
+
   // Replay starts on its own. The button exists to satisfy a browser that will
   // not open a camera without a gesture; there is no camera here, and a preview
   // that waits for a click nobody is there to make would simply never render.

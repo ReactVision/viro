@@ -28,8 +28,10 @@ export function useFits(name: string, x: number, y: number, w: number, h: number
     if (by <= room(side)) return;
     const where = by > area.pad ? `sticks out ${(by - area.pad).toFixed(3)} m past` : `is only ${(area.pad - by).toFixed(3)} m from`;
     const message = `[Viro kit] ${name} ${where} the ${area.owner}'s ${side} edge. Leave the ${area.owner}'s height out so it stacks its parts, or move this one inside.`;
-    if (warned.has(message)) return;
-    warned.add(message);
+    // Keyed without the part's text and the distance, which can change every frame.
+    const key = `${name.replace(/ "[^]*"$/, "")} ${area.owner} ${side}`;
+    if (warned.has(key)) return;
+    warned.add(key);
     console.warn(message);
   }, [area, name, x, y, w, h, text]);
 }

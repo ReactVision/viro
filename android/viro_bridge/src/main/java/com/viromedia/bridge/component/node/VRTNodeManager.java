@@ -291,10 +291,11 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
                 for (int i = 0; i < materials.size(); i++) {
                     Material nativeMaterial = materialManager.getMaterial(materials.getString(i));
                     if (materialManager.isVideoMaterial(materials.getString(i))) {
-                        if (!(nativeMaterial.getDiffuseTexture() instanceof VideoTexture)) {
+                        // The video may sit on the emission slot, so the wrapper says whether it exists.
+                        MaterialWrapper materialWrapper = materialManager.getMaterialWrapper(materials.getString(i));
+                        if (materialWrapper.getVideoTexture() == null) {
                             // Recreate the material with the proper context.
                             if (v.getViroContext() != null) {
-                                MaterialWrapper materialWrapper = materialManager.getMaterialWrapper(materials.getString(i));
                                 VideoTexture videoTexture = new VideoTexture(v.getViroContext(), materialWrapper.getVideoTextureURI());
                                 materialWrapper.recreate(videoTexture);
                                 nativeMaterial = materialWrapper.getNativeMaterial();

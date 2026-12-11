@@ -100,39 +100,40 @@ export function ViroUIScrollView({ x = 0, y = 0, width = TEXT_W, height, gap = G
     }
   };
   // A swipe on the rows: their node's ReportOnly drag reports where the pointer has moved and moves nothing.
-  // Each report is the node's own position plus the pointer's travel since the press, so the first report's travel
-  // is measured from the node; a gap of 250 ms between reports means a new press.
-  const swipe = useRef<{ last: Vec | null; at: number; axis: Promise<{ up: Vec; perMetre: number } | null> | null }>({ last: null, at: 0, axis: null });
+  // Each report is the node's own position plus the pointer's travel since the press, and nothing marks a new
+  // press: reports are spaced by distance, not time, and a press on a row's own button sends its click states to
+  // that button. So a report is measured from the nearer of the last report and the node, which a new press
+  // starts at; one that follows the last within 60 ms (no finger lifts and lands that fast) continues it, however
+  // fast it passes the node. The 250 ms gap only says when to read the node's place again.
+  const swipe = useRef<{
+    last: Vec | null; at: number; queue: Promise<void>; frame: Promise<{ o: Vec; up: Vec; perMetre: number } | null> | null;
+  }>({ last: null, at: 0, queue: Promise.resolve(), frame: null });
   const onSwipe = (p: Vec) => {
     if (maxOffset === 0) return;
     const sw = swipe.current;
     const now = Date.now();
-    if (!sw.last || now - sw.at > 250) {
-      sw.last = p;
-      sw.at = now;
-      sw.axis = Promise.all([top.current?.getTransformAsync(), bottom.current?.getTransformAsync()])
-        .then(([t, b]) => {
-          if (!t || !b) return null;
+    const gap = now - sw.at;
+    if (!sw.frame || gap > 250) {
+      sw.frame = Promise.all([top.current?.getTransformAsync(), bottom.current?.getTransformAsync(), swipeNode.current?.getTransformAsync()])
+        .then(([t, b, o]) => {
+          if (!t || !b || !o) return null;
           const d = [t.position[0] - b.position[0], t.position[1] - b.position[1], t.position[2] - b.position[2]] as Vec;
           const len = Math.hypot(d[0], d[1], d[2]);
-          return len > 0 ? { up: [d[0] / len, d[1] / len, d[2] / len] as Vec, perMetre: travel / len } : null;
+          return len > 0 ? { o: o.position as Vec, up: [d[0] / len, d[1] / len, d[2] / len] as Vec, perMetre: travel / len } : null;
         })
         .catch(() => null);
-      const first = p;
-      Promise.all([sw.axis, swipeNode.current?.getTransformAsync().catch(() => null)]).then(([a, o]) => {
-        if (!a || !o) return;
-        const d = [first[0] - o.position[0], first[1] - o.position[1], first[2] - o.position[2]];
-        const along = (d[0] * a.up[0] + d[1] * a.up[1] + d[2] * a.up[2]) * a.perMetre;
-        set(Math.min(maxOffset, Math.max(0, latest.current + along)));
-      });
-      return;
     }
-    const d = [p[0] - sw.last[0], p[1] - sw.last[1], p[2] - sw.last[2]];
-    sw.last = p;
     sw.at = now;
-    sw.axis?.then((a) => {
-      if (!a) return;
-      const along = (d[0] * a.up[0] + d[1] * a.up[1] + d[2] * a.up[2]) * a.perMetre;
+    const frame = sw.frame;
+    // Queued, so reports apply in the order they came whichever read they wait on.
+    sw.queue = sw.queue.then(() => frame).then((f) => {
+      if (!f) return;
+      const to = (from: Vec): Vec => [p[0] - from[0], p[1] - from[1], p[2] - from[2]];
+      const fromNode = to(f.o);
+      const fromLast = sw.last && to(sw.last);
+      const d = fromLast && (gap < 60 || Math.hypot(...fromLast) <= Math.hypot(...fromNode)) ? fromLast : fromNode;
+      sw.last = p;
+      const along = (d[0] * f.up[0] + d[1] * f.up[1] + d[2] * f.up[2]) * f.perMetre;
       set(Math.min(maxOffset, Math.max(0, latest.current + along)));
     });
   };

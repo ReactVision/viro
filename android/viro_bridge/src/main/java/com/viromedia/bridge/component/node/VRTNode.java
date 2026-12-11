@@ -1883,6 +1883,10 @@ public class VRTNode extends VRTComponent {
                             materialWrapper.recreate(videoTexture);
                             nativeMaterial = materialWrapper.getNativeMaterial();
                             materialsChanged = true;
+                    } else if (mMaterials.get(i) != nativeMaterial) {
+                        // Another node recreated this material with its video, disposing the one
+                        // this node was given before it had a context.
+                        materialsChanged = true;
                     }
                 }
 

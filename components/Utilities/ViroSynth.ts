@@ -17,7 +17,7 @@ export type ViroSynthTone = {
   attack?: number;
   /** Seconds to fade out at the end. Default a third of the duration, at most 0.08. */
   release?: number;
-  /** Seconds after the call to start, for a sequence of tones. Default 0. */
+  /** Seconds after the call to start, for a sequence of tones, at most 5. Default 0. */
   delay?: number;
 };
 
@@ -145,7 +145,8 @@ export const ViroSynth = {
     const pendingStart = Math.max(queuedUntil, now);
     for (const tone of tones) {
       const samples = renderTone(tone);
-      const at = Math.max(0, Math.round(((now + (tone.delay ?? 0) * 1000 - pendingStart) / 1000) * SYNTH_SAMPLE_RATE));
+      const delay = Math.min(Math.max(tone.delay ?? 0, 0), 5);
+      const at = Math.max(0, Math.round(((now + delay * 1000 - pendingStart) / 1000) * SYNTH_SAMPLE_RATE));
       if (at + samples.length > pending.length) {
         const grown = new Float32Array(at + samples.length);
         grown.set(pending);

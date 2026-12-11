@@ -111,4 +111,12 @@ describe("ViroSynth.play", () => {
     const last = VIRO_SYNTH_PRESETS.success[2]!;
     expect(total).toBe(Math.round((last.delay! + last.duration) * SYNTH_SAMPLE_RATE));
   });
+
+  it("holds a tone's delay to 5 s", () => {
+    const { ViroSynth, SYNTH_SAMPLE_RATE } = load();
+    ViroSynth.play({ frequency: 440, duration: 0.1, delay: 600 });
+    for (let i = 0; i < 400; i++) jest.advanceTimersByTime(25);
+    const total = mockNative.pushSamples.mock.calls.reduce((n, c) => n + decode(c[1]).length, 0);
+    expect(total).toBe(Math.round(5.1 * SYNTH_SAMPLE_RATE));
+  });
 });

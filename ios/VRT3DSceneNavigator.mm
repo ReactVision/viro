@@ -49,9 +49,6 @@
 - (instancetype)initWithBridge:(RCTBridge *)bridge {
     self = [super initWithBridge:bridge];
     if (self) {
-        VRTMaterialManager *materialManager = [bridge materialManager];
-        [materialManager reloadMaterials];
-
         [self setFrame:CGRectMake(0, 0,
                                   [[UIScreen mainScreen] bounds].size.width,
                                   [[UIScreen mainScreen] bounds].size.height)];
@@ -89,7 +86,7 @@
       
       [self addSubview:(UIView *)_vroView];
       
-      [_bridge.perfMonitor setView:_vroView];
+      [(VRTPerfMonitor *)[_bridge moduleForClass:[VRTPerfMonitor class]] setView:_vroView];
 
       
       // set the scene if it was set before this view was created
@@ -220,6 +217,7 @@
     if (materialManager) {
       [materialManager clearAllMaterials];
     }
+    [(VRTPerfMonitor *)[_bridge moduleForClass:[VRTPerfMonitor class]] forgetView:_vroView];
   }
 
   if (_vroView) {

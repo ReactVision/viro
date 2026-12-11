@@ -74,17 +74,20 @@ RCT_EXPORT_MODULE()
     [_view setDebugHUDEnabled:NO];
 }
 
-/* 
-- (void)setView:(VROViewGVR *)view {
+// A navigator's new view takes the HUD state the dev menu last set.
+- (void)setView:(id<VROView>)view {
     _view = view;
     if (_isShowing) {
-        [self show];
-    }
-    else {
-        [self hide];
+        [_view setDebugHUDEnabled:YES];
     }
 }
-*/
+
+- (void)forgetView:(id<VROView>)view {
+    if (_view == view) {
+        _view = nil;
+    }
+}
+
 - (dispatch_queue_t)methodQueue {
     return RCTGetUIManagerQueue();
 }
@@ -106,15 +109,6 @@ RCT_EXPORT_MODULE()
     }
     
     return _devMenuItem;
-}
-
-@end
-
-@implementation RCTBridge (VRTPerfMonitor)
-
-- (VRTPerfMonitor *)perfMonitor
-{
-    return [self moduleForClass:[VRTPerfMonitor class]];
 }
 
 @end

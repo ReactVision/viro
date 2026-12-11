@@ -42,7 +42,6 @@
 
 @property (nonatomic, copy) NSMutableDictionary<NSString *, NSDictionary *> *materials;
 
-- (void)reloadMaterials;
 - (void)clearAllMaterials;
 - (std::shared_ptr<VROMaterial>)getMaterialByName:(NSString *)name;
 - (NSDictionary *)getVideoTexturesForMaterialName:(NSString *)name;
@@ -55,12 +54,6 @@
 - (void)setTextureForMaterial:(std::shared_ptr<VROMaterial>)material
                       texture:(std::shared_ptr<VROTexture>)texture
                          name:(NSString *)materialPropertyName;
-
-@end
-
-@interface RCTBridge (VRTMaterialManager)
-
-- (VRTMaterialManager *)materialManager;
 
 @end
 

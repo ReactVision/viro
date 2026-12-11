@@ -95,11 +95,6 @@ static NSString * const kRVWatermarkURL =
 - (instancetype)initWithBridge:(RCTBridge *)bridge {
     self = [super initWithBridge:bridge];
     if (self) {
-        // Load materials; must be done each time we have a new context (e.g. after
-        // the EGL context is created by the VROViewAR
-        VRTMaterialManager *materialManager = [bridge materialManager];
-        [materialManager reloadMaterials];
-        
         [self setFrame:CGRectMake(0, 0,
                                   [[UIScreen mainScreen] bounds].size.width,
                                   [[UIScreen mainScreen] bounds].size.height)];
@@ -225,7 +220,7 @@ static NSString * const kRVWatermarkURL =
 
         [self checkARSessionCanStart];
 
-        [_bridge.perfMonitor setView:_vroView];
+        [(VRTPerfMonitor *)[_bridge moduleForClass:[VRTPerfMonitor class]] setView:_vroView];
 
         // set the scene if it was set before this view was created (not likely)
         if (_currentScene) {
@@ -659,11 +654,7 @@ static NSString * const kRVWatermarkURL =
     if (_bridge) {
         VRTMaterialManager *materialManager = [_bridge moduleForClass:[VRTMaterialManager class]];
         [materialManager clearAllMaterials];
-        // RCTPerfMonitor (dev) holds a STRONG ref to the AR view (set in initWithBridge via
-        // [_bridge.perfMonitor setView:_vroView]). If left set, it keeps VROViewAR alive
-        // after unmount, so the view's dealloc/deleteGL never runs and the renderer's
-        // Metal/GPU resources stay resident. Release it before dropping _bridge.
-        [_bridge.perfMonitor setView:nil];
+        [(VRTPerfMonitor *)[_bridge moduleForClass:[VRTPerfMonitor class]] forgetView:_vroView];
         _bridge = nil;
     }
 

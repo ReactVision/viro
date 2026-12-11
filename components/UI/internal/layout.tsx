@@ -53,9 +53,14 @@ export function Place({ x, y, children }: { x: number; y: number; children: Reac
 type Sized = { size?: (props: any) => [number, number] | undefined; fills?: boolean | ((props: any) => boolean); shares?: boolean; inset?: number };
 type Item = React.ReactElement<any>;
 
-export function flatten(children: React.ReactNode): Item[] {
-  return React.Children.toArray(children).flatMap((c) =>
-    !React.isValidElement(c) ? [] : c.type === React.Fragment ? flatten((c as Item).props.children) : [c as Item]);
+// toArray numbers each fragment's children from .0 again, so they take the fragment's key as a prefix.
+export function flatten(children: React.ReactNode, prefix = ""): Item[] {
+  return React.Children.toArray(children).flatMap((c) => {
+    if (!React.isValidElement(c)) return [];
+    const key = prefix + c.key;
+    if (c.type === React.Fragment) return flatten((c as Item).props.children, `${key}:`);
+    return [prefix ? React.cloneElement(c as Item, { key }) : (c as Item)];
+  });
 }
 
 export function sizeOf(item: Item, owner: string): [number, number] {

@@ -1192,22 +1192,7 @@ public class VRTNode extends VRTComponent {
             if (copy == mMaterials.get(i) || !materialName.equals(mMaterials.get(i).getName())) {
                 continue;
             }
-            if ("float".equalsIgnoreCase(uniformType)) {
-                copy.setShaderUniform(uniformName, (Float) value);
-            } else if ("vec2".equalsIgnoreCase(uniformType)) {
-                float[] vec = (float[]) value;
-                copy.setShaderUniform(uniformName, vec[0], vec[1]);
-            } else if ("vec3".equalsIgnoreCase(uniformType)) {
-                float[] vec = (float[]) value;
-                copy.setShaderUniform(uniformName, vec[0], vec[1], vec[2]);
-            } else if ("vec4".equalsIgnoreCase(uniformType)) {
-                float[] vec = (float[]) value;
-                copy.setShaderUniform(uniformName, vec[0], vec[1], vec[2], vec[3]);
-            } else if ("mat4".equalsIgnoreCase(uniformType)) {
-                copy.setShaderUniform(uniformName, (float[]) value);
-            } else if ("sampler2D".equalsIgnoreCase(uniformType)) {
-                copy.setShaderUniform(uniformName, (Texture) value);
-            }
+            MaterialManager.setShaderUniform(copy, uniformName, uniformType, value);
         }
     }
 
@@ -1515,6 +1500,7 @@ public class VRTNode extends VRTComponent {
                         Log.d(TAG, "Copying material via Material(originalMat) constructor");
                         Material mergedMat = new Material(originalMat);
                         Log.d(TAG, "Material copied successfully");
+                        materialManager.applyRegisteredUniforms(mergedMat, originalMat.getName());
 
                         // Copy shader modifiers from shader material
                         // Note: Material class doesn't expose getShaderModifiers in Java,

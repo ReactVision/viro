@@ -225,6 +225,15 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             }
         }
 
+        if (uniformValue != null) {
+            synchronized (this) {
+                MaterialWrapper wrapper = sMaterialsMap.get(materialName);
+                if (wrapper != null) {
+                    wrapper.mUpdatedUniforms.put(uniformName, new Object[]{uniformType, uniformValue});
+                }
+            }
+        }
+
         // Both steps read and rebuild node material state that the prop setters own, so they
         // run on the UI thread like the props do.
         final Object propagatedValue = uniformValue;
@@ -562,6 +571,44 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         }
         parseShaderModifiers(material, definition);
         parseShaderUniforms(material, definition);
+    }
+
+    /**
+     * Sets a registered material's materialUniforms, then the values updateShaderUniform gave it
+     * since, on a copy of it. Uniform values reach a material on the renderer thread, so a copy
+     * made before they land would have none.
+     */
+    public synchronized void applyRegisteredUniforms(Material copy, String name) {
+        MaterialWrapper wrapper = name != null ? sMaterialsMap.get(name) : null;
+        ReadableMap source = wrapper != null ? wrapper.getMaterialSource() : null;
+        if (copy == null || wrapper == null) {
+            return;
+        }
+        if (source != null) {
+            parseShaderUniforms(copy, source);
+        }
+        for (Map.Entry<String, Object[]> uniform : wrapper.mUpdatedUniforms.entrySet()) {
+            setShaderUniform(copy, uniform.getKey(), (String) uniform.getValue()[0], uniform.getValue()[1]);
+        }
+    }
+
+    public static void setShaderUniform(Material material, String uniformName, String uniformType, Object value) {
+        if ("float".equalsIgnoreCase(uniformType)) {
+            material.setShaderUniform(uniformName, (Float) value);
+        } else if ("vec2".equalsIgnoreCase(uniformType)) {
+            float[] vec = (float[]) value;
+            material.setShaderUniform(uniformName, vec[0], vec[1]);
+        } else if ("vec3".equalsIgnoreCase(uniformType)) {
+            float[] vec = (float[]) value;
+            material.setShaderUniform(uniformName, vec[0], vec[1], vec[2]);
+        } else if ("vec4".equalsIgnoreCase(uniformType)) {
+            float[] vec = (float[]) value;
+            material.setShaderUniform(uniformName, vec[0], vec[1], vec[2], vec[3]);
+        } else if ("mat4".equalsIgnoreCase(uniformType)) {
+            material.setShaderUniform(uniformName, (float[]) value);
+        } else if ("sampler2D".equalsIgnoreCase(uniformType)) {
+            material.setShaderUniform(uniformName, (Texture) value);
+        }
     }
 
     private void parseShaderModifiers(Material material, ReadableMap materialMap) {
@@ -964,6 +1011,8 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         private final ReadableMap mMaterialSource;
         private Map<String, Uri> mVideoTextures;
         private VideoTexture mVideoTexture;
+        // The last value updateShaderUniform set for each uniform: name -> {type, value}.
+        private final Map<String, Object[]> mUpdatedUniforms = new HashMap<>();
 
         public MaterialWrapper(String materialName, ReadableMap source) {
             mVideoTextures = new HashMap<String, Uri>();

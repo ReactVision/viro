@@ -608,9 +608,9 @@ export function useViroNode(
           nearestNode(scene, node, (p) => !!p.onDrag)?.endDrag();
         }
         const p = nearestNode(scene, node, (q) => !!(q.onClick || q.onClickState))?.props();
-        p?.onClickState?.(clickState, position as ViroPosition, source);
         // As native: a press that became a ReportOnly swipe is no click.
         if (clickState === ViroClickState.Clicked && swipedScenes.has(scene)) return;
+        p?.onClickState?.(clickState, position as ViroPosition, source);
         if (clickState === ViroClickState.Clicked) {
           p?.onClick?.(position as ViroPosition, source);
         }

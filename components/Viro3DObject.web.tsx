@@ -58,11 +58,9 @@ export function Viro3DObject(props: Props) {
   //
   // A model draws nothing itself, so `materials` reaches it as native's iOS
   // bridge sends it, merged into the model's own materials through its
-  // subtree, ahead of the shader overrides. Only the first applies, as there.
+  // subtree, underneath the shader overrides. Only the first applies, as there.
   const firstMaterial = Array.isArray(props.materials) ? props.materials[0] : props.materials;
-  const overrides = props.shaderOverrides === undefined ? [] : ([] as string[]).concat(props.shaderOverrides);
-  const shaderOverrides = firstMaterial ? [firstMaterial, ...overrides] : props.shaderOverrides;
-  const node = useViroNode({ ...props, shaderOverrides, recursiveBitMasks: true }, undefined, loaded);
+  const node = useViroNode({ ...props, shaderOverrideBase: firstMaterial, recursiveBitMasks: true }, undefined, loaded);
   const renderer = useViroRenderer();
 
   const url = resolveModelSource(props.source);

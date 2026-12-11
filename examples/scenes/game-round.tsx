@@ -3,7 +3,6 @@
  * a time at spots from a fixed list; each tap scores, pops with a particle burst and a sound made in code
  * (ViroSynth, no audio file), and the next orb appears. A HUD shows the score and the time left, and an
  * end card, with a short fanfare, offers another round.
- * Copy from list_assets: spark
  */
 import React, { useRef, useState } from "react";
 import {
@@ -131,7 +130,7 @@ export default function GameRoundSample() {
 
       {pop && (
         <ViroNode key={pop.id} position={pop.at}>
-          <ViroParticleEmitter run loop={false} duration={600} image={{ source: require("./assets/particles/spark.png"), width: 0.05, height: 0.05 }}
+          <ViroParticleEmitter run loop={false} duration={600} image={{ source: ViroUI.sprite("spark"), width: 0.05, height: 0.05 }}
             spawnBehavior={{ particleLifetime: [400, 600], maxParticles: 24, emissionBurst: [{ time: 0, min: 20, max: 24, cycles: 1, cooldownPeriod: 1000 }] }}
             particlePhysics={{ explosiveImpulse: { impulse: 0.6, position: [0, 0, 0], decelerationPeriod: 0.4 } }}
             particleAppearance={{ color: { initialRange: ["#FFFFFF", "#9BE7FF"] }, opacity: { initialRange: [1, 1], interpolation: [{ interval: [300, 600], endValue: 0 }] } }}

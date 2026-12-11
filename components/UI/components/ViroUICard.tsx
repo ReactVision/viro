@@ -88,7 +88,15 @@ export function ViroUICard({
   const [moved, setMoved] = useState(false);
   const [grabLit, setGrabLit] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
-  useEffect(() => setBox(null), [width, height]);
+  // A parent that feeds onResize's size back as `width` or `height` keeps the box: only another value drops it.
+  const sent = useRef<[number, number] | null>(null);
+  const prev = useRef([width, height]);
+  useEffect(() => {
+    const [pw, ph] = prev.current;
+    prev.current = [width, height];
+    const echo = sent.current && (width === pw || width === sent.current[0]) && (height === ph || height === sent.current[1]);
+    if (!echo) setBox(null);
+  }, [width, height]);
   const s = (scale ?? 1) * (readFrom === undefined ? 1 : readFrom / READ_AT);
   const w = box?.w ?? width;
   const contentH = (cw: number) => stack(children, cw - 2 * pad, gap, "ViroUICard").height + 2 * pad;
@@ -129,6 +137,7 @@ export function ViroUICard({
       if (Math.abs(nw - d.last.w) < 0.003 && Math.abs(nh - d.last.h) < 0.003) return;
       d.last = { w: nw, h: nh, cx: d.opp[0] + (d.sx * nw) / 2, cy: d.opp[1] + (d.sy * nh) / 2 };
       setBox({ ...d.last, h: height === undefined ? dragged : nh });
+      sent.current = [nw, nh];
       onResize?.(nw, nh);
     });
   };

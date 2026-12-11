@@ -89,7 +89,7 @@ export default function ModelViewerSample() {
         <ViroUIText text={`Facing ${(turns * 90) % 360} deg`} />
         {showSize && <ViroUIText text={`${height.toFixed(2)} m tall`} color="#3D8BFF" bold />}
         <ViroUIRow>
-          <ViroUIButton label="Turn" width={ViroUI.BUTTON_W} onPress={() => { setTurns((t) => t + 1); setSpinning(true); }} />
+          <ViroUIButton label="Turn" width={ViroUI.BUTTON_W} disabled={spinning} onPress={() => { setTurns((t) => t + 1); setSpinning(true); }} />
           <ViroUIButton label="Size" width={ViroUI.BUTTON_W} onPress={() => setShowSize((s) => !s)} />
         </ViroUIRow>
       </ViroUICard>

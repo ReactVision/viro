@@ -1,6 +1,6 @@
 /**
  * The UI kit: card, panel, text, buttons, controls, scroll view, progress bar and light rig components (ViroUI*),
- * and the ViroUI object with the kit's sizes, theme, draw order and material helpers. surface() and sky() draw their
+ * and the ViroUI object with the kit's sizes, theme, draw order and material helpers. surface(), sky(), sprite() and planet() draw their
  * textures in code, so a scene needs no texture files. A ViroUICard or ViroUIPanel with no height stacks its
  * children top to bottom and grows to fit them; a ViroUIRow puts parts side by side and a ViroUIColumn stacks
  * them with no background. A ViroUIScrollView shows a window onto rows taller than it, scrolled by a swipe or its scrollbar. A part
@@ -55,3 +55,4 @@ export { ViroUI } from "./ViroUI";
 export type { ViroUIMaterialRole, ViroUIMaterials, ViroUIPalette, ViroUIThemeName, ViroUIThemeState, ViroUITone } from "./ViroUITheme";
 export type { ViroUIIconName } from "./internal/icons";
 export type { ViroUISurfaceName } from "./surfaces/surfaces";
+export type { ViroUIPlanetName, ViroUISpriteName } from "./surfaces/sprites";

@@ -54,10 +54,15 @@ export default function GameRoundSample() {
   const remaining = useRef(ROUND_SECONDS);
   const shownLeft = useRef(ROUND_SECONDS);
   const popId = useRef(0);
+  // Frames and taps can arrive before the next render, so these refs, not state, stop a second end or score.
+  const ended = useRef(false);
+  const scored = useRef(-1);
 
   const start = () => {
     remaining.current = ROUND_SECONDS;
     shownLeft.current = ROUND_SECONDS;
+    ended.current = false;
+    scored.current = -1;
     setLeft(ROUND_SECONDS);
     setScore(0);
     setSpot(0);
@@ -67,7 +72,7 @@ export default function GameRoundSample() {
 
   // The clock runs on frame time; state changes only when the shown second does.
   const onUpdate = ({ dt }: { dt: number }) => {
-    if (phase !== "playing") return;
+    if (phase !== "playing" || ended.current) return;
     remaining.current -= dt;
     const seconds = Math.max(0, Math.ceil(remaining.current));
     if (seconds !== shownLeft.current) {
@@ -75,12 +80,15 @@ export default function GameRoundSample() {
       setLeft(seconds);
     }
     if (remaining.current <= 0) {
+      ended.current = true;
       setPhase("over");
       ViroSynth.play("success");
     }
   };
 
   const hit = () => {
+    if (scored.current === spot) return;
+    scored.current = spot;
     ViroSynth.play("pop");
     setScore((s) => s + 1);
     setPop({ id: popId.current++, at: SPOTS[spot % SPOTS.length]! });

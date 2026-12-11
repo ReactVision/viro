@@ -25,8 +25,10 @@ import android.net.Uri;
 
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableMap;
+import com.viromedia.bridge.module.MaterialManager;
 import com.viromedia.bridge.utility.ViroEventEmitter;
 import com.viro.core.AsyncObject3DListener;
+import com.viro.core.Geometry;
 import com.viro.core.ViroContext;
 import com.viro.core.internal.ExecutableAnimation;
 import com.viro.core.Material;
@@ -37,11 +39,11 @@ import com.viromedia.bridge.utility.Helper;
 import com.viromedia.bridge.utility.ViroLog;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import android.util.Log;
 import android.util.Pair;
 
 public class VRT3DObject extends VRTControl {
@@ -94,6 +96,7 @@ public class VRT3DObject extends VRTControl {
     private List<Pair<String, Float>> mMorphTargets;
     private List<String> mResources = null;
     protected boolean mObjLoaded = false;
+    private HashMap<Node, List<Material>> mChildMaterialMergeOriginals;
     private boolean mSourceChanged = false;
     private Object3D.Type mType;
 
@@ -171,9 +174,122 @@ public class VRT3DObject extends VRTControl {
     @Override
     public void setMaterials(List<Material> materials) {
         if (mObjLoaded) {
-            super.setMaterials(materials);
+            setMaterialsOnRootGeometry(materials);
+            if (materials == null || materials.isEmpty()) {
+                restoreChildMaterials();
+            } else {
+                mergeMaterialOntoChildren(materials);
+            }
+            // The meshes have fresh materials: the shader overrides and the node's shader props
+            // go on top of these.
+            reapplyMaterialLayers(true);
         }
         mMaterials = materials;
+    }
+
+    @Override
+    public void setShaderOverrides(List<String> shaderOverrides) {
+        boolean clearing = (shaderOverrides == null || shaderOverrides.isEmpty())
+                && mShaderOverrides != null && !mShaderOverrides.isEmpty();
+        super.setShaderOverrides(shaderOverrides);
+        // Clearing gave each mesh its own material back; under the materials prop it takes the merge again.
+        if (clearing && mObjLoaded && mMaterials != null && !mMaterials.isEmpty()) {
+            mergeMaterialOntoChildren(mMaterials);
+            reapplyNodeShaderProps();
+        }
+    }
+
+    @Override
+    protected List<Material> meshOwnMaterials(Node node, Geometry geometry) {
+        List<Material> own = mChildMaterialMergeOriginals != null ? mChildMaterialMergeOriginals.get(node) : null;
+        return own != null ? own : geometry.getMaterials();
+    }
+
+    @Override
+    protected void mergeMaterialsPropOntoMesh(Material copy) {
+        if (!mObjLoaded || mMaterials == null || mMaterials.isEmpty()) {
+            return;
+        }
+        Material override = mMaterials.get(0);
+        copyShaderModifiersAndUniforms(override, copy, authoredSource(override));
+    }
+
+    private ReadableMap authoredSource(Material material) {
+        MaterialManager.MaterialWrapper wrapper = getReactContext()
+                .getNativeModule(MaterialManager.class).getMaterialWrapper(material.getName());
+        return wrapper != null ? wrapper.getMaterialSource() : null;
+    }
+
+    // A cleared `materials` prop gives each mesh its own materials back.
+    private void restoreChildMaterials() {
+        Node root = getNodeJni();
+        if (root == null || isTornDown() || mChildMaterialMergeOriginals == null
+                || mChildMaterialMergeOriginals.isEmpty()) {
+            return;
+        }
+        restoreChildMaterials(root);
+        mChildMaterialMergeOriginals.clear();
+    }
+
+    private void restoreChildMaterials(Node node) {
+        for (Node child : node.getChildNodes()) {
+            Geometry geometry = child.getGeometry();
+            List<Material> originals = mChildMaterialMergeOriginals.get(child);
+            if (geometry != null && originals != null) {
+                geometry.setMaterials(originals);
+                geometry.updateSubstrate();
+            }
+            restoreChildMaterials(child);
+        }
+    }
+
+    // super.setMaterials replaces the root geometry's materials, but a GLB keeps its geometry
+    // on child nodes, so without this merge a `materials` prop reaches nothing a model draws.
+    // Each mesh keeps its own material and takes the first material's lighting model, the
+    // properties its author named and its shader modifiers, as VRTNode.mm does on iOS.
+    private void mergeMaterialOntoChildren(List<Material> materials) {
+        Node root = getNodeJni();
+        if (root == null || isTornDown() || materials == null || materials.isEmpty()) {
+            return;
+        }
+        Material override = materials.get(0);
+        ReadableMap authored = authoredSource(override);
+        if (mChildMaterialMergeOriginals == null) {
+            mChildMaterialMergeOriginals = new HashMap<>();
+        }
+        mergeMaterialOntoChildren(root, override, authored);
+    }
+
+    private void mergeMaterialOntoChildren(Node node, Material override, ReadableMap authored) {
+        for (Node child : node.getChildNodes()) {
+            Geometry geometry = child.getGeometry();
+            if (geometry != null) {
+                // Always merge onto the model's own materials, not onto an earlier merge.
+                List<Material> originals = mChildMaterialMergeOriginals.get(child);
+                if (originals == null) {
+                    // Under shaderOverrides the mesh holds merged copies, and the model's own
+                    // materials are what the overrides saved.
+                    List<Material> current = mChildNodeOriginalMaterials != null
+                            && mChildNodeOriginalMaterials.containsKey(child)
+                            ? mChildNodeOriginalMaterials.get(child) : geometry.getMaterials();
+                    if (current != null && !current.isEmpty()) {
+                        originals = new ArrayList<>(current);
+                        mChildMaterialMergeOriginals.put(child, originals);
+                    }
+                }
+                if (originals != null) {
+                    ArrayList<Material> merged = new ArrayList<>();
+                    for (Material original : originals) {
+                        Material copy = new Material(original);
+                        copyShaderModifiersAndUniforms(override, copy, authored);
+                        merged.add(copy);
+                    }
+                    geometry.setMaterials(merged);
+                    geometry.updateSubstrate();
+                }
+            }
+            mergeMaterialOntoChildren(child, override, authored);
+        }
     }
 
     @Override
@@ -197,6 +313,7 @@ public class VRT3DObject extends VRTControl {
         Node nodeJni = getNodeJni();
         if (nodeJni != null && !isTornDown()){
             nodeJni.removeAllChildNodes();
+            mChildMaterialMergeOriginals = null;
         }
 
         loadDidStart();
@@ -215,24 +332,13 @@ public class VRT3DObject extends VRTControl {
                 }
 
                 vrt3DObject.mObjLoaded = true;
+                // The materials prop, then the shader overrides and the node's shader props,
+                // over the loaded meshes.
                 if (mMaterials != null) {
-                    // set materials on the node after it's finished loading
                     setMaterials(mMaterials);
-                }
-
-                // Apply shader overrides if specified (preserves textures)
-                Log.d(TAG, "VRT3DObject loaded, mShaderOverrides: " +
-                      (mShaderOverrides != null ? mShaderOverrides.size() + " overrides" : "null"));
-                if (mShaderOverrides != null && !mShaderOverrides.isEmpty()) {
-                    Log.d(TAG, "Applying shader overrides recursively: " + mShaderOverrides);
-                    vrt3DObject.applyShaderOverridesRecursive(true);
-                    Log.d(TAG, "Shader overrides applied");
                 } else {
-                    Log.d(TAG, "No shader overrides to apply");
+                    vrt3DObject.reapplyMaterialLayers(true);
                 }
-
-                // Per-node shaderModifiers / materialUniforms, over the loaded meshes
-                vrt3DObject.reapplyNodeShaderProps();
 
                 // Set the bitmasks recursively now that the tree is loaded
                 object.setLightReceivingBitMask(mLightReceivingBitMask);

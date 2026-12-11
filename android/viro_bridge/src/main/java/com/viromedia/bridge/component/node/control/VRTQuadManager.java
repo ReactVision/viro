@@ -31,6 +31,8 @@ import com.viromedia.bridge.utility.ViroEvents;
 
 import java.util.Map;
 
+import javax.annotation.Nullable;
+
 public class VRTQuadManager extends VRTControlManager<VRTQuad> {
 
     public VRTQuadManager(ReactApplicationContext context) {
@@ -73,6 +75,11 @@ public class VRTQuadManager extends VRTControlManager<VRTQuad> {
         }
 
         view.setUVCoordinates(u0, v0, u1, v1);
+    }
+
+    @ReactProp(name = "shaderOverrides")
+    public void setShaderOverrides(VRTQuad view, @Nullable ReadableArray shaderOverrides) {
+        setShaderOverridesFromProp(view, shaderOverrides);
     }
 
     @ReactProp(name = "lightReceivingBitMask", defaultInt = 1)

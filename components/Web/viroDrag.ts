@@ -233,7 +233,8 @@ export type DragPlane = { planePoint?: number[]; planeNormal?: number[]; maxDist
 /**
  * Where a node's origin goes while dragged, as a function of the pointer's ray.
  *
- * - FixedDistance keeps the grabbed point at its distance from the camera.
+ * - FixedDistance keeps the grabbed point at its distance from the camera; ReportOnly
+ *   reports the same positions and leaves the node where it is.
  * - FixedDistanceOrigin keeps the node's origin at its distance from the camera.
  * - FixedToPlane slides along `dragPlane`, within its maxDistance (default 10 m) of the camera.
  * - FixedToWorld slides along the horizontal plane through the grabbed point:
@@ -246,7 +247,8 @@ export function dragFollower(
   start: { ray: { origin: Vec3; dir: Vec3 }; hit: Vec3; node: Vec3 },
 ): ((ray: { origin: Vec3; dir: Vec3 }) => Vec3 | null) | null {
   switch (dragType) {
-    case "FixedDistance": {
+    case "FixedDistance":
+    case "ReportOnly": {
       const d = length(sub(start.hit, start.ray.origin));
       return (ray) => add(start.node, sub(add(ray.origin, scale(ray.dir, d)), start.hit));
     }

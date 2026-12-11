@@ -25,7 +25,6 @@ import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.WritableMap;
 import com.viromedia.bridge.utility.ViroEventEmitter;
-import com.viro.core.Material;
 import com.viro.core.VideoTexture;
 import com.viromedia.bridge.module.MaterialManager;
 import com.viromedia.bridge.utility.ViroEvents;
@@ -178,11 +177,12 @@ public class VRTMaterialVideo extends VRTComponent implements MaterialManager.Ma
         mVideoTexture = null;
           // get material manager
         MaterialManager materialManager = this.getReactContext().getNativeModule(MaterialManager.class);
-        Material nativeMaterial = materialManager.getMaterial(mMaterial);
+        MaterialManager.MaterialWrapper wrapper = materialManager.getMaterialWrapper(mMaterial);
+        VideoTexture videoTexture = wrapper != null ? wrapper.getVideoTexture() : null;
 
-        if (nativeMaterial.getDiffuseTexture() instanceof VideoTexture) {
+        if (videoTexture != null) {
             mDelegate = new VRTMaterialVideo.VideoSurfaceDelegate(this);
-            mVideoTexture = ((VideoTexture) nativeMaterial.getDiffuseTexture());
+            mVideoTexture = videoTexture;
             mVideoTexture.setPlaybackListener(mDelegate);
         }
     }

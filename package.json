@@ -68,6 +68,7 @@
     "shims",
     "scripts",
     "examples",
+    "!examples/scenes",
     "app.plugin.js",
     "android/react_viro",
     "android/viro_renderer",

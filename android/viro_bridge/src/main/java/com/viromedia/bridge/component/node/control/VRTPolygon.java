@@ -37,6 +37,8 @@ public class VRTPolygon extends VRTControl {
     private float mV1 = 1;
     private boolean mGeometryNeedsUpdate = false;
     private boolean mARShadowReceiver = false;
+    // The default this class put under the kept polygon, null once anything else holds that place.
+    private Material mDefaultMaterial;
     private List<Vector> mVertices = new ArrayList<>();
     private List<List<Vector>> mHoles = new ArrayList<>();
 
@@ -52,12 +54,16 @@ public class VRTPolygon extends VRTControl {
         mGeometryNeedsUpdate = true;
     }
 
+    // A rebuilt polygon draws one frame with the default white material before its materials land, so the
+    // same shape sent again (any re-render can resend it) must not rebuild it.
     public void setVertices(List<Vector> coords) {
+        if (coords.equals(mVertices)) return;
         mVertices = coords;
         mGeometryNeedsUpdate = true;
     }
 
     public void setHoles(List<List<Vector>> holes) {
+        if (holes.equals(mHoles)) return;
         mHoles = holes;
         mGeometryNeedsUpdate = true;
     }
@@ -80,8 +86,10 @@ public class VRTPolygon extends VRTControl {
 
         if (mNativePolygon == null) {
             mNativePolygon = new Polygon(mVertices, mHoles, mU0, mV0, mU1, mV1);
+            mDefaultMaterial = null;
             setGeometry(mNativePolygon);
         }
+        mGeometryNeedsUpdate = false;
 
         applyMaterials();
     }
@@ -95,16 +103,26 @@ public class VRTPolygon extends VRTControl {
             for (Material material : materials) {
                 material.setShadowMode(mARShadowReceiver ? Material.ShadowMode.TRANSPARENT : Material.ShadowMode.NORMAL);
             }
+            mDefaultMaterial = null;
             super.setMaterials(materials);
         }
         /*
          If no material was assigned to this surface, then set a default material with the correct
          shadow mode.
          */
-        else if (mNativePolygon.getMaterials() == null) {
-            Material material = new Material();
-            material.setShadowMode(mARShadowReceiver ? Material.ShadowMode.TRANSPARENT : Material.ShadowMode.NORMAL);
-            mNativePolygon.setMaterials(Arrays.asList(material));
+        else {
+            Material.ShadowMode mode = mARShadowReceiver ? Material.ShadowMode.TRANSPARENT : Material.ShadowMode.NORMAL;
+            boolean kept = mNativePolygon.getMaterials() != null;
+            // A kept polygon gets a new default: going back to NORMAL on the same material leaves
+            // its depth writes and shadow casting off.
+            if (!kept || (mDefaultMaterial != null && mDefaultMaterial.getShadowMode() != mode)) {
+                mDefaultMaterial = new Material();
+                mDefaultMaterial.setShadowMode(mode);
+                mNativePolygon.setMaterials(Arrays.asList(mDefaultMaterial));
+                if (kept) {
+                    reapplyMaterialLayers(false);
+                }
+            }
         }
     }
 

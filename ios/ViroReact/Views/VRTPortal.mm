@@ -26,7 +26,6 @@
 //
 
 #import "VRTPortal.h"
-#import "VRT3DObject.h"
 #import <React/RCTLog.h>
 
 @interface VRTPortal ()
@@ -43,14 +42,6 @@
     return self;
 }
 
-- (void)insertReactSubview:(UIView *)subview atIndex:(NSInteger)atIndex {
-    VRT_RETURN_IF_NIL_SUBVIEW(subview, atIndex);
-    if(![subview isKindOfClass:[VRT3DObject class]]) {
-           RCTLogError(@"Only a Viro3DObject can be a child of ViroPortal.");
-    }
- 
-    [super insertReactSubview:subview atIndex:atIndex];
-}
 - (std::shared_ptr<VRONode>)createVroNode {
     return std::make_shared<VROPortalFrame>();
 }

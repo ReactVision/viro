@@ -125,10 +125,6 @@
   //  _gvrController.forceLandscape = _vrModeEnabled;
   //  _vroView = (id<VROView>) _gvrController.view;
     
-    // Load materials; must be done each time we have a new context (e.g. after
-    // the EGL context is created by the VROViewGVR
-    VRTMaterialManager *materialManager = [self.bridge materialManager];
-    [materialManager reloadMaterials];
    // VROViewGVR *viewCardboard = (VROViewGVR *) _gvrController.view;
    // [viewCardboard setAutoresizingMask:UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight];
     _vroView.renderDelegate = self;
@@ -144,7 +140,7 @@
     
   //  [self addSubview:viewCardboard];
     self.currentViews = [[NSMutableArray alloc] init];
-    [self.bridge.perfMonitor setView:_vroView];
+    [(VRTPerfMonitor *)[self.bridge moduleForClass:[VRTPerfMonitor class]] setView:_vroView];
     
     return YES;
 }

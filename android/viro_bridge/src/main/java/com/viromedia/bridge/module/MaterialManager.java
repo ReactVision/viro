@@ -225,17 +225,23 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             }
         }
 
-        // Propagate uniform updates to:
-        // 1. Shader override clones (for shaderOverrides on 3D models)
-        // 2. All geometries using this material directly (for materials prop)
-        if (uniformValue != null) {
-            com.viromedia.bridge.component.node.VRTNode.updateShaderOverrideUniform(
-                materialName, uniformName, uniformType, uniformValue);
-        }
+        // Both steps read and rebuild node material state that the prop setters own, so they
+        // run on the UI thread like the props do.
+        final Object propagatedValue = uniformValue;
+        UiThreadUtil.runOnUiThread(() -> {
+            // Propagate uniform updates to:
+            // 1. Shader override clones (for shaderOverrides on 3D models)
+            // 2. All geometries using this material directly (for materials prop)
+            if (propagatedValue != null) {
+                com.viromedia.bridge.component.node.VRTNode.updateShaderOverrideUniform(
+                    materialName, uniformName, uniformType, propagatedValue);
+            }
 
-        // Refresh all nodes using this material directly (materials={["name"]} prop)
-        // This re-applies the material with updated uniforms to the geometry
-        com.viromedia.bridge.component.node.VRTNode.refreshNodesUsingMaterial(materialName);
+            // Refresh all nodes using this material directly (materials={["name"]} prop)
+            // This re-applies the material with updated uniforms to the geometry
+            com.viromedia.bridge.component.node.VRTNode.refreshNodesUsingMaterial(
+                materialName, uniformName, uniformType, propagatedValue);
+        });
     }
 
     private void loadMaterials(ReadableMap newMaterials) {

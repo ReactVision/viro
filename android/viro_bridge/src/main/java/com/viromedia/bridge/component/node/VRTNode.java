@@ -1121,11 +1121,93 @@ public class VRTNode extends VRTComponent {
      * Refresh materials from current mMaterials list.
      * Called when shader uniforms are updated to propagate changes to geometry.
      */
-    private void refreshMaterialsOnGeometry() {
+    private void refreshMaterialsOnGeometry(String materialName, String uniformName,
+                                            String uniformType, Object uniformValue) {
         if (mMaterials != null && mNodeJni != null && mNodeJni.getGeometry() != null) {
-            mNodeJni.getGeometry().copyAndSetMaterials(mMaterials);
+            Geometry geometry = mNodeJni.getGeometry();
+            geometry.copyAndSetMaterials(mMaterials);
             mGeometryHoldsMaterialsProp = true;
             reapplyMaterialLayers(false);
+
+            // The layers above copied mMaterials at once, while the registered material's new
+            // uniform is still queued for the renderer thread, so the copies take it here.
+            List<Material> baseline = mNodeShaderBaseline != null ? mNodeShaderBaseline.get(mNodeJni) : null;
+            MaterialManager materialManager = getReactContext().getNativeModule(MaterialManager.class);
+            if (uniformValue != null && (!mGeometryHoldsMaterialsProp || baseline != null)
+                    && !shaderOverrideDefinesUniform(uniformName, materialManager)) {
+                setShaderUniformOnCopies(geometry.getMaterials(), materialName, uniformName, uniformType, uniformValue);
+                setShaderUniformOnCopies(baseline, materialName, uniformName, uniformType, uniformValue);
+                // The node's own values win over the shared material's.
+                if (mNodeMaterialUniforms != null && baseline != null && geometry.getMaterials() != null) {
+                    for (Material applied : geometry.getMaterials()) {
+                        materialManager.applyShaderProps(applied, mNodeMaterialUniforms);
+                    }
+                }
+            }
+        }
+    }
+
+    // A merged copy takes an override's uniforms natively at once, ahead of any queued setter,
+    // so a value set on it afterwards would replace the override's.
+    private boolean shaderOverrideDefinesUniform(String uniformName, MaterialManager materialManager) {
+        if (mShaderOverrides == null) {
+            return false;
+        }
+        for (String overrideName : mShaderOverrides) {
+            MaterialManager.MaterialWrapper wrapper = materialManager.getMaterialWrapper(overrideName);
+            ReadableMap source = wrapper != null ? wrapper.getMaterialSource() : null;
+            if (source == null) {
+                continue;
+            }
+            for (String key : new String[]{"materialUniforms", "shaderUniforms"}) {
+                if (!source.hasKey(key)) {
+                    continue;
+                }
+                if (source.getType(key) == ReadableType.Map) {
+                    if (source.getMap(key).hasKey(uniformName)) {
+                        return true;
+                    }
+                } else if (source.getType(key) == ReadableType.Array) {
+                    ReadableArray uniforms = source.getArray(key);
+                    for (int i = 0; i < uniforms.size(); i++) {
+                        if (uniforms.getType(i) == ReadableType.Map && uniforms.getMap(i).hasKey("name")
+                                && uniformName.equals(uniforms.getMap(i).getString("name"))) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // `copies` lines up with mMaterials; a copy has no name of its own.
+    private void setShaderUniformOnCopies(List<Material> copies, String materialName, String uniformName,
+                                          String uniformType, Object value) {
+        if (copies == null || copies.size() != mMaterials.size()) {
+            return;
+        }
+        for (int i = 0; i < copies.size(); i++) {
+            Material copy = copies.get(i);
+            if (copy == mMaterials.get(i) || !materialName.equals(mMaterials.get(i).getName())) {
+                continue;
+            }
+            if ("float".equalsIgnoreCase(uniformType)) {
+                copy.setShaderUniform(uniformName, (Float) value);
+            } else if ("vec2".equalsIgnoreCase(uniformType)) {
+                float[] vec = (float[]) value;
+                copy.setShaderUniform(uniformName, vec[0], vec[1]);
+            } else if ("vec3".equalsIgnoreCase(uniformType)) {
+                float[] vec = (float[]) value;
+                copy.setShaderUniform(uniformName, vec[0], vec[1], vec[2]);
+            } else if ("vec4".equalsIgnoreCase(uniformType)) {
+                float[] vec = (float[]) value;
+                copy.setShaderUniform(uniformName, vec[0], vec[1], vec[2], vec[3]);
+            } else if ("mat4".equalsIgnoreCase(uniformType)) {
+                copy.setShaderUniform(uniformName, (float[]) value);
+            } else if ("sampler2D".equalsIgnoreCase(uniformType)) {
+                copy.setShaderUniform(uniformName, (Texture) value);
+            }
         }
     }
 
@@ -1175,9 +1257,10 @@ public class VRTNode extends VRTComponent {
 
     /**
      * Static method to refresh all nodes using a specific material.
-     * Called from MaterialManager when shader uniforms are updated.
+     * Called from MaterialManager, on the UI thread, when shader uniforms are updated.
      */
-    public static void refreshNodesUsingMaterial(String materialName) {
+    public static void refreshNodesUsingMaterial(String materialName, String uniformName,
+                                                 String uniformType, Object uniformValue) {
         java.util.Set<WeakReference<VRTNode>> nodes = sMaterialUsageRegistry.get(materialName);
         if (nodes == null) {
             return;
@@ -1188,7 +1271,7 @@ public class VRTNode extends VRTComponent {
         for (WeakReference<VRTNode> nodeRef : nodes) {
             VRTNode node = nodeRef.get();
             if (node != null && !node.isTornDown()) {
-                node.refreshMaterialsOnGeometry();
+                node.refreshMaterialsOnGeometry(materialName, uniformName, uniformType, uniformValue);
             }
         }
     }

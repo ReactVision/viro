@@ -11,6 +11,9 @@ export const ems = (s: string) => [...s].reduce((sum, c) => sum + glyphEms(c), 0
 /** The lines `text` wraps to in a box `width` metres wide, breaking at spaces and at "\n". An estimate. */
 export function linesFor(text: string, width = TEXT_W, fontSize = 48, bold = false): number {
   const box = width / TEXT_SCALE / (fontSize * EM * (bold ? BOLD_W : 1));
+  // No glyph fits a box under 0.24 em (float subtraction in a parent can leave a width like 1e-16), and NaN
+  // or a width of 0 or less has no line count at all.
+  if (!(box >= 0.24)) return text.split("\n").length;
   let lines = 0;
   for (const paragraph of text.split("\n")) {
     lines++;
@@ -23,7 +26,11 @@ export function linesFor(text: string, width = TEXT_W, fontSize = 48, bold = fal
         used = w;
       }
       // A word longer than a line is broken inside it.
-      for (; used > box; used -= box) lines++;
+      if (used > box) {
+        const extra = Math.ceil(used / box) - 1;
+        lines += extra;
+        used -= extra * box;
+      }
     }
   }
   return lines;

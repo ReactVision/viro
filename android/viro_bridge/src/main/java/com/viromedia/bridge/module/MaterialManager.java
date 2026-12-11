@@ -78,7 +78,9 @@ public class MaterialManager extends ReactContextBaseJavaModule {
     }
 
     private final ReactApplicationContext mContext;
-    private volatile boolean mShouldReload = false;
+    // Bumped when a navigator's renderer goes away. A wrapper built under an older value holds
+    // textures from that renderer's GL context, and is rebuilt when it is next looked up.
+    private int mRendererGeneration = 0;
 
     public MaterialManager(ReactApplicationContext reactContext) {
         super(reactContext);
@@ -100,19 +102,17 @@ public class MaterialManager extends ReactContextBaseJavaModule {
     }
 
     public synchronized Material getMaterial(String name) {
-        reloadMaterials();
-        if (sMaterialsMap.containsKey(name)) {
-            return sMaterialsMap.get(name).getNativeMaterial();
-        }
-        return null;
+        MaterialWrapper wrapper = getMaterialWrapper(name);
+        return wrapper != null ? wrapper.getNativeMaterial() : null;
     }
 
     public synchronized MaterialWrapper getMaterialWrapper(String name) {
-        reloadMaterials();
-        if (sMaterialsMap.containsKey(name)) {
-            return sMaterialsMap.get(name);
+        MaterialWrapper wrapper = sMaterialsMap.get(name);
+        if (wrapper != null && wrapper.mRendererGeneration != mRendererGeneration) {
+            wrapper.recreate();
+            wrapper.mRendererGeneration = mRendererGeneration;
         }
-        return null;
+        return wrapper;
     }
 
     public synchronized boolean isVideoMaterial(String name) {
@@ -125,24 +125,10 @@ public class MaterialManager extends ReactContextBaseJavaModule {
     }
 
     /**
-     * Call this method if we should reload/recreate all the materials the
-     * next time we create them.
+     * Call this when a renderer is destroyed: every material is rebuilt on its next lookup.
      */
-    public void shouldReload() {
-        mShouldReload = true;
-    }
-
-    /**
-     * This function goes through every material and reloads the material
-     */
-    public synchronized void reloadMaterials() {
-        if (mShouldReload) {
-            for (String key : sMaterialsMap.keySet()) {
-                MaterialWrapper material = sMaterialsMap.get(key);
-                material.recreate();
-            }
-            mShouldReload = false;
-        }
+    public synchronized void shouldReload() {
+        mRendererGeneration++;
     }
 
     public void setMaterialChangeListener(String name, MaterialChangeListener listener) {
@@ -259,6 +245,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             ReadableMap material = newMaterials.getMap(key);
             MaterialWrapper materialWrapper = createMaterial(key, material);
             synchronized (this) {
+                materialWrapper.mRendererGeneration = mRendererGeneration;
                 sMaterialsMap.put(key, materialWrapper);
             }
             // A node can mount before this method reaches its material; it takes the material now.
@@ -964,6 +951,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
      * MaterialWrapper Class
      */
     public class MaterialWrapper {
+        private int mRendererGeneration;
         private String mMaterialName;
         private Material mNativeMaterial;
         // the source map that specified this material.

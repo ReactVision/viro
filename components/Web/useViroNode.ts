@@ -183,6 +183,11 @@ export interface ViroWebNodeProps {
  * clicks go on to the nearest ancestor that takes them, and a press on a
  * clickable child drags the nearest ancestor with onDrag.
  */
+// viro-web-renderer 1.4.x has no setShaderOverrides; later builds do.
+type ShaderOverridesScene = ViroSceneApi & {
+  setShaderOverrides?: (node: ViroHandle, materials: ViroHandle[]) => boolean;
+};
+
 type NodeEntry = { parent: ViroHandle; props(): ViroWebNodeProps; startDrag(hit: number[]): void; endDrag(): void };
 const nodeEntries = new WeakMap<ViroSceneApi, Map<ViroHandle, NodeEntry>>();
 
@@ -728,8 +733,10 @@ export function useViroNode(
     }
     const base = overrideBase ? createMaterialFromRegistry(scene, overrideBase) : 0;
     const handles = [base, override].filter(Boolean);
-    // Renderers before setShaderOverrides have no method to call (the wasm ships with its wrapper).
-    if (typeof scene.setShaderOverrides === "function" && scene.setShaderOverrides(node, handles)) {
+    // Renderers before setShaderOverrides have no method to call (the wasm ships with its
+    // wrapper), and their types do not declare it, so it is read as optional.
+    const setShaderOverrides = (scene as ShaderOverridesScene).setShaderOverrides;
+    if (typeof setShaderOverrides === "function" && setShaderOverrides.call(scene, node, handles)) {
       overridesSetRef.current = handles.length > 0;
       return;
     }

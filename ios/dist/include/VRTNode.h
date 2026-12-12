@@ -160,6 +160,13 @@ extern const int k2DPointsPerSpatialUnit;
 // Clones materials and merges shader modifiers. Used for 3D models.
 - (void)applyShaderOverridesRecursive:(BOOL)recursive;
 
+// After a loaded model's `materials` change: merge them onto its meshes, or give the meshes their
+// own materials back when cleared, then apply the shader overrides again.
+- (void)reapplyModelMaterials;
+
+// Drop the meshes' saved materials before a model is replaced: they are keyed by node address.
+- (void)forgetModelMaterials;
+
 // VROEventDelegateProtocol
 - (void) onHover:(int)source node:(std::shared_ptr<VRONode>)node isHovering:(bool)isHovering hoverLocation:(std::vector<float>)location;
 - (void) onClick:(int)source node:(std::shared_ptr<VRONode>)node clickState:(VROEventDelegate::ClickState)clickState clickLocation:(std::vector<float>)location;

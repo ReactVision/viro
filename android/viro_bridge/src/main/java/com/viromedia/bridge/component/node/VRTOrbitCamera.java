@@ -50,6 +50,9 @@ public class VRTOrbitCamera extends VRTCamera {
     @Override
     public void onPropsSet() {
         super.onPropsSet();
+        if (mNativeCamera == null || mFocalPoint == null) {
+            return;
+        }
         mNativeCamera.setOrbitFocalPoint(new Vector(mFocalPoint));
     }
 }

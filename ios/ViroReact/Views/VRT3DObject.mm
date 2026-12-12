@@ -123,6 +123,17 @@
     _sourceChanged = YES;
 }
 
+- (void)setMaterials:(NSArray<NSString *> *)materials {
+    // A re-render sets the prop again with equal values; rebuilding every mesh then is wasted work.
+    NSArray<NSString *> *previous = self.materials;
+    BOOL unchanged = (previous.count == 0 && materials.count == 0) || [previous isEqualToArray:materials];
+    [super setMaterials:materials];
+    // super reaches only the root node; a model's meshes are its children.
+    if (_modelLoaded && !unchanged) {
+        [self reapplyModelMaterials];
+    }
+}
+
 - (void)setMorphTargets:(NSArray *)morphTargets {
     _morphTargets = morphTargets;
     if (!_modelLoaded){
@@ -214,6 +225,7 @@
     for (std::shared_ptr<VRONode> child : self.node->getChildNodes()) {
         child->removeFromParentNode();
     }
+    [self forgetModelMaterials];
     _modelLoaded = NO;
     __weak VRT3DObject *weakSelf = self;
     std::function<void(std::shared_ptr<VRONode> node, bool success)> onFinish =

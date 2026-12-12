@@ -46,6 +46,7 @@
 - (void)clearAllMaterials;
 - (std::shared_ptr<VROMaterial>)getMaterialByName:(NSString *)name;
 - (NSDictionary *)getVideoTexturesForMaterialName:(NSString *)name;
+- (std::shared_ptr<VROTexture>)videoTextureForMaterialName:(NSString *)name;
 - (BOOL)isVideoMaterial:(NSString *)materialName;
 - (void)addMaterialChangedListener:(NSString *)name listener:(id<VRTMaterialChangedDelegate>)listener;
 - (void)removeMaterialChangedListener:(NSString *)name listener:(id<VRTMaterialChangedDelegate>)listener;

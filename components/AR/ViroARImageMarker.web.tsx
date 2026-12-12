@@ -11,7 +11,7 @@
  * onAnchorRemoved does not fire.
  */
 import * as React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useViroAR, ViroParentNodeContext } from "../Web/ViroWebContext";
 import { useViroNode, type ViroWebNodeProps } from "../Web/useViroNode";
 import { warnOnce } from "../Web/viroWarnOnce";
@@ -44,39 +44,64 @@ const FACING_CAMERA: Vec3 = [90, 0, 0];
 // Far enough that the print fills about half a portrait phone's width, which sees
 // about 0.6 m across for each metre away.
 const METRES_AWAY_PER_METRE_WIDE = 2.8;
+const VIEW_WIDTH_PER_METRE = 0.6;
+// The share of the view width a row of several prints may fill.
+const ROW_FILL = 0.85;
 const MIN_DISTANCE = 0.4;
 const MAX_DISTANCE = 3;
-const GAP = 0.15;
 
-// Markers in mount order, so a second print stands beside the first instead of on it.
-const mounted: string[] = [];
+// Every mounted print's width, in mount order. The prints stand side by side in one row,
+// centred, at one distance that keeps the whole row in the starting view.
+const widths = new Map<string, number>();
+const listeners = new Set<() => void>();
+let layoutVersion = 0;
 let nextMarkerId = 1;
 
-function slotOffset(slot: number, width: number): number {
-  // 0, then right, left, further right, ...
-  if (slot === 0) return 0;
-  const step = Math.ceil(slot / 2) * (width + GAP);
-  return slot % 2 === 1 ? step : -step;
+function layoutChanged() {
+  layoutVersion++;
+  listeners.forEach((listener) => listener());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+const getLayoutVersion = () => layoutVersion;
+
+function placeInRow(id: string, ownWidth: number): { x: number; distance: number } {
+  const all = widths.has(id) ? [...widths.entries()] : [[id, ownWidth] as [string, number]];
+  const widest = Math.max(...all.map(([, w]) => w));
+  const gap = widest / 4;
+  const row = all.reduce((sum, [, w]) => sum + w, 0) + gap * (all.length - 1);
+  const distance = Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, widest * METRES_AWAY_PER_METRE_WIDE,
+    all.length > 1 ? row / (VIEW_WIDTH_PER_METRE * ROW_FILL) : 0));
+  let left = -row / 2;
+  for (const [key, w] of all) {
+    if (key === id) return { x: left + w / 2, distance };
+    left += w + gap;
+  }
+  return { x: 0, distance };
 }
 
 export function ViroARImageMarker(props: Props) {
   const { virtual } = useViroAR();
   const id = useRef(`image-marker-${nextMarkerId++}`).current;
-  const [slot, setSlot] = useState(0);
   const [found, setFound] = useState(false);
-
-  useEffect(() => {
-    mounted.push(id);
-    setSlot(mounted.indexOf(id));
-    return () => {
-      mounted.splice(mounted.indexOf(id), 1);
-    };
-  }, [id]);
+  useSyncExternalStore(subscribe, getLayoutVersion);
 
   const target = props.target ? ViroARTrackingTargets.getTarget(props.target) : undefined;
   const width: number = target?.physicalWidth ?? 0.2;
-  const distance = Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, width * METRES_AWAY_PER_METRE_WIDE));
-  const position: Vec3 = [slotOffset(slot, width), 0, -distance];
+  useEffect(() => {
+    // Set again on a width change: a Map keeps a key's place, so the print keeps its place in the row.
+    widths.set(id, width);
+    layoutChanged();
+  }, [id, width]);
+  useEffect(() => () => {
+    widths.delete(id);
+    layoutChanged();
+  }, [id]);
+
+  const { x, distance } = placeInRow(id, width);
+  const position: Vec3 = [x, 0, -distance];
 
   const node = useViroNode({
     ...props,
@@ -88,12 +113,19 @@ export function ViroARImageMarker(props: Props) {
 
   const propsRef = useRef(props);
   propsRef.current = props;
+  const announced = useRef(false);
   useEffect(() => {
     if (!found) return;
-    propsRef.current.onAnchorFound?.({ anchorId: id, type: "image", position, rotation: FACING_CAMERA, scale: [1, 1, 1] });
-    // Once, when the print is found: it does not move afterwards.
+    const anchor: ViroWebImageAnchor = { anchorId: id, type: "image", position, rotation: FACING_CAMERA, scale: [1, 1, 1] };
+    // Found once; a print added or removed later moves the others in the row, as an update.
+    if (!announced.current) {
+      announced.current = true;
+      propsRef.current.onAnchorFound?.(anchor);
+    } else {
+      propsRef.current.onAnchorUpdated?.(anchor);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [found]);
+  }, [found, x, distance]);
 
   if (!virtual) {
     warnOnce("image-marker", "ViroARImageMarker tracks images on iOS and Android only; on the web it shows nothing with a live camera.");

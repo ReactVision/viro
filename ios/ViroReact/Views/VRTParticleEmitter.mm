@@ -326,11 +326,12 @@ const int kDefaultMaxParticles = 500;
 
     if ([_spawnBehavior objectForKey:@"emissionBurst"]) {
         std::vector<VROParticleEmitter::VROParticleBurst> bursts;
-        NSArray *burstArray = [_spawnBehavior objectForKey:@"emissionBurst"];
+        // An array of bursts, or one burst on its own.
+        id rawBursts = [_spawnBehavior objectForKey:@"emissionBurst"];
+        NSArray *burstArray = [rawBursts isKindOfClass:[NSDictionary class]] ? @[rawBursts] : rawBursts;
 
-        // Validate that emissionBurst is an array
         if (![burstArray isKindOfClass:[NSArray class]]) {
-            RCTLogError(@"Viro: emissionBurst must be an array of burst configurations.");
+            RCTLogError(@"Viro: emissionBurst must be a burst or an array of bursts.");
             _emitter->setParticleBursts(std::vector<VROParticleEmitter::VROParticleBurst>());
             return;
         }

@@ -104,11 +104,11 @@ export function particleVelocity(velocity?: VelocityRange): [Vec3, Vec3] {
   return given ? velocityRange(velocity) : NATIVE_DEFAULT_VELOCITY;
 }
 
-/** `emissionBurst` as native reads it; an entry native refuses is left out. */
+/** `emissionBurst` (one burst or an array) as native reads it; an entry native refuses is left out. */
 export function particleBursts(raw: unknown): ViroParticleBurst[] {
-  if (!Array.isArray(raw)) return [];
+  const list = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
   const bursts: ViroParticleBurst[] = [];
-  for (const b of raw) {
+  for (const b of list) {
     if (!b || typeof b !== "object" || b.min == null || b.max == null) continue;
     const min = Number(b.min), max = Number(b.max);
     if (!(min >= 0 && max >= min)) continue;

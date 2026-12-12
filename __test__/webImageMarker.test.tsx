@@ -92,12 +92,16 @@ describe("ViroARImageMarker on the web", () => {
     expect(found.mock.calls[0][0]).toMatchObject({ type: "image", position: [0, 0, -1.4], rotation: [90, 0, 0] });
   });
 
-  it("stands a second print beside the first", () => {
+  it("stands a second print beside the first, both in the starting view", () => {
     mount(true, { target: "poster" });
     const first = mockNodes.at(-1).position;
     mount(true, { target: "poster" });
     expect(first).toEqual([0, 0, -1.4]);
-    expect(mockNodes.at(-1).position).toEqual([0.65, 0, -1.4]);
+    // One row of two 0.5 m prints a quarter of a print apart, at the distance that fits it in 85% of the view.
+    const distance = 1.125 / (0.6 * 0.85);
+    const latest = mockNodes.slice(-2).map((n) => n.position);
+    expect(latest).toEqual(expect.arrayContaining([[-0.3125, 0, -distance], [0.3125, 0, -distance]]));
+    for (const [x] of latest) expect(Math.abs(x) + 0.25).toBeLessThanOrEqual(0.3 * distance);
   });
 
   it("shows nothing with a live camera or an unknown target", () => {

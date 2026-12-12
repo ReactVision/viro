@@ -37,6 +37,34 @@ type ViroInterpolation = {
   endValue: number[];
 }[];
 
+export type ViroParticleEmissionBurst =
+  | {
+      // Time in milliseconds, at which to emit this burst of particles. This time is set in reference to the start of the emission cycle of this emitter.
+      time?: number;
+      // The minimum number of particles to burst.
+      min?: number;
+      // The maximum number of particles to burst.
+      max?: number;
+      // The number of times to loop and repeat this burst.
+      cycles?: number;
+      // The cool down / waiting duration between cycles before the emitter
+      // spawns another burst of particles.
+      cooldownPeriod?: number;
+    }
+  | {
+      // Can also be in terms of distance travelled, in meters.|
+      distance?: number;
+      // The minimum number of particles to burst.
+      min?: number;
+      // The maximum number of particles to burst.
+      max?: number;
+      // The number of times to loop and repeat this burst.
+      cycles?: number;
+      // The cool down / waiting duration between cycles before the emitter
+      // spawns another burst of particles.
+      cooldownDistance?: number;
+    };
+
 type Props = ViroObjectProps & {
   // The delay in milliseconds to apply before this emitter starts a new emission cycle. Particles are produced during each emission cycle.
   delay?: number;
@@ -74,36 +102,9 @@ type Props = ViroObjectProps & {
     // When the cap is reached, new particles will only be spawned as existing particles die off.
     maxParticles?: number;
 
-    // An array of parameters controlling how this emitter spawns particles in
-    // bursts, if any. Bursts can be scheduled to occur at certain times, or
-    // after a certain distance travelled by the emitter.
-    emissionBurst?:
-      | {
-          // Time in milliseconds, at which to emit this burst of particles. This time is set in reference to the start of the emission cycle of this emitter.
-          time?: number;
-          // The minimum number of particles to burst.
-          min?: number;
-          // The maximum number of particles to burst.
-          max?: number;
-          // The number of times to loop and repeat this burst.
-          cycles?: number;
-          // The cool down / waiting duration between cycles before the emitter
-          // spawns another burst of particles.
-          cooldownPeriod?: number;
-        }
-      | {
-          // Can also be in terms of distance travelled, in meters.|
-          distance?: number;
-          // The minimum number of particles to burst.
-          min?: number;
-          // The maximum number of particles to burst.
-          max?: number;
-          // The number of times to loop and repeat this burst.
-          cycles?: number;
-          // The cool down / waiting duration between cycles before the emitter
-          // spawns another burst of particles.
-          cooldownDistance?: number;
-        };
+    // Bursts of particles, scheduled at certain times or after a certain distance
+    // travelled by the emitter: one burst, or an array of them.
+    emissionBurst?: ViroParticleEmissionBurst | ViroParticleEmissionBurst[];
     // The shape of the volume within which to spawn particles, and the parameters
     // that describe that volume. If spawnOnSurface is true, particles will spawn on
     // the surface of the volume, instead of within the volume. Note that particles
@@ -274,6 +275,11 @@ export class ViroParticleEmitter extends React.Component<Props, State> {
       this.props.onTransformUpdate != undefined;
     nativeProps.image = image;
     nativeProps.transformBehaviors = transformBehaviors;
+    // Native reads an array of bursts (Android throws on anything else), so a single burst goes in one.
+    const burst = this.props.spawnBehavior?.emissionBurst;
+    if (burst && !Array.isArray(burst)) {
+      nativeProps.spawnBehavior = { ...this.props.spawnBehavior, emissionBurst: [burst] };
+    }
     // For color modifiers, we'll need to processColor for each color value.
     if (this.props.particleAppearance && this.props.particleAppearance.color) {
       let colorModifier = this.props.particleAppearance.color;

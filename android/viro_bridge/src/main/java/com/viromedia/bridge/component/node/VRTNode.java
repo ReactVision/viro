@@ -49,6 +49,7 @@ import com.viro.core.Geometry;
 import com.viro.core.EventDelegate;
 import com.viro.core.Material;
 import com.viro.core.Node;
+import com.viro.core.Texture;
 import com.viro.core.VideoTexture;
 import com.viro.core.ViroContext;
 import com.viro.core.ViroViewOpenXR;
@@ -335,6 +336,9 @@ public class VRTNode extends VRTComponent {
     private ReadableMap mNodeShaderModifiers;
     private ReadableMap mNodeMaterialUniforms;
     private java.util.Map<Node, List<Material>> mNodeShaderBaseline;
+    // copyAndSetMaterials copies natively and leaves the Geometry's Java list as it was, so
+    // while this is set the geometry holds copies of mMaterials, not what getMaterials() says.
+    private boolean mGeometryHoldsMaterialsProp;
     protected java.util.HashMap<String, java.util.ArrayList<Material>> mShaderOverrideMap;
     // Store original embedded materials from GLB before any shader overrides
     // This allows us to always start from the true baseline when switching shaders
@@ -345,11 +349,6 @@ public class VRTNode extends VRTComponent {
     // Use ConcurrentHashMap for thread-safe access, values are WeakReferences to nodes
     private static java.util.Map<Integer, WeakReference<VRTNode>> sShaderOverrideNodesRegistry =
         new java.util.concurrent.ConcurrentHashMap<>();
-
-    // Throttle mechanism for uniform updates (prevent async queue overflow at high fps)
-    private static final long UNIFORM_UPDATE_THROTTLE_MS = 30; // Limit to ~33fps max
-    private static java.util.Map<String, Long> sLastUniformUpdateTime = new java.util.HashMap<>();
-    private static java.util.Map<String, Boolean> sLastUniformUpdateSuccess = new java.util.HashMap<>();
 
     // Track all nodes using each material (for direct material updates, not shader overrides)
     private static java.util.Map<String, java.util.Set<WeakReference<VRTNode>>> sMaterialUsageRegistry =
@@ -975,6 +974,7 @@ public class VRTNode extends VRTComponent {
         if (mMaterials != null) {
             setMaterials(mMaterials);
             geometry.copyAndSetMaterials(mMaterials);
+            mGeometryHoldsMaterialsProp = true;
         }
         reapplyNodeShaderProps();
     }
@@ -1078,6 +1078,7 @@ public class VRTNode extends VRTComponent {
         mMaterials = materials;
         if (mNodeJni.getGeometry() != null) {
             mNodeJni.getGeometry().copyAndSetMaterials(materials);
+            mGeometryHoldsMaterialsProp = materials != null;
         }
         // The geometry has fresh materials: the node's shader props go on top of these.
         reapplyNodeShaderProps();
@@ -1103,6 +1104,8 @@ public class VRTNode extends VRTComponent {
     private void refreshMaterialsOnGeometry() {
         if (mMaterials != null && mNodeJni != null && mNodeJni.getGeometry() != null) {
             mNodeJni.getGeometry().copyAndSetMaterials(mMaterials);
+            mGeometryHoldsMaterialsProp = true;
+            reapplyNodeShaderProps();
         }
     }
 
@@ -1189,7 +1192,8 @@ public class VRTNode extends VRTComponent {
         if (geometry != null) {
             List<Material> baseline = mNodeShaderBaseline.get(node);
             if (baseline == null) {
-                List<Material> current = geometry.getMaterials();
+                List<Material> current = node == mNodeJni && mGeometryHoldsMaterialsProp
+                        ? mMaterials : geometry.getMaterials();
                 if (current != null && !current.isEmpty()) {
                     baseline = new java.util.ArrayList<>(current);
                     mNodeShaderBaseline.put(node, baseline);
@@ -1240,6 +1244,7 @@ public class VRTNode extends VRTComponent {
                 if (geometry != null) {
                     geometry.setMaterials(mOriginalEmbeddedMaterials);
                     geometry.updateSubstrate();
+                    mGeometryHoldsMaterialsProp = false;
                 }
                 // Clear stored materials
                 mOriginalEmbeddedMaterials = null;
@@ -1352,6 +1357,7 @@ public class VRTNode extends VRTComponent {
                     // Apply merged materials to geometry
                     Log.d(TAG, "Applying merged materials to geometry");
                     geometry.setMaterials(mergedMaterials);
+                    mGeometryHoldsMaterialsProp = false;
                     Log.d(TAG, "Merged materials applied successfully");
 
                     // Force geometry substrate to reset after shader override materials are applied
@@ -1456,7 +1462,7 @@ public class VRTNode extends VRTComponent {
         }
     }
 
-    private void copyShaderModifiersAndUniforms(Material source, Material dest, ReadableMap authored) {
+    protected void copyShaderModifiersAndUniforms(Material source, Material dest, ReadableMap authored) {
         // Copy shader modifiers and uniforms from source (shader override material)
         // to destination (cloned original material that already has textures)
         Log.d(TAG, "=== copyShaderModifiersAndUniforms START ===");
@@ -1595,21 +1601,7 @@ public class VRTNode extends VRTComponent {
      */
     public static void updateShaderOverrideUniform(String materialName, String uniformName,
                                                    String uniformType, Object value) {
-        // Throttle mechanism: Only throttle if last update was successful (had materials)
-        String throttleKey = materialName + "_" + uniformName;
-        long currentTime = System.currentTimeMillis();
-        Long lastUpdate = sLastUniformUpdateTime.get(throttleKey);
-        Boolean lastSuccess = sLastUniformUpdateSuccess.get(throttleKey);
-
-        // Only apply throttle if the last update actually succeeded
-        if (lastUpdate != null && Boolean.TRUE.equals(lastSuccess) &&
-            (currentTime - lastUpdate) < UNIFORM_UPDATE_THROTTLE_MS) {
-            // Skip this update - too soon since last successful update
-            if (DEBUG_SHADER_UNIFORM) { Log.d(TAG, "THROTTLED: " + materialName + "." + uniformName + " (last update " + (currentTime - lastUpdate) + "ms ago)"); }
-            return;
-        }
-
-        if (DEBUG_SHADER_UNIFORM) { Log.d(TAG, "updateShaderOverrideUniform: " + materialName + "." + uniformName + " = " + value + " (lastSuccess=" + lastSuccess + ")"); }
+        if (DEBUG_SHADER_UNIFORM) { Log.d(TAG, "updateShaderOverrideUniform: " + materialName + "." + uniformName + " = " + value); }
 
         int totalUpdated = 0;
         int totalNodesInRegistry = 0;
@@ -1652,6 +1644,10 @@ public class VRTNode extends VRTComponent {
                 if ("float".equalsIgnoreCase(uniformType)) {
                     clonedMaterial.setShaderUniform(uniformName, (Float) value);
                     totalUpdated++;
+                } else if ("vec2".equalsIgnoreCase(uniformType)) {
+                    float[] vec = (float[]) value;
+                    clonedMaterial.setShaderUniform(uniformName, vec[0], vec[1]);
+                    totalUpdated++;
                 } else if ("vec3".equalsIgnoreCase(uniformType)) {
                     float[] vec = (float[]) value;
                     clonedMaterial.setShaderUniform(uniformName, vec[0], vec[1], vec[2]);
@@ -1663,18 +1659,17 @@ public class VRTNode extends VRTComponent {
                 } else if ("mat4".equalsIgnoreCase(uniformType)) {
                     clonedMaterial.setShaderUniform(uniformName, (float[]) value);
                     totalUpdated++;
+                } else if ("sampler2D".equalsIgnoreCase(uniformType)) {
+                    clonedMaterial.setShaderUniform(uniformName, (Texture) value);
+                    totalUpdated++;
                 }
             }
         }
 
-        // Record timestamp and success status
         if (totalUpdated > 0) {
-            sLastUniformUpdateTime.put(throttleKey, currentTime);
-            sLastUniformUpdateSuccess.put(throttleKey, Boolean.TRUE);
             if (DEBUG_SHADER_UNIFORM) { Log.d(TAG, "Updated uniform '" + uniformName + "' on " + totalUpdated + " cloned materials for " + materialName +
                   " (registry=" + totalNodesInRegistry + ", withMaterial=" + totalNodesWithMaterial + ")"); }
         } else {
-            sLastUniformUpdateSuccess.put(throttleKey, Boolean.FALSE);
             if (DEBUG_SHADER_UNIFORM) { Log.d(TAG, "NO materials found for " + materialName + "." + uniformName +
                   " (registry=" + totalNodesInRegistry + ", withMaterial=" + totalNodesWithMaterial + ")"); }
         }

@@ -89,6 +89,8 @@
 @implementation MaterialWrapper {
     std::shared_ptr<VROMaterial> _material;
     NSMutableDictionary *_videoTextures;
+    std::shared_ptr<VROTexture> _videoTexture;
+    NSString *_videoTextureProp;
 }
 
 - (instancetype)initWithMaterial:(std::shared_ptr<VROMaterial>) material {
@@ -104,6 +106,23 @@
 
 -(NSDictionary *)getVideoTextures {
     return _videoTextures;
+}
+
+// One video plays per material: the diffuse one, or else the first on another slot.
+- (void)setVideoTexture:(std::shared_ptr<VROTexture>)texture prop:(NSString *)prop {
+    if (_videoTexture && [@"diffuseTexture" caseInsensitiveCompare:prop] != NSOrderedSame) {
+        return;
+    }
+    _videoTexture = texture;
+    _videoTextureProp = prop;
+}
+
+- (std::shared_ptr<VROTexture>)videoTexture {
+    return _videoTexture;
+}
+
+- (NSString *)videoTextureProp {
+    return _videoTextureProp;
 }
 
 - (std::shared_ptr<VROMaterial>)getMaterial {
@@ -236,6 +255,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 
 - (std::shared_ptr<VROTexture>)createTexture2D:(id)json sRGB:(BOOL)sRGB {
     UIImage *image = [self retrieveImage:json];
+    if (!image) {
+        return nullptr;
+    }
     VROTextureInternalFormat format = [self parseImageFormat:json];
     VROMipmapMode mipmap = [self parseImageMipmapMode:json];
     
@@ -244,8 +266,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 }
 
 - (std::shared_ptr<VROTexture>)createTextureCubeMap:(NSDictionary *)cubeMapDict {
-    if (!cubeMapDict) {
+    if (![cubeMapDict isKindOfClass:[NSDictionary class]]) {
         RCTLogError(@"Error creating cube map: ensure the nx, px, ny, py, nz, and pz params are passed in the body of the cube map texture");
+        return nullptr;
     }
     
     VROTextureInternalFormat format = [self parseImageFormat:cubeMapDict];
@@ -254,6 +277,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
     CGFloat cubeSize = -1;
     for(id key in cubeMapDict) {
         UIImage *image = [self retrieveImage:cubeMapDict[key]];
+        if (!image) {
+            return nullptr;
+        }
         [cubeMapImages setObject:image forKey:key];
         
         if (cubeSize < 0) {
@@ -273,6 +299,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
        (cubeMapImages[@"nz"] == nil)) {
         
         RCTLogError(@"Some cube map images are null: please check and fix");
+        return nullptr;
     }
     
     // create cube texture with following images in this order
@@ -318,18 +345,20 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 - (UIImage *)retrieveImage:(id)json {
     NSString *path = [self parseImagePath:json];
     
-    UIImage *image = _imageDictionary[path];
+    UIImage *image = path ? _imageDictionary[path] : nil;
     if (!image) {
         image = [self downloadImageSync:json];
         if (!image) {
-            VRTUIImageWrapper *uiWrapper = [RCTConvert VRTUIImageWrapper:[json objectForKey:@"source"]];
-            if(uiWrapper == nil) {
-                NSString *errorMsg = [NSString stringWithFormat:@"Error, unable to create material with source: %@", [json objectForKey:@"source"]];
-                RCTLogError(errorMsg);
-            }
-            image = uiWrapper.image;
+            id source = [json isKindOfClass:[NSDictionary class]] ? json[@"source"] : nil;
+            image = [RCTConvert VRTUIImageWrapper:source].image;
         }
-        [_imageDictionary setObject:image forKey:path];
+        if (!image) {
+            RCTLogWarn(@"[Viro] unable to load the image for a material texture: %@", json);
+            return nil;
+        }
+        if (path) {
+            [_imageDictionary setObject:image forKey:path];
+        }
     }
     
     return image;
@@ -346,6 +375,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
         if ([materialPropertyName hasSuffix:@"texture"] || [materialPropertyName hasSuffix:@"Texture"]) {
             if ([materialPropertyName caseInsensitiveCompare:@"reflectiveTexture"] == NSOrderedSame) {
                 std::shared_ptr<VROTexture> texture = [self createTextureCubeMap:material[key]];
+                if (!texture) {
+                    continue;
+                }
                 [self loadProperties:material forTexture:texture];
                 [self setTextureForMaterial:vroMaterial texture:texture name:materialPropertyName];
                 continue;
@@ -359,6 +391,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 #else
                      std::shared_ptr<VROVideoTextureiOS> texture = std::make_shared<VROVideoTextureiOS>(VROStereoMode::None);
                     [materialWrapper setVideoTexturePathForMaterialProp:materialPropertyName path:path];
+                    [materialWrapper setVideoTexture:texture prop:materialPropertyName];
                     [self setTextureForMaterial:vroMaterial texture:texture name:materialPropertyName];
                     [self loadProperties:material forTexture:texture];
 #endif
@@ -367,6 +400,9 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
                     || [materialPropertyName caseInsensitiveCompare:@"ambientOcclusionTexture"] == NSOrderedSame;
                     
                     std::shared_ptr<VROTexture> texture = [self createTexture2D:material[key] sRGB:sRGB];
+                    if (!texture) {
+                        continue;
+                    }
                     [self loadProperties:material forTexture:texture];
                     [self setTextureForMaterial:vroMaterial texture:texture name:materialPropertyName];
                 }
@@ -516,19 +552,23 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
                 
                 if ([uniformsData isKindOfClass:[NSArray class]]) {
                     NSArray *uniforms = (NSArray *)uniformsData;
-                    for (NSDictionary *uniform in uniforms) {
-                        NSString *name = uniform[@"name"];
-                        NSString *type = uniform[@"type"];
-                        id value = uniform[@"value"];
-                        [self setUniformForMaterial:vroMaterial name:name type:type value:value];
+                    for (id uniform in uniforms) {
+                        if (![uniform isKindOfClass:[NSDictionary class]]) {
+                            continue;
+                        }
+                        [self setUniformForMaterial:vroMaterial name:uniform[@"name"] type:uniform[@"type"] value:uniform[@"value"]];
                     }
                 } else if ([uniformsData isKindOfClass:[NSDictionary class]]) {
+                    // Each entry is {type, value}, or Android's shorthand: a number, or an
+                    // array of 2, 3, 4 or 16 numbers.
                     NSDictionary *uniforms = (NSDictionary *)uniformsData;
                     for (NSString *name in uniforms) {
-                        NSDictionary *uniform = uniforms[name];
-                        NSString *type = uniform[@"type"];
-                        id value = uniform[@"value"];
-                        [self setUniformForMaterial:vroMaterial name:name type:type value:value];
+                        id entry = uniforms[name];
+                        if ([entry isKindOfClass:[NSDictionary class]]) {
+                            [self setUniformForMaterial:vroMaterial name:name type:entry[@"type"] value:entry[@"value"]];
+                        } else {
+                            [self setUniformForMaterial:vroMaterial name:name type:[self uniformTypeForShorthand:entry] value:entry];
+                        }
                     }
                 }
             }
@@ -544,23 +584,61 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
     return materialWrapper;
 }
 
+- (NSString *)uniformTypeForShorthand:(id)value {
+    if ([value isKindOfClass:[NSNumber class]]) {
+        return @"float";
+    }
+    if ([value isKindOfClass:[NSArray class]]) {
+        switch ([(NSArray *)value count]) {
+            case 2: return @"vec2";
+            case 3: return @"vec3";
+            case 4: return @"vec4";
+            case 16: return @"mat4";
+        }
+    }
+    return nil;
+}
+
+// Type names are matched ignoring case, and a vecN takes the first N numbers of a longer
+// array, as on Android.
 - (void)setUniformForMaterial:(std::shared_ptr<VROMaterial>)vroMaterial
                          name:(NSString *)name
                          type:(NSString *)type
                         value:(id)value {
-    if ([type isEqualToString:@"float"]) {
-        float floatValue = [value floatValue];
-        vroMaterial->setShaderUniform(std::string([name UTF8String]), floatValue);
-    } else if ([type isEqualToString:@"vec3"] || [type isEqualToString:@"vec4"]) {
-        NSArray *arr = (NSArray *)value;
-        if (arr.count == 3) {
+    if (![name isKindOfClass:[NSString class]] || ![type isKindOfClass:[NSString class]]) {
+        RCTLogWarn(@"[Viro] shader uniform '%@' skipped: it needs a name, and a type or a number or array value", name);
+        return;
+    }
+    NSArray *arr = [value isKindOfClass:[NSArray class]] ? (NSArray *)value : nil;
+    if ([type caseInsensitiveCompare:@"float"] == NSOrderedSame) {
+        if ([value isKindOfClass:[NSNumber class]]) {
+            vroMaterial->setShaderUniform(std::string([name UTF8String]), [value floatValue]);
+        }
+    } else if ([type caseInsensitiveCompare:@"vec2"] == NSOrderedSame) {
+        if (arr.count >= 2) {
+            vroMaterial->setShaderUniform(std::string([name UTF8String]), VROVector2f([arr[0] floatValue], [arr[1] floatValue]));
+        }
+    } else if ([type caseInsensitiveCompare:@"vec3"] == NSOrderedSame) {
+        if (arr.count >= 3) {
             vroMaterial->setShaderUniform(std::string([name UTF8String]), VROVector3f([arr[0] floatValue], [arr[1] floatValue], [arr[2] floatValue]));
-        } else if (arr.count == 4) {
+        }
+    } else if ([type caseInsensitiveCompare:@"vec4"] == NSOrderedSame) {
+        if (arr.count >= 4) {
             vroMaterial->setShaderUniform(std::string([name UTF8String]), VROVector4f([arr[0] floatValue], [arr[1] floatValue], [arr[2] floatValue], [arr[3] floatValue]));
         }
-    } else if ([type isEqualToString:@"mat4"]) {
-        // TODO: parse matrix
-    } else if ([type isEqualToString:@"sampler2D"]) {
+    } else if ([type caseInsensitiveCompare:@"mat4"] == NSOrderedSame) {
+        // 16 numbers in the order Android hands to VROMatrix4f(const float *).
+        NSArray *arr = (NSArray *)value;
+        if (![arr isKindOfClass:[NSArray class]] || arr.count != 16) {
+            RCTLogWarn(@"[Viro] mat4 uniform '%@' needs 16 numbers", name);
+            return;
+        }
+        float elements[16];
+        for (int i = 0; i < 16; i++) {
+            elements[i] = [arr[i] floatValue];
+        }
+        vroMaterial->setShaderUniform(std::string([name UTF8String]), VROMatrix4f(elements));
+    } else if ([type caseInsensitiveCompare:@"sampler2D"] == NSOrderedSame) {
         std::shared_ptr<VROTexture> texture = [self createTexture2D:value sRGB:YES];
         if (texture) {
             vroMaterial->setShaderUniform(std::string([name UTF8String]), texture);
@@ -738,6 +816,10 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
         if ([dictionary objectForKey:@"source"]) {
             dictionary = [dictionary objectForKey:@"source"];
         }
+        if (![dictionary isKindOfClass:[NSDictionary class]]) {
+            RCTLogConvertError(json, @"an image");
+            return nil;
+        }
         
         path = [RCTConvert NSString:dictionary[@"uri"]];
         if (!path) {
@@ -835,14 +917,11 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
         return;
     }
     
-    std::shared_ptr<VROMaterial> material = [materialWrapper getMaterial];
-    std::shared_ptr<VROTexture> texture = material->getDiffuse().getTexture();
-#if TARGET_OS_VISION
-    std::shared_ptr<VROVideoTexture> videoTexture = nullptr;
-#else
-    std::shared_ptr<VROVideoTexture> videoTexture = std::dynamic_pointer_cast<VROVideoTextureiOS>(texture);
-#endif
-        RCTImageSource *imageSource = [RCTConvert RCTImageSource:videoTextureDict[@"diffuseTexture"]];
+    std::shared_ptr<VROVideoTexture> videoTexture = std::dynamic_pointer_cast<VROVideoTexture>([materialWrapper videoTexture]);
+    if (!videoTexture) {
+        return;
+    }
+        RCTImageSource *imageSource = [RCTConvert RCTImageSource:videoTextureDict[[materialWrapper videoTextureProp]]];
         NSURL *videoURL = imageSource.request.URL;
         std::string url = std::string([[videoURL description] UTF8String]);
         videoTexture->loadVideo(url, context->getFrameSynchronizer(), driver);
@@ -852,6 +931,11 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
        id<VRTMaterialChangedDelegate> delegate =   (id<VRTMaterialChangedDelegate>)weakMaterialChangeListener.listener;
         [delegate videoMaterialDidChange:materialName];
     }
+}
+
+- (std::shared_ptr<VROTexture>)videoTextureForMaterialName:(NSString *)name {
+    MaterialWrapper *materialWrapper = _materialDictionary[name];
+    return materialWrapper ? [materialWrapper videoTexture] : nullptr;
 }
 
 - (NSDictionary *)getVideoTexturesForMaterialName:(NSString *)name {

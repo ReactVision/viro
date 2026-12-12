@@ -112,7 +112,9 @@ public abstract class VRTViroViewGroupManager<T extends ViewGroup>
     @Override
     protected void onAfterUpdateTransaction(T view) {
         super.onAfterUpdateTransaction(view);
-        if (view instanceof VRTComponent) {
+        // A navigator detached from its window tears its scenes down while React still holds
+        // the views, so a later prop update would reach disposed native objects.
+        if (view instanceof VRTComponent && !((VRTComponent) view).isTornDown()) {
             ((VRTComponent) view).onPropsSet();
         }
     }

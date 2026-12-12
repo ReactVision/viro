@@ -140,13 +140,12 @@ export const ViroSynth = {
     const tones = typeof sound === "string" ? VIRO_SYNTH_PRESETS[sound] : Array.isArray(sound) ? sound : [sound];
     if (!tones) return;
     start();
-    const now = Date.now();
-    // pending[0] plays when the queued audio ends, or now if that is past.
-    const pendingStart = Math.max(queuedUntil, now);
+    // pending[0] plays when the queued audio ends, or now if that is past, so the sound
+    // starts there and each tone keeps its delay from the sound's start.
     for (const tone of tones) {
       const samples = renderTone(tone);
       const delay = Math.min(Math.max(tone.delay ?? 0, 0), 5);
-      const at = Math.max(0, Math.round(((now + delay * 1000 - pendingStart) / 1000) * SYNTH_SAMPLE_RATE));
+      const at = Math.round(delay * SYNTH_SAMPLE_RATE);
       if (at + samples.length > pending.length) {
         const grown = new Float32Array(at + samples.length);
         grown.set(pending);

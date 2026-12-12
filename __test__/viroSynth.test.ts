@@ -106,6 +106,23 @@ describe("ViroSynth.play", () => {
     expect(total).toBeLessThanOrEqual(Math.round(0.42 * SYNTH_SAMPLE_RATE));
   });
 
+  it("keeps the gaps between a sound's tones when audio is already queued", () => {
+    const { ViroSynth, SYNTH_SAMPLE_RATE } = load();
+    ViroSynth.play({ frequency: 440, duration: 0.05 });
+    ViroSynth.play([
+      { frequency: 440, duration: 0.02, volume: 1 },
+      { frequency: 440, duration: 0.02, volume: 1, delay: 0.04 },
+    ]);
+    for (let i = 0; i < 40; i++) jest.advanceTimersByTime(25);
+    const parts = mockNative.pushSamples.mock.calls.map((c) => Array.from(decode(c[1])));
+    const stream = ([] as number[]).concat(...parts);
+    // The second sound starts where the first ends, at 0.05 s, and is silent from 0.02 to 0.04 s.
+    const gap = stream.slice(Math.round(0.075 * SYNTH_SAMPLE_RATE), Math.round(0.085 * SYNTH_SAMPLE_RATE));
+    expect(gap.length).toBeGreaterThan(0);
+    expect(Math.max(...gap.map(Math.abs))).toBe(0);
+    expect(stream.length).toBe(Math.round(0.11 * SYNTH_SAMPLE_RATE));
+  });
+
   it("plays a preset's tones at their delays", () => {
     const { ViroSynth, VIRO_SYNTH_PRESETS, SYNTH_SAMPLE_RATE } = load();
     ViroSynth.play("success");

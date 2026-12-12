@@ -81,7 +81,7 @@
 - **Text: rows of glyphs no longer draw over each other (`viro_renderer-release.aar`, `ViroKit`, virocore `VROGlyphAtlasOpenGL`).** When a row's first glyph was its tallest, the next row of the font atlas started inside it.
 - **iOS: `mat4` shader uniforms are set (`libViroReact.a`).** A `mat4` in `materialUniforms` or `ViroMaterials.updateShaderUniform` did nothing on iOS; it now takes the 16 numbers in the order Android does.
 - **iOS: `ViroMaterials.updateShaderUniform` with a `sampler2D` reaches nodes using the material (`libViroReact.a`).** A node draws its own copy of a material, and the update copied number uniforms to those copies but not textures.
-- **Clearing `materials` on a loaded `Viro3DObject` gives a GLB's meshes their own materials back (`react_viro-release.aar`, `libViroReact.a`).** The merge onto the model's meshes stayed after the prop was cleared. On iOS, changing `materials` after the model loaded (`['a']` to `['b']`) also never reached the meshes; it now does, and the `shaderOverrides` are applied again on top.
+- **Clearing `materials` on a loaded `Viro3DObject` gives a GLB's meshes their own materials back (`react_viro-release.aar`, `libViroReact.a`).** The merge onto the model's meshes stayed after the prop was cleared. On iOS, changing `materials` after the model loaded (`['a']` to `['b']`) also never reached the meshes; it now does. On both platforms the `shaderOverrides` are applied again on top when `materials` changes or is cleared.
 
 ## v3.4.0 — 3 December 2026
 

@@ -44,7 +44,7 @@ type Props = {
    * ]}.
    * ```
    */
-  holes: Viro2DPoint[][];
+  holes?: Viro2DPoint[][];
   /**
    * An array of 4 values [u0, v0, u1, v1] representing the UV-coordinates which
    * determines how a texture should be tiled across the surface.

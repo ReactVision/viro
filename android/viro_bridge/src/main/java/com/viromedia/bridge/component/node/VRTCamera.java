@@ -105,6 +105,9 @@ public class VRTCamera extends VRTNode {
     @Override
     public void onPropsSet() {
         super.onPropsSet();
+        if (mNativeCamera == null) {
+            return;
+        }
 
         if(mNodeRootTransformCamera == null) {
             mNodeRootTransformCamera = new VRTNode(getReactContext());

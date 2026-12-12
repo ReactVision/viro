@@ -205,6 +205,13 @@ export type {
 export type { ViroVPSQueryCandidate, ViroVPSQueryOptions } from "./components/AR/ViroVPSQuery";
 export type { ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
 export type {
+  Viro2DPoint,
+  Viro3DPoint,
+  ViroRotation,
+  ViroScale,
+  ViroUVCoordinate,
+} from "./components/Types/ViroUtils";
+export type {
   ViroVPSScanTarget,
   ViroVPSScan,
   ViroVPSScanOutput,
@@ -488,6 +495,7 @@ import {
   exitVRScene,
   setPassthroughStyle,
   onRoomMoved,
+  requestSpaceSetup,
 } from "./components/Utilities/VRModuleOpenXR";
 import type {
   VRModuleOpenXRType,
@@ -495,8 +503,66 @@ import type {
   ViroExitVROptions,
   ViroExitVRResult,
   ViroPassthroughStyle,
+  ViroSpaceSetupResult,
 } from "./components/Utilities/VRModuleOpenXR";
 import { StreamingAudioManager } from "./components/Utilities/StreamingAudioManager";
+import {
+  ViroSynth,
+  ViroSynthPreset,
+  ViroSynthTone,
+  ViroSynthWaveform,
+} from "./components/Utilities/ViroSynth";
+import {
+  ViroUIRow,
+  ViroUISlot,
+  ViroUIColumn,
+  ViroUIText,
+  ViroUITitle,
+  ViroUIPressable,
+  ViroUIButton,
+  ViroUICard,
+  ViroUIPanel,
+  ViroUIImage,
+  ViroUIIcon,
+  ViroUIIconButton,
+  ViroUIToggle,
+  ViroUIProgressBar,
+  ViroUISlider,
+  ViroUIDropdown,
+  ViroUIScrollView,
+  ViroUILightRig,
+  ViroUI,
+} from "./components/UI";
+import type {
+  ViroUIIconName,
+  ViroUIButtonProps,
+  ViroUICardProps,
+  ViroUIColumnProps,
+  ViroUIDropdownProps,
+  ViroUIIconProps,
+  ViroUIIconButtonProps,
+  ViroUIImageProps,
+  ViroUILightRigProps,
+  ViroUIPanelProps,
+  ViroUIPressableProps,
+  ViroUIProgressBarProps,
+  ViroUIRowProps,
+  ViroUIScrollViewProps,
+  ViroUISliderProps,
+  ViroUISlotProps,
+  ViroUITextProps,
+  ViroUITitleProps,
+  ViroUIToggleProps,
+  ViroUISurfaceName,
+  ViroUISpriteName,
+  ViroUIPlanetName,
+  ViroUITone,
+  ViroUIPalette,
+  ViroUIThemeName,
+  ViroUIThemeState,
+  ViroUIMaterials,
+  ViroUIMaterialRole,
+} from "./components/UI";
 import { AppRegistry } from "react-native";
 
 // Auto-register the Quest VR entry point. VRActivity launches this component
@@ -643,9 +709,31 @@ export {
   exitVRScene,
   setPassthroughStyle,
   onRoomMoved,
+  requestSpaceSetup,
   Viro3DSceneNavigator,
   // Streaming audio
   StreamingAudioManager,
+  ViroSynth,
+  // UI kit
+  ViroUIRow,
+  ViroUISlot,
+  ViroUIColumn,
+  ViroUIText,
+  ViroUITitle,
+  ViroUIPressable,
+  ViroUIButton,
+  ViroUICard,
+  ViroUIPanel,
+  ViroUIImage,
+  ViroUIIcon,
+  ViroUIIconButton,
+  ViroUIToggle,
+  ViroUIProgressBar,
+  ViroUISlider,
+  ViroUIDropdown,
+  ViroUIScrollView,
+  ViroUILightRig,
+  ViroUI,
   // Utilities
   hasOpenXRSupport,
   isQuest,
@@ -800,8 +888,40 @@ export type {
   ViroExitVROptions,
   ViroExitVRResult,
   ViroPassthroughStyle,
+  ViroSpaceSetupResult,
 };
 export type { ViroSoundOneShotOptions, ViroSpatialSoundOneShotOptions };
+export type { ViroSynthPreset, ViroSynthTone, ViroSynthWaveform };
+export type {
+  ViroUIIconName,
+  ViroUIButtonProps,
+  ViroUICardProps,
+  ViroUIColumnProps,
+  ViroUIDropdownProps,
+  ViroUIIconProps,
+  ViroUIIconButtonProps,
+  ViroUIImageProps,
+  ViroUILightRigProps,
+  ViroUIPanelProps,
+  ViroUIPressableProps,
+  ViroUIProgressBarProps,
+  ViroUIRowProps,
+  ViroUIScrollViewProps,
+  ViroUISliderProps,
+  ViroUISlotProps,
+  ViroUITextProps,
+  ViroUITitleProps,
+  ViroUIToggleProps,
+  ViroUISurfaceName,
+  ViroUISpriteName,
+  ViroUIPlanetName,
+  ViroUITone,
+  ViroUIPalette,
+  ViroUIThemeName,
+  ViroUIThemeState,
+  ViroUIMaterials,
+  ViroUIMaterialRole,
+};
 export type {
   ImmersiveSpaceStyle,
   ViroInputTuning,

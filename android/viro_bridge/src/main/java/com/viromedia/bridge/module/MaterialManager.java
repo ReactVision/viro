@@ -35,6 +35,7 @@ import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.ReadableMapKeySetIterator;
 import com.facebook.react.bridge.ReadableType;
+import com.facebook.react.bridge.UiThreadUtil;
 import com.facebook.react.module.annotations.ReactModule;
 import com.viro.core.VideoTexture;
 import com.viro.core.internal.Image;
@@ -65,17 +66,21 @@ public class MaterialManager extends ReactContextBaseJavaModule {
      is caused by a React Native bug, if/when they fix it, we need to revert the maps back to instance
      variables.
      */
+    // Props read this map on the UI thread while setJSMaterials writes it on the native modules
+    // thread, so every access holds this module's lock.
     private static Map<String, MaterialWrapper> sMaterialsMap;
     private static Map<String, Image> sImageMap;
     private static Map<String, WeakReference<MaterialChangeListener>> sMaterialChangeListeners;
-    public void clearMaterials() {
+    public synchronized void clearMaterials() {
         sMaterialsMap = new HashMap<>();
         sImageMap = new HashMap<>();
         sMaterialChangeListeners = new HashMap<>();
     }
 
     private final ReactApplicationContext mContext;
-    private boolean mShouldReload = false;
+    // Bumped when a navigator's renderer goes away. A wrapper built under an older value holds
+    // textures from that renderer's GL context, and is rebuilt when it is next looked up.
+    private int mRendererGeneration = 0;
 
     public MaterialManager(ReactApplicationContext reactContext) {
         super(reactContext);
@@ -96,23 +101,21 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         return "VRTMaterialManager";
     }
 
-    public Material getMaterial(String name) {
-        reloadMaterials();
-        if (sMaterialsMap.containsKey(name)) {
-            return sMaterialsMap.get(name).getNativeMaterial();
-        }
-        return null;
+    public synchronized Material getMaterial(String name) {
+        MaterialWrapper wrapper = getMaterialWrapper(name);
+        return wrapper != null ? wrapper.getNativeMaterial() : null;
     }
 
-    public MaterialWrapper getMaterialWrapper(String name) {
-        reloadMaterials();
-        if (sMaterialsMap.containsKey(name)) {
-            return sMaterialsMap.get(name);
+    public synchronized MaterialWrapper getMaterialWrapper(String name) {
+        MaterialWrapper wrapper = sMaterialsMap.get(name);
+        if (wrapper != null && wrapper.mRendererGeneration != mRendererGeneration) {
+            wrapper.recreate();
+            wrapper.mRendererGeneration = mRendererGeneration;
         }
-        return null;
+        return wrapper;
     }
 
-    public boolean isVideoMaterial(String name) {
+    public synchronized boolean isVideoMaterial(String name) {
         if (sMaterialsMap.containsKey(name)) {
             if (sMaterialsMap.get(name).hasVideoTextures()) {
                 return true;
@@ -122,24 +125,10 @@ public class MaterialManager extends ReactContextBaseJavaModule {
     }
 
     /**
-     * Call this method if we should reload/recreate all the materials the
-     * next time we create them.
+     * Call this when a renderer is destroyed: every material is rebuilt on its next lookup.
      */
-    public void shouldReload() {
-        mShouldReload = true;
-    }
-
-    /**
-     * This function goes through every material and reloads the material
-     */
-    public void reloadMaterials() {
-        if (mShouldReload) {
-            for (String key : sMaterialsMap.keySet()) {
-                MaterialWrapper material = sMaterialsMap.get(key);
-                material.recreate();
-            }
-            mShouldReload = false;
-        }
+    public synchronized void shouldReload() {
+        mRendererGeneration++;
     }
 
     public void setMaterialChangeListener(String name, MaterialChangeListener listener) {
@@ -152,7 +141,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
-    public void deleteMaterials(ReadableArray materials) {
+    public synchronized void deleteMaterials(ReadableArray materials) {
         for (int i = 0; i < materials.size(); i++) {
             String materialName = materials.getString(i);
             if (sMaterialsMap.containsKey(materialName)) {
@@ -177,6 +166,14 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             float floatValue = (float) value.asDouble();
             material.setShaderUniform(uniformName, floatValue);
             uniformValue = floatValue;
+        } else if ("vec2".equalsIgnoreCase(uniformType)) {
+            ReadableArray arr = value.asArray();
+            if (arr != null && arr.size() >= 2) {
+                float x = (float) arr.getDouble(0);
+                float y = (float) arr.getDouble(1);
+                material.setShaderUniform(uniformName, x, y);
+                uniformValue = new float[]{x, y};
+            }
         } else if ("vec3".equalsIgnoreCase(uniformType)) {
             ReadableArray arr = value.asArray();
             if (arr != null && arr.size() >= 3) {
@@ -223,22 +220,37 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 Texture texture = loadTextureFromPath(path);
                 if (texture != null) {
                     material.setShaderUniform(uniformName, texture);
-                    uniformValue = path;
+                    uniformValue = texture;
                 }
             }
         }
 
-        // Propagate uniform updates to:
-        // 1. Shader override clones (for shaderOverrides on 3D models)
-        // 2. All geometries using this material directly (for materials prop)
         if (uniformValue != null) {
-            com.viromedia.bridge.component.node.VRTNode.updateShaderOverrideUniform(
-                materialName, uniformName, uniformType, uniformValue);
+            synchronized (this) {
+                MaterialWrapper wrapper = sMaterialsMap.get(materialName);
+                if (wrapper != null) {
+                    wrapper.mUpdatedUniforms.put(uniformName, new Object[]{uniformType, uniformValue});
+                }
+            }
         }
 
-        // Refresh all nodes using this material directly (materials={["name"]} prop)
-        // This re-applies the material with updated uniforms to the geometry
-        com.viromedia.bridge.component.node.VRTNode.refreshNodesUsingMaterial(materialName);
+        // Both steps read and rebuild node material state that the prop setters own, so they
+        // run on the UI thread like the props do.
+        final Object propagatedValue = uniformValue;
+        UiThreadUtil.runOnUiThread(() -> {
+            // Propagate uniform updates to:
+            // 1. Shader override clones (for shaderOverrides on 3D models)
+            // 2. All geometries using this material directly (for materials prop)
+            if (propagatedValue != null) {
+                com.viromedia.bridge.component.node.VRTNode.updateShaderOverrideUniform(
+                    materialName, uniformName, uniformType, propagatedValue);
+            }
+
+            // Refresh all nodes using this material directly (materials={["name"]} prop)
+            // This re-applies the material with updated uniforms to the geometry
+            com.viromedia.bridge.component.node.VRTNode.refreshNodesUsingMaterial(
+                materialName, uniformName, uniformType, propagatedValue);
+        });
     }
 
     private void loadMaterials(ReadableMap newMaterials) {
@@ -247,7 +259,13 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             String key = iter.nextKey();
             ReadableMap material = newMaterials.getMap(key);
             MaterialWrapper materialWrapper = createMaterial(key, material);
-            sMaterialsMap.put(key, materialWrapper);
+            synchronized (this) {
+                materialWrapper.mRendererGeneration = mRendererGeneration;
+                sMaterialsMap.put(key, materialWrapper);
+            }
+            // A node can mount before this method reaches its material; it takes the material now.
+            UiThreadUtil.runOnUiThread(() ->
+                    com.viromedia.bridge.component.node.VRTNode.onMaterialRegistered(key));
         }
     }
 
@@ -316,8 +334,17 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 Uri uri = Helper.parseUri(path, mContext);
                 if (path != null) {
                     if (isVideoTexture(path, type)) {
+                        // The renderer samples a video (an external OES texture) on the diffuse
+                        // and emission slots only; the other slots abort on one.
+                        if (materialPropertyName.equalsIgnoreCase("diffuseTexture")) {
+                            diffuseTexture = videoTexture;
+                        } else if (materialPropertyName.equalsIgnoreCase("emissionTexture")) {
+                            emissionTexture = videoTexture;
+                        } else {
+                            Log.w("VRTMaterialManager", "A video plays on diffuseTexture or emissionTexture only on Android; ignored on " + materialPropertyName);
+                            continue;
+                        }
                         materialWrapper.addVideoTexturePath(materialPropertyName, uri);
-                        diffuseTexture = videoTexture;
                     } else {
                         if (sImageMap.get(materialPropertyName) != null) {
                             Texture texture = parseTexture(sImageMap.get(materialPropertyName), sRGB, mipmap,
@@ -424,6 +451,16 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             writesToDepthBuffer = false;
         }
 
+        // One video plays per material, as on iOS: the diffuse one, or else the emission one.
+        if (materialWrapper.hasVideoTexturePath("diffuseTexture") && materialWrapper.hasVideoTexturePath("emissionTexture")) {
+            Log.w("VRTMaterialManager", "One video plays per material; the emissionTexture video of " + materialName + " is ignored");
+            materialWrapper.removeVideoTexturePath("emissionTexture");
+            emissionTexture = null;
+        }
+        if (videoTexture != null && materialWrapper.hasVideoTextures()) {
+            materialWrapper.setVideoTexture(videoTexture);
+        }
+
         Material nativeMaterial = new Material(lightingModel, diffuseColor, diffuseTexture,
                 diffuseIntensity, specularTexture, shininess, fresnelExponent, normalMap,
                 cullMode, transparencyMode, blendMode, transparency, bloomThreshold,
@@ -482,7 +519,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         if (normalMap != null) {
             normalMap.dispose();
         }
-        if (emissionTexture != null) {
+        if (emissionTexture != null && emissionTexture != videoTexture) {
             emissionTexture.dispose();
         }
         if (reflectiveTexture != null) {
@@ -534,6 +571,44 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         }
         parseShaderModifiers(material, definition);
         parseShaderUniforms(material, definition);
+    }
+
+    /**
+     * Sets a registered material's materialUniforms, then the values updateShaderUniform gave it
+     * since, on a copy of it. Uniform values reach a material on the renderer thread, so a copy
+     * made before they land would have none.
+     */
+    public synchronized void applyRegisteredUniforms(Material copy, String name) {
+        MaterialWrapper wrapper = name != null ? sMaterialsMap.get(name) : null;
+        ReadableMap source = wrapper != null ? wrapper.getMaterialSource() : null;
+        if (copy == null || wrapper == null) {
+            return;
+        }
+        if (source != null) {
+            parseShaderUniforms(copy, source);
+        }
+        for (Map.Entry<String, Object[]> uniform : wrapper.mUpdatedUniforms.entrySet()) {
+            setShaderUniform(copy, uniform.getKey(), (String) uniform.getValue()[0], uniform.getValue()[1]);
+        }
+    }
+
+    public static void setShaderUniform(Material material, String uniformName, String uniformType, Object value) {
+        if ("float".equalsIgnoreCase(uniformType)) {
+            material.setShaderUniform(uniformName, (Float) value);
+        } else if ("vec2".equalsIgnoreCase(uniformType)) {
+            float[] vec = (float[]) value;
+            material.setShaderUniform(uniformName, vec[0], vec[1]);
+        } else if ("vec3".equalsIgnoreCase(uniformType)) {
+            float[] vec = (float[]) value;
+            material.setShaderUniform(uniformName, vec[0], vec[1], vec[2]);
+        } else if ("vec4".equalsIgnoreCase(uniformType)) {
+            float[] vec = (float[]) value;
+            material.setShaderUniform(uniformName, vec[0], vec[1], vec[2], vec[3]);
+        } else if ("mat4".equalsIgnoreCase(uniformType)) {
+            material.setShaderUniform(uniformName, (float[]) value);
+        } else if ("sampler2D".equalsIgnoreCase(uniformType)) {
+            material.setShaderUniform(uniformName, (Texture) value);
+        }
     }
 
     private void parseShaderModifiers(Material material, ReadableMap materialMap) {
@@ -650,14 +725,16 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 while (iter.hasNextKey()) {
                     String name = iter.nextKey();
                     ReadableType valueType = uniforms.getType(name);
-                    // Shorthand, as iOS takes it on a node: {name: number | [x, y, z] | [x, y, z, w]}
+                    // Shorthand, as iOS takes it on a node: {name: number | [x, y] | [x, y, z] | [x, y, z, w]}
                     if (valueType == ReadableType.Number) {
                         material.setShaderUniform(name, (float) uniforms.getDouble(name));
                         continue;
                     }
                     if (valueType == ReadableType.Array) {
                         ReadableArray v = uniforms.getArray(name);
-                        if (v.size() == 3) {
+                        if (v.size() == 2) {
+                            material.setShaderUniform(name, (float) v.getDouble(0), (float) v.getDouble(1));
+                        } else if (v.size() == 3) {
                             material.setShaderUniform(name, (float) v.getDouble(0), (float) v.getDouble(1),
                                     (float) v.getDouble(2));
                         } else if (v.size() == 4) {
@@ -697,6 +774,11 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             float value = (float) uniformData.getDouble("value");
             material.setShaderUniform(name, value);
             Log.d("VRTMaterialManager", "Set float uniform: " + name + " = " + value);
+        } else if ("vec2".equalsIgnoreCase(type)) {
+            ReadableArray arr = uniformData.getArray("value");
+            if (arr != null && arr.size() >= 2) {
+                material.setShaderUniform(name, (float) arr.getDouble(0), (float) arr.getDouble(1));
+            }
         } else if ("vec3".equalsIgnoreCase(type)) {
             ReadableArray arr = uniformData.getArray("value");
             if (arr != null && arr.size() >= 3) {
@@ -869,16 +951,14 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         return mipmap;
     }
 
+    // ".mp4" with the dot, as iOS checks: a bare "mp4" also matched hosts and folders such as
+    // mp4cdn.example.com or /mp4assets/wood.jpg and loaded those images as video.
     private boolean isVideoTexture(String path, String type) {
-        if (path.contains(("mp4"))) {
-            return path.contains("mp4");
-        }
-
-        if (type != null && type.contains("mp4")) {
+        if (path.contains(".mp4")) {
             return true;
         }
 
-        return false;
+        return type != null && type.contains("mp4");
     }
 
     /**
@@ -924,11 +1004,15 @@ public class MaterialManager extends ReactContextBaseJavaModule {
      * MaterialWrapper Class
      */
     public class MaterialWrapper {
+        private int mRendererGeneration;
         private String mMaterialName;
         private Material mNativeMaterial;
         // the source map that specified this material.
         private final ReadableMap mMaterialSource;
         private Map<String, Uri> mVideoTextures;
+        private VideoTexture mVideoTexture;
+        // The last value updateShaderUniform set for each uniform: name -> {type, value}.
+        private final Map<String, Object[]> mUpdatedUniforms = new HashMap<>();
 
         public MaterialWrapper(String materialName, ReadableMap source) {
             mVideoTextures = new HashMap<String, Uri>();
@@ -952,6 +1036,23 @@ public class MaterialManager extends ReactContextBaseJavaModule {
             mVideoTextures.put(name, videoUri);
         }
 
+        public boolean hasVideoTexturePath(String name) {
+            return mVideoTextures.containsKey(name);
+        }
+
+        public void removeVideoTexturePath(String name) {
+            mVideoTextures.remove(name);
+        }
+
+        public void setVideoTexture(VideoTexture videoTexture) {
+            mVideoTexture = videoTexture;
+        }
+
+        // The video on this material's diffuse or emission slot, once a node has created it.
+        public VideoTexture getVideoTexture() {
+            return mVideoTexture;
+        }
+
         public boolean hasVideoTextures() {
             if(!mVideoTextures.isEmpty()) {
                 return true;
@@ -960,12 +1061,13 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         }
 
         /**
-         * Get the URI for the diffuse video texture. Return null if this material is not
-         * a video material.
+         * Get the URI for the video texture, on the diffuse or the emission slot. Return null if
+         * this material is not a video material.
          * @return URI of video texture if this a video material. Null otherwise.
          */
         public Uri getVideoTextureURI(){
-            return mVideoTextures.get("diffuseTexture");
+            Uri diffuse = mVideoTextures.get("diffuseTexture");
+            return diffuse != null ? diffuse : mVideoTextures.get("emissionTexture");
         }
 
         public void recreate(VideoTexture videoTexture) {
@@ -974,6 +1076,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 mNativeMaterial.dispose();
                 mNativeMaterial = other.mNativeMaterial;
                 mVideoTextures = other.mVideoTextures;
+                mVideoTexture = other.mVideoTexture;
                 if (sMaterialChangeListeners.get(mMaterialName) != null &&
                         sMaterialChangeListeners.get(mMaterialName).get() != null) {
                     MaterialChangeListener listener = sMaterialChangeListeners.get(mMaterialName).get();
@@ -988,6 +1091,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                 mNativeMaterial.dispose();
                 mNativeMaterial = other.mNativeMaterial;
                 mVideoTextures = other.mVideoTextures;
+                mVideoTexture = other.mVideoTexture;
             }
         }
     }

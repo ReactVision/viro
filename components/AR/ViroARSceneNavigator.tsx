@@ -27,6 +27,7 @@ import {
 import { withoutRootTag } from "../Utilities/ViroAppProps";
 import { isQuest, isVisionOS } from "../Utilities/ViroPlatform";
 import { warnUnsupported } from "../Utilities/ViroUnsupported";
+import { unsupportedSpaceSetup } from "../Utilities/ViroSpaceSetup";
 import {
   isLocationTransform,
   parseScanDiagnostics,
@@ -2198,6 +2199,8 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     getCaptureConditions: this._getCaptureConditions,
     isRecordingSupported: this._isRecordingSupported,
     takeScreenshot: this._takeScreenshot,
+    // Space Setup is Meta Quest only: resolves { status: "unsupported" }, warning once.
+    requestSpaceSetup: unsupportedSpaceSetup,
     resetARSession: this._resetARSession,
     setWorldOrigin: this._setWorldOrigin,
     project: this._project,
@@ -2288,6 +2291,8 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     getCaptureConditions: this._getCaptureConditions,
     isRecordingSupported: this._isRecordingSupported,
     takeScreenshot: this._takeScreenshot,
+    // Space Setup is Meta Quest only: resolves { status: "unsupported" }, warning once.
+    requestSpaceSetup: unsupportedSpaceSetup,
     resetARSession: this._resetARSession,
     setWorldOrigin: this._setWorldOrigin,
     project: this._project,

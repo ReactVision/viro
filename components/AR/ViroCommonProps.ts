@@ -35,7 +35,10 @@ export type ViroCommonProps = Omit<ViewProps, "onClick"> & {
     | "FixedDistance"
     | "FixedDistanceOrigin"
     | "FixedToWorld"
-    | "FixedToPlane";
+    | "FixedToPlane"
+    // The node stays put; onDrag gets where a FixedDistance drag would take it, in 2 mm steps,
+    // and once the drag passes a small slop its release is not a click: for a scroll or swipe.
+    | "ReportOnly";
   dragPlane?: {
     planePoint: Viro3DPoint;
     planeNormal: Viro3DPoint;
@@ -118,14 +121,17 @@ export type ViroObjectProps = {
 
   shaderModifiers?: ViroShaderModifiers;
   /**
-   * Apply named materials to this node and all its children as a merge rather than a
-   * replacement. Unlike `materials`, which swaps the root geometry's material out and
-   * with it a GLB or VRX model's embedded textures and skinning, `shaderOverrides`
-   * copies the named material's shader modifiers and rendering properties onto every
-   * mesh in the hierarchy, along with the colours, textures and PBR values the material
-   * was registered with. A property the material definition does not name is left as
-   * the model authored it, so a definition carrying only `diffuseColor` recolours a
-   * textured model without discarding its texture.
+   * Apply named materials as a merge rather than a replacement. Unlike `materials`, which
+   * swaps the root geometry's material out and with it a GLB or VRX model's embedded
+   * textures and skinning, `shaderOverrides` copies the named material's shader modifiers
+   * and rendering properties onto every mesh of a model, along with the colours, textures
+   * and PBR values the material was registered with. A property the material definition
+   * does not name is left as the model authored it, so a definition carrying only
+   * `diffuseColor` recolours a textured model without discarding its texture.
+   *
+   * Read by `Viro3DObject`, `ViroBox`, `ViroSphere` and `ViroQuad`. On a shape it merges
+   * onto the shape's own material, and its child components keep theirs. With `materials`
+   * set too, the overrides merge onto those materials, and again whenever they change.
    *
    * Accepts an array of material names previously registered via `ViroMaterials.createMaterials`.
    */

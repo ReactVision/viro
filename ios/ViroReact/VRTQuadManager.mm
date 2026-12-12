@@ -75,6 +75,7 @@ RCT_EXPORT_VIEW_PROPERTY(dragType, NSString)
 RCT_EXPORT_VIEW_PROPERTY(dragPlane, NSDictionary)
 RCT_EXPORT_VIEW_PROPERTY(shaderModifiers, NSDictionary)
 RCT_EXPORT_VIEW_PROPERTY(materialUniforms, NSDictionary)
+RCT_EXPORT_VIEW_PROPERTY(shaderOverrides, NSArray<NSString *>)
 - (VRTView *)view
 {
     return [[VRTQuad alloc] initWithBridge:self.bridge];

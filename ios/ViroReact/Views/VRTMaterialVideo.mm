@@ -102,7 +102,7 @@
         VRTMaterialManager *materialManager = [self.bridge moduleForClass:[VRTMaterialManager class]];
         std::shared_ptr<VROMaterial> videoMaterial = [materialManager getMaterialByName:_material];
         if (videoMaterial) {
-            std::shared_ptr<VROTexture> _texture = videoMaterial->getDiffuse().getTexture();
+            std::shared_ptr<VROTexture> _texture = [materialManager videoTextureForMaterialName:_material];
             VROVideoTexture *videoTexture = dynamic_cast<VROVideoTexture *>(_texture.get());
             if(videoTexture == nullptr) {
                 RCTLogError(@"Unable to cast base texture to video texture. Ensure texture named %@ is actually video texture", _material);

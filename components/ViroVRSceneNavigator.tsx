@@ -38,7 +38,7 @@ import {
 } from "./Utilities/ViroHandUpdate";
 import { isVisionOS } from "./Utilities/ViroPlatform";
 import { warnUnsupported } from "./Utilities/ViroUnsupported";
-import { VRCapture } from "./Utilities/VRModuleOpenXR";
+import { VRCapture, requestSpaceSetup } from "./Utilities/VRModuleOpenXR";
 import {
   sendViroUsagePing,
   ViroUsagePingSuppressed,
@@ -137,6 +137,14 @@ type Props = ViewProps & {
    * millimetres, to hide tracking error at the edges. Defaults to 2.
    */
   handOcclusionInflateMm?: number;
+
+  /**
+   * Draw the user's hands as a white outline over virtual content in Meta Quest passthrough, as Horizon OS does over
+   * its panels, so a hand behind a card still shows. Only draws while `passthroughEnabled` and `handTrackingEnabled`
+   * are both on. Independent of `handOcclusion`, using the same hand geometry. Quest only. Defaults to false. To
+   * toggle it while the scene is running, call `VRModuleOpenXR.setHandOutline(viewTag, enabled)`.
+   */
+  handOutline?: boolean;
 
   /**
    * Meta Quest: where the joints of both hands are, in metres in scene
@@ -532,6 +540,18 @@ export class ViroVRSceneNavigator extends React.Component<Props, State> {
     ViroSceneNavigatorModule.recenterTracking(findNodeHandle(this._component));
   };
 
+  /**
+   * Meta Quest: ask Horizon OS to run Space Setup (`XR_FB_scene_capture`), so
+   * the wearer can capture the room model Quest planes come from. Resolves a
+   * `ViroSpaceSetupResult` and never rejects: `completed`, `failed` with the
+   * `XrResult`, `busy` while a request waits, `unsupported` elsewhere. On
+   * `completed` the room is queried again at once, so new planes reach
+   * `onAnchorFound` without the periodic wait. Call it on a user action.
+   */
+  _requestSpaceSetup = () => {
+    return requestSpaceSetup(findNodeHandle(this._component) ?? null);
+  };
+
   _project = async (point: Viro3DPoint) => {
     return await ViroSceneNavigatorModule.project(findNodeHandle(this._component) ?? null, point);
   };
@@ -617,6 +637,7 @@ export class ViroVRSceneNavigator extends React.Component<Props, State> {
     project: this._project,
     unproject: this._unproject,
     recenterTracking: this._recenterTracking,
+    requestSpaceSetup: this._requestSpaceSetup,
     // Screen capture, with ViroARSceneNavigator's signatures and results, so a
     // scene captures through `sceneNavigator` on any platform. Meta Quest only;
     // elsewhere they report RECORD_ERROR_UNSUPPORTED_PLATFORM.

@@ -34,6 +34,7 @@ import {
   sendViroUsagePing,
   ViroUsagePingSuppressed,
 } from "./Utilities/ViroUsagePing";
+import { unsupportedSpaceSetup } from "./Utilities/ViroSpaceSetup";
 
 const Viro3DSceneNavigatorModule = NativeModules.VRT3DSceneNavigatorModule;
 
@@ -499,6 +500,7 @@ export class Viro3DSceneNavigator extends React.Component<Props, State> {
     recenterTracking: this._recenterTracking,
     project: this._project,
     unproject: this._unproject,
+    requestSpaceSetup: unsupportedSpaceSetup,
     viroAppProps: {} as any,
   };
 

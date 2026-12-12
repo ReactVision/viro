@@ -22,6 +22,7 @@
 package com.viromedia.bridge.component.node.control;
 
 import com.facebook.react.bridge.ReactApplicationContext;
+import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.common.MapBuilder;
 import com.facebook.react.uimanager.ThemedReactContext;
 import com.facebook.react.uimanager.annotations.ReactProp;
@@ -30,6 +31,8 @@ import com.viromedia.bridge.component.node.VRTNodeManager;
 import com.viromedia.bridge.utility.ViroEvents;
 
 import java.util.Map;
+
+import javax.annotation.Nullable;
 
 /**
  * BoxManager for building a {@link VRTBox}
@@ -64,6 +67,11 @@ public class VRTBoxManager extends VRTControlManager<VRTBox> {
     @ReactProp(name = "length", defaultFloat = 1.0f)
     public void setLength(VRTBox box, float length) {
         box.setLength(length);
+    }
+
+    @ReactProp(name = "shaderOverrides")
+    public void setShaderOverrides(VRTBox box, @Nullable ReadableArray shaderOverrides) {
+        setShaderOverridesFromProp(box, shaderOverrides);
     }
 
     @ReactProp(name = "lightReceivingBitMask", defaultInt = 1)

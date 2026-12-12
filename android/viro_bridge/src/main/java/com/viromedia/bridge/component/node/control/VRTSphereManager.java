@@ -21,6 +21,7 @@
 package com.viromedia.bridge.component.node.control;
 
 import com.facebook.react.bridge.ReactApplicationContext;
+import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.common.MapBuilder;
 import com.facebook.react.uimanager.ThemedReactContext;
 import com.facebook.react.uimanager.annotations.ReactProp;
@@ -29,6 +30,8 @@ import com.viromedia.bridge.component.node.VRTNodeManager;
 import com.viromedia.bridge.utility.ViroEvents;
 
 import java.util.Map;
+
+import javax.annotation.Nullable;
 
 /**
  * SphereManager for building a {@link VRTSphere}
@@ -68,6 +71,11 @@ public class VRTSphereManager extends VRTControlManager<VRTSphere> {
     @ReactProp(name = "radius", defaultFloat = VRTSphere.DEFAULT_RADIUS)
     public void setRadius(VRTSphere sphere, float radius) {
         sphere.setRadius(radius);
+    }
+
+    @ReactProp(name = "shaderOverrides")
+    public void setShaderOverrides(VRTSphere sphere, @Nullable ReadableArray shaderOverrides) {
+        setShaderOverridesFromProp(sphere, shaderOverrides);
     }
 
     @ReactProp(name = "lightReceivingBitMask", defaultInt = 1)

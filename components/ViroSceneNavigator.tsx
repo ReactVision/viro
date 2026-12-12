@@ -28,6 +28,7 @@ import { ViroScene } from "./ViroScene";
 import { withoutRootTag } from "./Utilities/ViroAppProps";
 import { isVisionOS } from "./Utilities/ViroPlatform";
 import { unsupportedCapture } from "./Utilities/VRModuleOpenXR";
+import { unsupportedSpaceSetup } from "./Utilities/ViroSpaceSetup";
 import {
   sendViroUsagePing,
   ViroUsagePingSuppressed,
@@ -113,6 +114,8 @@ export class ViroSceneNavigator extends React.Component<Props, State> {
     replace: this.replace,
     // exitViro: this.exitViro, TODO: this was unused
     recenterTracking: this._recenterTracking,
+    // Space Setup is Meta Quest only: resolves { status: "unsupported" }, warning once.
+    requestSpaceSetup: unsupportedSpaceSetup,
     project: this._project,
     unproject: this._unproject,
     // No capture on this navigator (visionOS, iOS VR): the names are here so a

@@ -265,9 +265,24 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
         });
     }
 
+    // For the managers whose nodes read shaderOverrides: models and the primitive shapes.
+    protected void setShaderOverridesFromProp(T view, @Nullable ReadableArray shaderOverrides) {
+        ArrayList<String> names = new ArrayList<>();
+        if (shaderOverrides != null) {
+            for (int i = 0; i < shaderOverrides.size(); i++) {
+                String materialName = shaderOverrides.getString(i);
+                if (materialName != null && !materialName.isEmpty()) {
+                    names.add(materialName);
+                }
+            }
+        }
+        view.setShaderOverrides(names.isEmpty() ? null : names);
+    }
+
     @ReactProp(name = "materials")
     public void setMaterials(T view, @Nullable ReadableArray materials) {
         safelyApplyProp(view, "materials", v -> {
+            v.cancelAwaitedMaterial();
             // get material manager
             MaterialManager materialManager = getContext().getNativeModule(MaterialManager.class);
 
@@ -276,10 +291,11 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
                 for (int i = 0; i < materials.size(); i++) {
                     Material nativeMaterial = materialManager.getMaterial(materials.getString(i));
                     if (materialManager.isVideoMaterial(materials.getString(i))) {
-                        if (!(nativeMaterial.getDiffuseTexture() instanceof VideoTexture)) {
+                        // The video may sit on the emission slot, so the wrapper says whether it exists.
+                        MaterialWrapper materialWrapper = materialManager.getMaterialWrapper(materials.getString(i));
+                        if (materialWrapper.getVideoTexture() == null) {
                             // Recreate the material with the proper context.
                             if (v.getViroContext() != null) {
-                                MaterialWrapper materialWrapper = materialManager.getMaterialWrapper(materials.getString(i));
                                 VideoTexture videoTexture = new VideoTexture(v.getViroContext(), materialWrapper.getVideoTextureURI());
                                 materialWrapper.recreate(videoTexture);
                                 nativeMaterial = materialWrapper.getNativeMaterial();
@@ -288,7 +304,13 @@ public abstract class VRTNodeManager<T extends VRTNode> extends VRTViroViewGroup
                     }
 
                     if (nativeMaterial == null) {
-                        throw new IllegalArgumentException("Material [" + materials.getString(i) + "] not found. Did you create it?");
+                        // createMaterials runs on another thread and may not have reached this
+                        // material yet.
+                        String missing = materials.getString(i);
+                        v.retryWhenMaterialRegisters(missing, () -> setMaterials(view, materials));
+                        ViroLog.warn(TAG, "Material [" + missing + "] is not registered yet. The node takes it"
+                                + " once createMaterials registers it; if it never does, check the name.");
+                        return;
                     }
 
                     nativeMaterials.add(nativeMaterial);

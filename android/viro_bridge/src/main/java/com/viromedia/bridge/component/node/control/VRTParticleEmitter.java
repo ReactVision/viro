@@ -29,6 +29,7 @@ import android.os.Looper;
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
+import com.facebook.react.bridge.ReadableType;
 import com.viro.core.internal.Image;
 import com.viro.core.Material;
 import com.viro.core.Node;
@@ -418,10 +419,29 @@ public class VRTParticleEmitter extends VRTControl {
 
         // Set emission bursts values.
         ArrayList<ParticleEmitter.EmissionBurst> bursts = new ArrayList<ParticleEmitter.EmissionBurst>();
+        // An array of bursts, or one burst on its own. getArray on a map throws on the main thread
+        // and kills the app, so check the type first.
+        ArrayList<ReadableMap> burstMaps = new ArrayList<ReadableMap>();
         if (mSpawnBehavior.hasKey("emissionBurst")) {
-            ReadableArray burstArray = mSpawnBehavior.getArray("emissionBurst");
-            for (int i = 0; i < burstArray.size(); i++) {
-                ReadableMap burstmap = burstArray.getMap(i);
+            ReadableType burstType = mSpawnBehavior.getType("emissionBurst");
+            if (burstType == ReadableType.Array) {
+                ReadableArray burstArray = mSpawnBehavior.getArray("emissionBurst");
+                for (int i = 0; i < burstArray.size(); i++) {
+                    burstMaps.add(burstArray.getType(i) == ReadableType.Map ? burstArray.getMap(i) : null);
+                }
+            } else if (burstType == ReadableType.Map) {
+                burstMaps.add(mSpawnBehavior.getMap("emissionBurst"));
+            } else if (burstType != ReadableType.Null) {
+                onError("Viro: emissionBurst must be a burst or an array of bursts.");
+            }
+        }
+        if (!burstMaps.isEmpty()) {
+            for (int i = 0; i < burstMaps.size(); i++) {
+                ReadableMap burstmap = burstMaps.get(i);
+                if (burstmap == null) {
+                    onError("Viro: emissionBurst[" + i + "] is not a burst, skipping.");
+                    continue;
+                }
 
                 // Validate required fields
                 if (!burstmap.hasKey("min") || !burstmap.hasKey("max")) {

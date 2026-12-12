@@ -27,7 +27,7 @@ import {
   ImmersiveSpaceStyle,
 } from "./VisionOS/ViroVisionOSModule";
 import { VRQuestNavigatorBridge } from "./Utilities/VRQuestNavigatorBridge";
-import { VRCapture, VRModuleOpenXR } from "./Utilities/VRModuleOpenXR";
+import { VRCapture, VRModuleOpenXR, requestSpaceSetup } from "./Utilities/VRModuleOpenXR";
 import {
   sendViroUsagePing,
   ViroUsagePingSuppressed,
@@ -192,6 +192,13 @@ type Props = ViewProps & {
   /** Hand occluder inflation past the tracked hand, in millimetres. Defaults to 2. */
   handOcclusionInflateMm?: number;
   /**
+   * Quest passthrough: draw the user's hands as a white outline over virtual content, as Horizon OS does over its
+   * panels, so a hand behind a card still shows. Needs `passthroughEnabled` and `handTrackingEnabled`; independent
+   * of `handOcclusion`, which cuts the real hand out of content in front of it. Defaults to false; read when the
+   * headset view launches; to toggle it while the VR scene is running, call `VRModuleOpenXR.setHandOutline(viewTag, enabled)`.
+   */
+  handOutline?: boolean;
+  /**
    * Meta Quest: where the joints of both hands are, with `handTrackingEnabled`: up to 30
    * times a second while either hand is tracked, and once when neither is any longer. A
    * hand that is not tracked is null. Whether to listen is decided when the headset view
@@ -307,6 +314,7 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
       handOcclusion,
       handOcclusionMode,
       handOcclusionInflateMm,
+      handOutline,
       onHandUpdate,
       onExitViro,
       debug,
@@ -351,6 +359,11 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
           pop:     ()           => VRQuestNavigatorBridge.dispatchOp({ type: "pop"              }),
           popN:    (n: number)  => VRQuestNavigatorBridge.dispatchOp({ type: "popN",   n       }),
           recenterTracking: () => VRModuleOpenXR?.recenterTracking?.(requireViewTag()),
+          // Ask Horizon OS to run Space Setup (XR_FB_scene_capture). Never
+          // rejects: before the VR scene has mounted it resolves "unsupported"
+          // rather than throwing as requireViewTag() would.
+          requestSpaceSetup: () =>
+            requestSpaceSetup(VRQuestNavigatorBridge.getViewTag()),
           // async so a missing viewTag rejects the returned promise instead of
           // throwing synchronously — callers doing `nav.project(p).catch(...)`
           // without awaiting still get the rejection.
@@ -528,6 +541,7 @@ export const ViroXRSceneNavigator = React.forwardRef<unknown, Props>(
             handOcclusion,
             handOcclusionMode,
             handOcclusionInflateMm,
+            handOutline,
             // Only when asked for: the event fires every frame.
             onHandUpdate: onHandUpdate
               ? (event: NativeSyntheticEvent<ViroHandUpdateEvent>) =>

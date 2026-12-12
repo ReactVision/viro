@@ -100,6 +100,11 @@ enum class VRODragType {
 
     // Currently available to AR only. Attempts to drag object w.r.t. the real world.
     FixedToWorld,
+
+    // Reports where a FixedDistance drag would take the node, in finer steps, without moving
+    // it: for a scroll or swipe the app draws itself. Once such a drag passes its slop, its
+    // release is not a click on the node it started on.
+    ReportOnly,
 };
 
 class VRONode : public VROAnimatable, public VROThreadRestricted {

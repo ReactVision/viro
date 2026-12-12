@@ -1,46 +1,53 @@
 # Release Notes
 
-## v3.4.0
+## v3.5.0
 
-**Quest gets one-shot sounds without a component per cue, hand joints through `onHandUpdate`, session recording and image markers from the passthrough camera, and an `exitVRScene()` that says what it did. `ViroGameLoopUtils` plays and stops animations without a render, on every platform including the web, and a reset returns a model to the pose it loaded in. AR sessions report why they could not start, the depth map is readable from JavaScript, and scans record what the camera did on each frame so ViroScan can handle low light.** Built on virocore 3.4.0. The web build works with `@reactvision/viro-web-renderer` 1.4.0 or later.
+**A UI kit for scenes, sound effects with no audio files, Quest hand outlines and Space Setup, web AR at 60 fps on recent phones, and some forty fixes from device checks on Android, iOS and Quest.**
 
-### Quest
+### UI kit
 
-- **`ViroSound.playOneShot` and `ViroSpatialSound.playOneShot`** play a preloaded clip once, positioned or head-locked, with nothing mounted: decoded once, played from memory, nothing on the main thread. Also on iOS; on visionOS and the web they resolve `false`.
-- **`onHandUpdate` on `ViroXRSceneNavigator` is called:** 25 named joints per hand in scene coordinates, up to 30 times a second, and nothing computed while the prop is unset.
-- **`startRecording` / `stopRecording`** in mixed-reality scenes, from the passthrough camera; **`ViroARImageMarker`** and Studio's image-triggered assets work on the headset; Studio's free-tier watermark shows in the headset view.
-- **`exitVRScene()` resolves with `{ finished, panel }`** and takes `{ panel: "direct" }`; it no longer does nothing in silence when it cannot find the VRActivity.
-- **Controllers and activities:** ray requests always settle and reject with `E_CONTROLLER_NOT_READY` or `E_CONTROLLER_TIMEOUT` instead of crashing or hanging; an older `ViroController` gets events back when a newer one is torn down; the menu button reaches the scene root; a finishing VRActivity no longer answers the next headset view, and `launchVRScene` waits for it.
+- **`ViroUI` components:** `ViroUICard`, `ViroUIPanel`, `ViroUIRow`, `ViroUIColumn`, `ViroUISlot`, `ViroUITitle`, `ViroUIText`, `ViroUIButton`, `ViroUIIconButton`, `ViroUIIcon`, `ViroUIImage`, `ViroUIToggle`, `ViroUISlider`, `ViroUIDropdown`, `ViroUIScrollView`, `ViroUIProgressBar`, `ViroUIPressable` and `ViroUILightRig`. Built from viro's own components, so they draw the same on every platform.
+- **Textures in code:** `ViroUI.surface(name)` gives 21 PBR surfaces (oak, marble, silver…) and `ViroUI.sky()` a 360 sky, with no image files; plus `roundedRect`, `circle`, `ring`, `flat`, `lit`, `hit` and `pbr` material helpers and a shared `THEME`.
+- **17 example scenes** in the repository's `examples/scenes` (not in the npm package), the templates the ViroReact MCP serves.
 
-### Animation
+### New
 
-- **`ViroGameLoopUtils.playAnimation` and `stopAnimation`** play, switch or stop a node's animation with no React render, on Android, iOS, visionOS and the web.
-- **`stopAnimation({ mode: "reset" })`** returns a model to the pose it loaded in, morph targets and skeleton included.
-- **Android: an `animation` prop set again with equal values is left alone,** instead of restarting or logging `Unable to play animation in state RUNNING`.
+- **`ViroSynth`:** sound effects made in code. Presets (`tap`, `pop`, `success`, `error`, `whoosh`) or tones with waveform, slide, envelope and delay; iOS, Android, Quest and the web, with no native change.
+- **`dragType="ReportOnly"`:** the node stays put and `onDrag` reports where it would go, for scrolls and swipes the scene draws itself; a drag past a small slop is not a click. iOS, Android, Quest and the web.
+- **Quest: `handOutline`** on `ViroXRSceneNavigator` and `ViroVRSceneNavigator` draws the wearer's hands as a white outline over virtual content, as Horizon OS does over its panels. Needs passthrough and hand tracking; off by default.
+- **Quest: `requestSpaceSetup()`** asks Horizon OS to run Space Setup, so an app with no room model can offer a "Set up my room" button. It resolves `completed`, `failed`, `busy` or `unsupported`, never rejects, and the new planes reach `onAnchorFound` at once.
+- **Shaders:** `shaderOverrides` on `ViroBox`, `ViroSphere` and `ViroQuad`; `vec2` uniforms on iOS and Android; `mat4` uniforms on iOS.
+- **Web:** `arOptions.maxFrameRate`; `ViroARImageMarker` stands a print in under the virtual camera, so marker scenes preview without a phone.
 
-### AR
+### Web AR
 
-- **`onARSessionError`** on `ViroARSceneNavigator`: ARCore startup failures on Android, an unsupported device or denied camera on iOS.
-- **`getDepthMap()`**: depth in metres, confidence, intrinsics and the camera pose, from LiDAR, the monocular estimator or ARCore's Depth API.
-- **Scans:** `startRecording` options for low light (`maxExposure`, `torch`, `codec`, `bitrate`, `stills`), `getCaptureConditions()` to guide the user, per-frame exposure, light and tracking in every recording, and `startScanCapture` / `stopScanCapture` for ViroScan room and object captures.
-- **`ViroObjectDetector` takes an `https://` model,** downloaded once and cached.
-- **`ViroPhysicsReplicator`** shares physics bodies across devices over a `ViroReplicationClient`.
+- **60 fps on a Pixel 6 Pro and an iPhone 15 Pro,** with the renderer's camera-feed and tracking changes and the canvas pixel ratio capped at 2.5 (`webRendererOptions.maxPixelRatio` to change it).
+- **The session stops while the page is hidden** and a tap starts it again; a second AR tab no longer hangs on "Starting…".
+- **The tracking chip says what to do:** move slowly, point at more detail, more light.
 
-### Android
+### Fixed
 
-- **`shaderModifiers` and `materialUniforms` as node props,** and **`canDrag`, `canPinch`, `canRotate`** on the scene root, as on iOS.
-- **`ViroSound.preloadSounds` loads bundled sounds in a release build.**
-
-### Web
-
-- **`ViroGameLoopUtils.setPosition`, `setRotation` and `setScale` no longer throw**, so `useViroMapCamera` works.
-- **Warnings, once each, for scenes that cannot work as written:** an unwired `ViroARPlaneSelector`, malformed transforms, an unknown physics body type, a `ViroText` too small to read, a body that has fallen out of the world.
+- **Android:**
+  - Release builds no longer crash on `ViroGameLoop`'s first frame (R8 removed its callbacks), and build again without the AR `xRMode`.
+  - Taps, quick drags and pinches are no longer dropped; leaving a scene with a `ViroGameLoop` no longer crashes.
+  - Reopening a scene rebuilds only the materials it uses (88 materials: 0.7 s to 0.1–0.2 s on a Pixel 6 Pro).
+  - No more white nodes or flashing polygons while materials register; `materials` reaches a GLB's meshes, and `shaderOverrides` stay on top.
+  - `ViroMaterialVideo` works in new-architecture apps; a video plays on `emissionTexture`.
+- **iOS:**
+  - A material is no longer black in the next AR or 3D session; an image that fails to load no longer crashes.
+  - A Viro component mounted before an existing sibling is drawn; Android-style `materialUniforms` no longer crash; the Display FPS HUD is back.
+- **Everywhere:**
+  - Rows of text glyphs no longer overlap; a tap goes to the node under the finger; `ViroPortal` takes any child as its window; particle explosions draw.
+  - `sampler2D` uniform updates reach nodes with `materials` and `shaderOverrides` models.
+- **Web:** `shaderOverrides` follow `materials` changes and removal; bitmasks apply to the node only; a flicked body keeps its speed on a slow page.
 
 ### Types
 
-- A three-argument `onCollision` handler type-checks; `bloomThreshold` is optional; a Compound physics shape needs no `params`.
+- `ViroQuad` `uvCoordinates` is four numbers, `ViroPolygon` `holes` is optional, `ViroGeometry` `triangleIndices` is `number[][]`, and `ViroMaterial` gains `transparencyMode` and `shaderUniforms`.
+- `Viro2DPoint`, `Viro3DPoint`, `ViroRotation`, `ViroScale` and `ViroUVCoordinate` are exported.
 
 ### Check when upgrading
 
-- **Quest one-shots and markers:** one-shots need `ViroSound.preloadSounds` first. Recording and image markers on the headset need Quest 3 or 3S, Horizon OS v74 or later, and `CAMERA` and `horizonos.permission.HEADSET_CAMERA` granted at runtime.
-- **`exitVRScene()` returns a promise.** Code that ignored the return value is unaffected.
+- **Web: `takeScreenshot` images are smaller** on phones with a pixel ratio above 2.5.
+- **Web: `maxFrameRate`, `maxPixelRatio` and the `shaderOverrides` fixes need the matching `@reactvision/viro-web-renderer`;** an older one ignores the first two and falls back for the third.
+- **Types: `uvCoordinates={[[0, 0, n, n]]}` no longer type-checks;** write `[0, 0, n, n]`, the form that tiles.

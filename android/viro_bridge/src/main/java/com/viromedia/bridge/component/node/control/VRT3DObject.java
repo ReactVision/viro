@@ -194,7 +194,20 @@ public class VRT3DObject extends VRTControl {
         }
         restoreChildMaterials(root);
         mChildMaterialMergeOriginals.clear();
+        reapplyShaderOverridesOnMeshes();
         reapplyNodeShaderProps();
+    }
+
+    // The meshes' materials were just replaced: the shader overrides' saved originals are the
+    // replaced ones, so forget them and merge the overrides onto the new materials, as
+    // reapplyModelMaterials does on iOS.
+    private void reapplyShaderOverridesOnMeshes() {
+        if (mChildNodeOriginalMaterials != null) {
+            mChildNodeOriginalMaterials.clear();
+        }
+        if (mShaderOverrides != null && !mShaderOverrides.isEmpty()) {
+            applyShaderOverridesRecursive(true);
+        }
     }
 
     private void restoreChildMaterials(Node node) {
@@ -226,7 +239,9 @@ public class VRT3DObject extends VRTControl {
             mChildMaterialMergeOriginals = new HashMap<>();
         }
         mergeMaterialOntoChildren(root, override, authored);
-        // The meshes have fresh materials: the node's shader props go on top of these.
+        // The meshes have fresh materials: the shader overrides and the node's shader props
+        // go on top of these.
+        reapplyShaderOverridesOnMeshes();
         reapplyNodeShaderProps();
     }
 
@@ -237,7 +252,10 @@ public class VRT3DObject extends VRTControl {
                 // Always merge onto the model's own materials, not onto an earlier merge.
                 List<Material> originals = mChildMaterialMergeOriginals.get(child);
                 if (originals == null) {
-                    List<Material> current = geometry.getMaterials();
+                    // Shader overrides already merged onto this mesh keep its own materials.
+                    List<Material> current = mChildNodeOriginalMaterials != null
+                            && mChildNodeOriginalMaterials.containsKey(child)
+                            ? mChildNodeOriginalMaterials.get(child) : geometry.getMaterials();
                     if (current != null && !current.isEmpty()) {
                         originals = new ArrayList<>(current);
                         mChildMaterialMergeOriginals.put(child, originals);

@@ -130,6 +130,11 @@ export type VRModuleOpenXRType = {
    * while passthrough and hand tracking are both on.
    */
   setHandOcclusion?: (viewTag: number, enabled: boolean) => void;
+  /**
+   * Toggle the passthrough hand outline on the running VR scene. Only draws
+   * while passthrough and hand tracking are both on.
+   */
+  setHandOutline?: (viewTag: number, enabled: boolean) => void;
   setPassthroughStyle?: (
     viewTag: number,
     opacity: number,

@@ -53,8 +53,11 @@ describe("renderTone", () => {
 
   it("keeps every waveform inside the volume", () => {
     for (const waveform of ["sine", "square", "triangle", "sawtooth", "noise"] as const) {
-      const s = renderTone({ frequency: 500, duration: 0.05, volume: 0.3, waveform });
-      expect(Math.max(...Array.from(s).map(Math.abs))).toBeLessThanOrEqual(0.3 + 1e-6);
+      // 8000 Hz is a noise cutoff high enough for the filter to pass nearly all of the input.
+      for (const frequency of [500, 8000]) {
+        const s = renderTone({ frequency, duration: 0.05, volume: 0.3, waveform });
+        expect(Math.max(...Array.from(s).map(Math.abs))).toBeLessThanOrEqual(0.3 + 1e-6);
+      }
     }
   });
 
@@ -127,5 +130,13 @@ describe("ViroSynth.play", () => {
     const total = mockNative.pushSamples.mock.calls.reduce((n, c) => n + decode(c[1]).length, 0);
     const last = VIRO_SYNTH_PRESETS.success[2]!;
     expect(total).toBe(Math.round((last.delay! + last.duration) * SYNTH_SAMPLE_RATE));
+  });
+
+  it("holds a tone's delay to 5 s", () => {
+    const { ViroSynth, SYNTH_SAMPLE_RATE } = load();
+    ViroSynth.play({ frequency: 440, duration: 0.1, delay: 600 });
+    for (let i = 0; i < 400; i++) jest.advanceTimersByTime(25);
+    const total = mockNative.pushSamples.mock.calls.reduce((n, c) => n + decode(c[1]).length, 0);
+    expect(total).toBe(Math.round(5.1 * SYNTH_SAMPLE_RATE));
   });
 });

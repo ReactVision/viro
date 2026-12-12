@@ -17,7 +17,7 @@ export type ViroSynthTone = {
   attack?: number;
   /** Seconds to fade out at the end. Default a third of the duration, at most 0.08. */
   release?: number;
-  /** Seconds after the call to start, for a sequence of tones. Default 0. */
+  /** Seconds after the call to start, for a sequence of tones, at most 5. Default 0. */
   delay?: number;
 };
 
@@ -35,7 +35,7 @@ export const VIRO_SYNTH_PRESETS: Record<ViroSynthPreset, ViroSynthTone[]> = {
     { frequency: 220, toFrequency: 200, duration: 0.12, volume: 0.09, waveform: "square" },
     { frequency: 175, toFrequency: 150, duration: 0.22, volume: 0.09, waveform: "square", delay: 0.15 },
   ],
-  whoosh: [{ frequency: 400, toFrequency: 4000, duration: 0.35, volume: 0.12, waveform: "noise", attack: 0.12, release: 0.2 }],
+  whoosh: [{ frequency: 400, toFrequency: 4000, duration: 0.35, volume: 0.24, waveform: "noise", attack: 0.12, release: 0.2 }],
 };
 
 export const SYNTH_SAMPLE_RATE = 22050;
@@ -71,7 +71,7 @@ export function renderTone(tone: ViroSynthTone, rate: number = SYNTH_SAMPLE_RATE
       const white = seed / 2147483648 - 1;
       const a = 1 - Math.exp((-2 * Math.PI * f) / rate);
       lowpass += a * (white - lowpass);
-      s = lowpass * 2;
+      s = lowpass;
     } else {
       phase = (phase + f / rate) % 1;
       if (wave === "sine") s = Math.sin(2 * Math.PI * phase);
@@ -144,7 +144,8 @@ export const ViroSynth = {
     // starts there and each tone keeps its delay from the sound's start.
     for (const tone of tones) {
       const samples = renderTone(tone);
-      const at = Math.max(0, Math.round((tone.delay ?? 0) * SYNTH_SAMPLE_RATE));
+      const delay = Math.min(Math.max(tone.delay ?? 0, 0), 5);
+      const at = Math.round(delay * SYNTH_SAMPLE_RATE);
       if (at + samples.length > pending.length) {
         const grown = new Float32Array(at + samples.length);
         grown.set(pending);

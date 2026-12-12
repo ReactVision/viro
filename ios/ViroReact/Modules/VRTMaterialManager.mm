@@ -45,14 +45,6 @@
 #import <ViroKit/VROImageiOS.h>
 #import "VRTNode.h"
 
-@implementation RCTBridge (VRTMaterialManager)
-
-- (VRTMaterialManager *)materialManager {
-    return [self moduleForClass:[VRTMaterialManager class]];
-}
-
-@end
-
 #pragma mark WeakMaterialChangeListenerContainer
 @interface WeakMaterialChangeListenerContainer : NSObject
 
@@ -137,11 +129,6 @@
     NSMutableDictionary *_imageDictionary;
     NSMutableDictionary *_materialDictionary;
     NSMutableDictionary *_materialChangeListeners;
-    
-    // This is flipped to true when an EGL context is loaded for the first time;
-    // this happens when reloadMaterials is first called. Until we have an EGL
-    // context, we do not load materials, we just store them in self.materials.
-    BOOL _eglContextLoaded;
 }
 
 @synthesize bridge = _bridge;
@@ -182,6 +169,7 @@ RCT_EXPORT_METHOD(deleteMaterials:(NSArray *)materials) {
         for (NSString *material in materials) {
             // Remove material wrapper (RAII will handle cleanup)
             [_materialDictionary removeObjectForKey:material];
+            [_materials removeObjectForKey:material];
         }
         // Also remove change listeners for deleted materials
         for (NSString *material in materials) {
@@ -211,7 +199,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 
 // Release the GL-side material objects and images to free memory. _materials holds the
 // JS-registered definitions on a bridge-wide singleton and must survive so that
-// reloadMaterials can rebuild them when a navigator is mounted again.
+// a material is rebuilt from it on its next lookup.
 - (void)clearAllMaterials {
     [_materialDictionary removeAllObjects];
     [_imageDictionary removeAllObjects];
@@ -229,20 +217,12 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
         _imageDictionary = [[NSMutableDictionary alloc] init];
         _materialDictionary = [[NSMutableDictionary alloc] init];
         _materialChangeListeners = [[NSMutableDictionary alloc] init];
-        _eglContextLoaded = NO;
     }
     return self;
 }
 
 + (BOOL)requiresMainQueueSetup {
   return NO;
-}
-
-// Reload all materials; typically used when EGL context switches
-- (void)reloadMaterials {
-    _eglContextLoaded = YES;
-    [_materialDictionary removeAllObjects];
-    [self loadMaterials:self.materials];
 }
 
 - (void)loadMaterials:(NSDictionary *)materials {
@@ -900,8 +880,22 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
     }
 }
 
+// clearAllMaterials drops every built material when a navigator goes away, because its textures
+// belong to that navigator's GL context. A lookup after that rebuilds from the JS definition.
+- (MaterialWrapper *)wrapperForName:(NSString *)name {
+    MaterialWrapper *materialWrapper = name ? _materialDictionary[name] : nil;
+    if (materialWrapper == nil && name != nil) {
+        NSDictionary *definition = _materials[name];
+        if (definition != nil) {
+            materialWrapper = [self createMaterial:definition name:name];
+            [_materialDictionary setObject:materialWrapper forKey:name];
+        }
+    }
+    return materialWrapper;
+}
+
 - (std::shared_ptr<VROMaterial>)getMaterialByName:(NSString *)name {
-    MaterialWrapper *materialWrapper = _materialDictionary[name];
+    MaterialWrapper *materialWrapper = [self wrapperForName:name];
     if(materialWrapper != nil){
         return [materialWrapper getMaterial];
     }
@@ -910,7 +904,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 
 - (void)loadVideoTextureForMaterial:(NSString *)materialName driver:(std::shared_ptr<VRODriver>)driver context:(VRORenderContext *)context
 {
-    MaterialWrapper *materialWrapper = _materialDictionary[materialName];
+    MaterialWrapper *materialWrapper = [self wrapperForName:materialName];
     NSDictionary *videoTextureDict = [materialWrapper getVideoTextures];
     if ([videoTextureDict count] == 0) {
         RCTLogWarn(@"No video textures found for material: %@", materialName);
@@ -934,12 +928,12 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 }
 
 - (std::shared_ptr<VROTexture>)videoTextureForMaterialName:(NSString *)name {
-    MaterialWrapper *materialWrapper = _materialDictionary[name];
+    MaterialWrapper *materialWrapper = [self wrapperForName:name];
     return materialWrapper ? [materialWrapper videoTexture] : nullptr;
 }
 
 - (NSDictionary *)getVideoTexturesForMaterialName:(NSString *)name {
-    MaterialWrapper *materialWrapper = _materialDictionary[name];
+    MaterialWrapper *materialWrapper = [self wrapperForName:name];
     if (materialWrapper != nil && ([[materialWrapper getVideoTextures] count] > 0) ){
         return [materialWrapper getVideoTextures];
     }
@@ -948,7 +942,7 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
 
 
 - (BOOL)isVideoMaterial:(NSString *)materialName {
-    MaterialWrapper *materialWrapper = _materialDictionary[materialName];
+    MaterialWrapper *materialWrapper = [self wrapperForName:materialName];
     if(materialWrapper != nil && ([[materialWrapper getVideoTextures] count] > 0) ){
         return YES;
     }

@@ -34,6 +34,7 @@ import com.viro.core.ViroViewOpenXR;
  *   requestSpaceSetup(viewTag) → {status: "completed" | "failed" | "unsupported" | "busy", code?}
  *   setPassthroughEnabled(viewTag, enabled)  // Week 4
  *   setHandOcclusion(viewTag, enabled)
+ *   setHandOutline(viewTag, enabled)
  *   takeScreenshot(viewTag, fileName, saveToCameraRoll) → {success, url, errorCode}
  *   startVideoRecording(viewTag, fileName, saveToCameraRoll, onError(errorCode))
  *   stopVideoRecording(viewTag) → {success, url, errorCode}
@@ -338,6 +339,28 @@ public class VRModuleOpenXR extends ReactContextBaseJavaModule {
                 View view = viewResolver.resolveView(sceneNavTag);
                 if (view instanceof VRTVRSceneNavigator) {
                     ((VRTVRSceneNavigator) view).setHandOcclusionEnabled(enabled);
+                }
+            }
+        });
+    }
+
+    /**
+     * Enable or disable the hand outline (tracked hands drawn as a white
+     * outline over virtual content). Only draws while passthrough and hand
+     * tracking are both on.
+     */
+    @ReactMethod
+    public void setHandOutline(final int sceneNavTag, final boolean enabled) {
+        UIManager uiManager = UIManagerHelper.getUIManager(getReactApplicationContext(), sceneNavTag);
+        if (uiManager == null) {
+            return;
+        }
+        ((FabricUIManager) uiManager).addUIBlock(new com.facebook.react.fabric.interop.UIBlock() {
+            @Override
+            public void execute(com.facebook.react.fabric.interop.UIBlockViewResolver viewResolver) {
+                View view = viewResolver.resolveView(sceneNavTag);
+                if (view instanceof VRTVRSceneNavigator) {
+                    ((VRTVRSceneNavigator) view).setHandOutlineEnabled(enabled);
                 }
             }
         });

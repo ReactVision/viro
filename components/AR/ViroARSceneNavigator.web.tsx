@@ -194,6 +194,7 @@ const statusStyle: React.CSSProperties = {
   color: "#fff",
   font: "500 13px system-ui, sans-serif",
   pointerEvents: "none",
+  whiteSpace: "nowrap",
 };
 
 // Load slam-wasm as a classic script exposing a global `SlamModule` factory.
@@ -238,12 +239,20 @@ const NO_MOTION_AFTER_MS = 3000;
  */
 const MAX_PIXEL_RATIO = 2.5;
 
-function trackingLabel(state: ViroTrackingState): string {
+// What the viewer can do about limited tracking, where the tracker gives a reason.
+const LIMITED_HINTS: Partial<Record<TrackingReason, string>> = {
+  [TrackingReason.InsufficientParallax]: "Move your phone slowly from side to side",
+  [TrackingReason.InsufficientFeatures]: "Point at a surface with more detail",
+  [TrackingReason.InsufficientLight]: "More light is needed to track",
+  [TrackingReason.ExcessiveMotion]: "Move your phone more slowly",
+};
+
+function trackingLabel(state: ViroTrackingState, reason: TrackingReason): string {
   switch (state) {
     case ViroTrackingState.Normal:
       return "Tracking";
     case ViroTrackingState.Limited:
-      return "Tracking limited";
+      return LIMITED_HINTS[reason] ?? "Tracking limited";
     default:
       return "No tracking";
   }
@@ -483,6 +492,25 @@ export function ViroARSceneNavigator(props: Props) {
     return () => setCameraView(renderer.scene, null);
   }, [started, renderer]);
 
+  // A hidden page draws no frames, so the tracker has lost the world by the time
+  // it returns, and Chrome on Android keeps a hidden tab's camera open, where a
+  // second tab's getUserMedia then never settles. The session stops, and the
+  // viewer starts it again with a tap.
+  useEffect(() => {
+    if (!started || props.arOptions?.playback) return;
+    const onVisibility = () => {
+      if (document.visibilityState !== "hidden") return;
+      sessionRef.current?.stop();
+      sessionRef.current = null;
+      setAnchors([]);
+      setTracking(ViroTrackingState.Unavailable);
+      setTrackingReason(TrackingReason.None);
+      setStarted(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [started, props.arOptions?.playback]);
+
   // Replay starts on its own. The button exists to satisfy a browser that will
   // not open a camera without a gesture; there is no camera here, and a preview
   // that waits for a click nobody is there to make would simply never render.
@@ -584,7 +612,7 @@ export function ViroARSceneNavigator(props: Props) {
         <div style={statusStyle}>
           {motionMissing && !props.arOptions?.renderWhileLimited
             ? MOTION_MISSING
-            : trackingLabel(tracking)}
+            : trackingLabel(tracking, trackingReason)}
         </div>
       ) : (
         <div style={overlayStyle}>

@@ -123,6 +123,10 @@
     _sourceChanged = YES;
 }
 
+- (BOOL)shaderOverridesReachChildren {
+    return YES;
+}
+
 - (void)setMaterials:(NSArray<NSString *> *)materials {
     // A re-render sets the prop again with equal values; rebuilding every mesh then is wasted work.
     NSArray<NSString *> *previous = self.materials;

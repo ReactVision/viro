@@ -33,10 +33,8 @@
 
 @property (readwrite, nonatomic, weak) id<VROView> view;
 
-@end
-
-@interface RCTBridge (VRTPerfMonitor)
-
-- (VRTPerfMonitor *)perfMonitor;
+// For a navigator's teardown: its view's renderer is about to go, and the dev menu must not reach
+// it. A view another navigator set since is kept.
+- (void)forgetView:(id<VROView>)view;
 
 @end

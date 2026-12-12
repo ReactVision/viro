@@ -218,13 +218,6 @@ public class VRT3DSceneNavigator extends FrameLayout {
 
         mLifecycleListener = new SceneNavigatorLifecycleListener(this);
         reactContext.addLifecycleEventListener(mLifecycleListener);
-
-        /**
-         * We may need to reload the materials if the renderer was destroyed, but the app was not
-         * and the user resumed.
-         */
-        MaterialManager materialManager = reactContext.getNativeModule(MaterialManager.class);
-        materialManager.reloadMaterials();
     }
 
     protected ViroView createViroView(ReactContext reactContext) {

@@ -42,6 +42,12 @@
 #include "VROGeometry.h"
 
 static const float ON_DRAG_DISTANCE_THRESHOLD = 0.01;
+// A ReportOnly drag moves nothing, so the app follows every report: a finer step keeps a
+// scroll smooth.
+static const float ON_REPORT_DISTANCE_THRESHOLD = 0.002;
+// How far a ReportOnly drag turns about the pointer, in radians (about 1.1 degrees: a few
+// points on a phone, more than a controller's jitter), before its release stops being a click.
+static const float ON_SWIPE_SLOP_RADIANS = 0.02;
 static const float ON_PINCH_SCALE_THRESHOLD = 0.02;
 static const float ON_ROTATE_THRESHOLD = 0.01; // in radians (~.5729 degrees)
 
@@ -283,6 +289,9 @@ protected:
          single-pointer backend throttles exactly as it did with one slot.
          */
         VROVector3f _lastNotifiedPosition;
+
+        // A ReportOnly drag that has passed ON_SWIPE_SLOP_RADIANS: its release is no click.
+        bool _movedPastSlop = false;
     };
     static constexpr int kUnownedSource = -1;
     

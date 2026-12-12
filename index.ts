@@ -506,6 +506,12 @@ import type {
   ViroSpaceSetupResult,
 } from "./components/Utilities/VRModuleOpenXR";
 import { StreamingAudioManager } from "./components/Utilities/StreamingAudioManager";
+import {
+  ViroSynth,
+  ViroSynthPreset,
+  ViroSynthTone,
+  ViroSynthWaveform,
+} from "./components/Utilities/ViroSynth";
 import { AppRegistry } from "react-native";
 
 // Auto-register the Quest VR entry point. VRActivity launches this component
@@ -656,6 +662,7 @@ export {
   Viro3DSceneNavigator,
   // Streaming audio
   StreamingAudioManager,
+  ViroSynth,
   // Utilities
   hasOpenXRSupport,
   isQuest,
@@ -813,6 +820,7 @@ export type {
   ViroSpaceSetupResult,
 };
 export type { ViroSoundOneShotOptions, ViroSpatialSoundOneShotOptions };
+export type { ViroSynthPreset, ViroSynthTone, ViroSynthWaveform };
 export type {
   ImmersiveSpaceStyle,
   ViroInputTuning,

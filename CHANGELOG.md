@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+
+- **`hostCloudAnchor()` returns the host's `diagnostics` on success and on a refusal for too few features (`ErrorHostingInsufficientVisualFeatures`), with the anchor's `storedFeatures` against `minStoredFeatures` and `recommendedStoredFeatures`.** An anchor that succeeds below the recommended count (300) resolves unreliably, so an app can ask the user to scan more and host again. `ViroScanDiagnostics` gains the three fields and now describes anchor-placed hosts too. Absent with the ARCore provider. Needs the ViroKit, libViroReact and `viro_renderer-release.aar` built with ReactVisionCCA's stored-feature floor.
+
 ## v3.5.0 — 12 December 2026
 
 Built on virocore 3.5.0, which ships in this package. The web build needs `@reactvision/viro-web-renderer` 1.5.0 or later (the peer range moves to `^1.5.0`) for the frame-rate cap, the pixel-ratio limit and shader overrides that can be cleared.

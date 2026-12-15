@@ -60,7 +60,11 @@ export function Viro3DObject(props: Props) {
   // bridge sends it, merged into the model's own materials through its
   // subtree, underneath the shader overrides. Only the first applies, as there.
   const firstMaterial = Array.isArray(props.materials) ? props.materials[0] : props.materials;
-  const node = useViroNode({ ...props, shaderOverrideBase: firstMaterial, recursiveBitMasks: true }, undefined, loaded);
+  const node = useViroNode(
+    { ...props, shaderOverrideBase: firstMaterial, recursiveBitMasks: true, shaderOverridesReachChildren: true },
+    undefined,
+    loaded,
+  );
   const renderer = useViroRenderer();
 
   const url = resolveModelSource(props.source);

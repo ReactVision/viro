@@ -12,7 +12,7 @@
  * names inside the files.
  */
 import * as React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useViroNode, type ViroWebNodeProps } from "./Web/useViroNode";
 import type { ViroAnimationProp } from "./Web/useViroAnimation";
 import {
@@ -73,8 +73,19 @@ export function Viro3DObject(props: Props) {
     .map(resolveModelSource)
     .filter((u): u is string => !!u);
   const resourcesKey = resourceUrls.join(",");
+  const scene = useViroScene();
+  // Each load goes into a child node of its own, so the next one can take the
+  // previous model away first, as native's VRT3DObject removes its children
+  // before loading a new source. The loader only adds nodes; loading straight
+  // into `node` stacked every model the source ever named. The effects below
+  // reach the model through `node` as before: animations, morphs, masks and
+  // the shader overrides all search the subtree.
+  const modelRootRef = useRef(0);
 
   useEffect(() => {
+    // A new source has not loaded yet: the effects keyed on `loaded` (here and
+    // in useViroNode) re-run when it has, against the new model's meshes.
+    setLoaded(false);
     if (!url) {
       console.warn("[Viro web] Viro3DObject: unresolved source", props.source);
       return;
@@ -99,9 +110,9 @@ export function Viro3DObject(props: Props) {
       if (loadAs === ViroModelFormat.GLTF) {
         const inlined = await inlineGltfExternals(bytes, url, resources);
         if (cancelled) return false;
-        return renderer.loadModel(node, inlined, loadAs);
+        return renderer.loadModel(newModelRoot(), inlined, loadAs);
       }
-      return renderer.loadModel(node, bytes, loadAs, resources);
+      return renderer.loadModel(newModelRoot(), bytes, loadAs, resources);
     })()
       .then((success) => {
         if (cancelled) return;
@@ -115,15 +126,26 @@ export function Viro3DObject(props: Props) {
       .catch((err) => {
         if (!cancelled) onError?.(err);
       });
+    function newModelRoot() {
+      const root = scene.createNode();
+      scene.addChildNode(node, root);
+      modelRootRef.current = root;
+      return root;
+    }
     return () => {
       cancelled = true;
+      const root = modelRootRef.current;
+      modelRootRef.current = 0;
+      if (root) {
+        scene.removeNodeFromParent(root);
+        scene.destroyNode(root);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node, url, type, resourcesKey]);
 
   // Morph targets, once the model's meshes exist: virocore hangs a morpher off
   // each mesh as it loads, so a weight set before that reaches nothing.
-  const scene = useViroScene();
   const { morphTargets, morphMode, onMorphTargets } = props;
   const morphKey = morphTargets
     ? morphTargets.map((t) => `${t.target}=${t.weight}`).join(",")

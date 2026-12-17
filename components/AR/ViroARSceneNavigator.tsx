@@ -36,6 +36,7 @@ import {
   parseVPSMapLoadResult,
   parseVPSQueryFrame,
   parseWorldMeshStats,
+  withHostDiagnostics,
   withScanDiagnostics,
 } from "./ViroScanStatus";
 import {
@@ -116,6 +117,9 @@ const ViroARSceneNavigatorModule = withMissingModuleFallback(
 
 const SHARED_FRAME_UNSUPPORTED = "Shared frames are only available on Meta Quest";
 
+/** Longer than the read takes on a ready session; see _getScanDiagnostics. */
+const SCAN_DIAGNOSTICS_TIMEOUT_MS = 1500;
+
 let mathRandomOffset = 0;
 
 /**
@@ -163,7 +167,8 @@ type Props = ViewProps & {
    * On Android, the image ARCore hands to the CPU, not the camera background: up to 1920x1080
    * ("High") or 640x480 ("Low"), which costs less battery and heat. With no value it is 640x480,
    * unless the app has ReactVision credentials for cloud anchors, and goes up when an object
-   * detector, a VPS visual search or a recording starts. With "Low", cloud anchors find fewer features.
+   * detector, a VPS visual search or a recording starts. With "Low", cloud anchors find fewer features
+   * and hosting can fail for too few.
    */
   videoQuality?: "High" | "Low";
   numberOfTrackedImages?: number;
@@ -1119,11 +1124,13 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     anchorId: string,
     ttlDays: number = 1
   ): Promise<ViroHostCloudAnchorResult> => {
-    return await ViroARSceneNavigatorModule.hostCloudAnchor(
-      findNodeHandle(this._component),
-      anchorId,
-      Math.max(1, Math.min(365, ttlDays)) // Clamp to valid range
-    );
+    const result: ViroHostCloudAnchorResult =
+      await ViroARSceneNavigatorModule.hostCloudAnchor(
+        findNodeHandle(this._component),
+        anchorId,
+        Math.max(1, Math.min(365, ttlDays)) // Clamp to valid range
+      );
+    return withHostDiagnostics(result, await this._getScanDiagnostics());
   };
 
   /**
@@ -1416,14 +1423,23 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     }
   };
 
-  /** The measurements behind the last scan-based host, pass or fail. */
+  /** The measurements behind the last host, scan-based or anchor-placed, pass or fail. */
   _getScanDiagnostics = async (): Promise<ViroScanDiagnostics> => {
+    // Android queues this read until the AR session is ready and drops it when the scene is
+    // torn down, so a host result awaiting it must not wait forever.
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      return parseScanDiagnostics(
-        await ViroARSceneNavigatorModule.rvGetScanDiagnostics(findNodeHandle(this._component))
-      );
+      const json = await Promise.race([
+        ViroARSceneNavigatorModule.rvGetScanDiagnostics(findNodeHandle(this._component)),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), SCAN_DIAGNOSTICS_TIMEOUT_MS);
+        }),
+      ]);
+      return parseScanDiagnostics(json);
     } catch {
       return { valid: false };
+    } finally {
+      clearTimeout(timer);
     }
   };
 

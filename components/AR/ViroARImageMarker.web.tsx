@@ -50,9 +50,11 @@ const ROW_FILL = 0.85;
 const MIN_DISTANCE = 0.4;
 const MAX_DISTANCE = 3;
 
-// Every mounted print's width, in mount order. The prints stand side by side in one row,
-// centred, at one distance that keeps the whole row in the starting view.
-const widths = new Map<string, number>();
+// Every mounted marker's print width and whether the print is shown, in mount order.
+// The shown prints stand side by side in one row, centred, at one distance that keeps
+// the whole row in the starting view; a hidden one, or one with nothing to show, takes
+// no place in it.
+const widths = new Map<string, { width: number; shown: boolean }>();
 const listeners = new Set<() => void>();
 let layoutVersion = 0;
 let nextMarkerId = 1;
@@ -68,7 +70,8 @@ function subscribe(listener: () => void) {
 const getLayoutVersion = () => layoutVersion;
 
 function placeInRow(id: string, ownWidth: number): { x: number; distance: number } {
-  const all = widths.has(id) ? [...widths.entries()] : [[id, ownWidth] as [string, number]];
+  const shownRow = [...widths.entries()].filter(([, m]) => m.shown).map(([key, m]) => [key, m.width] as [string, number]);
+  const all = shownRow.some(([key]) => key === id) ? shownRow : [[id, ownWidth] as [string, number]];
   const widest = Math.max(...all.map(([, w]) => w));
   const gap = widest / 4;
   const row = all.reduce((sum, [, w]) => sum + w, 0) + gap * (all.length - 1);
@@ -90,11 +93,12 @@ export function ViroARImageMarker(props: Props) {
 
   const target = props.target ? ViroARTrackingTargets.getTarget(props.target) : undefined;
   const width: number = target?.physicalWidth ?? 0.2;
+  const shown = !!virtual && !!target && target.type !== "Object" && (props.visible ?? true);
   useEffect(() => {
-    // Set again on a width change: a Map keeps a key's place, so the print keeps its place in the row.
-    widths.set(id, width);
+    // Set again on a change: a Map keeps a key's place, so the print keeps its place in the row.
+    widths.set(id, { width, shown });
     layoutChanged();
-  }, [id, width]);
+  }, [id, width, shown]);
   useEffect(() => () => {
     widths.delete(id);
     layoutChanged();
@@ -108,14 +112,15 @@ export function ViroARImageMarker(props: Props) {
     position,
     rotation: FACING_CAMERA,
     scale: [1, 1, 1],
-    visible: virtual && !!target ? props.visible ?? true : false,
+    visible: shown,
   });
 
   const propsRef = useRef(props);
   propsRef.current = props;
   const announced = useRef(false);
   useEffect(() => {
-    if (!found) return;
+    // A hidden print is not found: it reports once it is shown.
+    if (!found || !shown) return;
     const anchor: ViroWebImageAnchor = { anchorId: id, type: "image", position, rotation: FACING_CAMERA, scale: [1, 1, 1] };
     // Found once; a print added or removed later moves the others in the row, as an update.
     if (!announced.current) {
@@ -125,7 +130,7 @@ export function ViroARImageMarker(props: Props) {
       propsRef.current.onAnchorUpdated?.(anchor);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [found, x, distance]);
+  }, [found, shown, x, distance]);
 
   if (!virtual) {
     warnOnce("image-marker", "ViroARImageMarker tracks images on iOS and Android only; on the web it shows nothing with a live camera.");

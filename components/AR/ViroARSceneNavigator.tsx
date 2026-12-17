@@ -156,6 +156,15 @@ type Props = ViewProps & {
    */
   worldAlignment?: "Gravity" | "GravityAndHeading" | "Camera";
 
+  /**
+   * The size of the camera image. On iOS, ARKit's largest ("High", the default) or smallest
+   * video format.
+   *
+   * On Android, the image ARCore hands to the CPU, not the camera background: up to 1920x1080
+   * ("High") or 640x480 ("Low"), which costs less battery and heat. With no value it is 640x480,
+   * unless the app has ReactVision credentials for cloud anchors, and goes up when an object
+   * detector or a recording starts. With "Low", cloud anchors find fewer features.
+   */
   videoQuality?: "High" | "Low";
   numberOfTrackedImages?: number;
   viroAppProps?: any; // TODO: what is the type of this?

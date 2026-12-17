@@ -61,6 +61,11 @@ public class VRTARSceneNavigatorManager extends VRTViroViewGroupManager<VRTARSce
         // no-op
     }
 
+    @ReactProp(name = "videoQuality")
+    public void setVideoQuality(VRTARSceneNavigator navigator, String quality) {
+        navigator.setVideoQuality(quality);
+    }
+
     @ReactProp(name = "autofocus", defaultBoolean = false)
     public void setAutoFocus(VRTARSceneNavigator navigator, boolean enabled) {
         navigator.setAutoFocusEnabled(enabled);

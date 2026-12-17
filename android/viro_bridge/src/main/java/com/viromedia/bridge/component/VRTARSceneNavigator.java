@@ -62,6 +62,7 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
 
     private DisplayRotationListener mRotationListener;
     private boolean mAutoFocusEnabled = false;
+    private String mVideoQuality = null;   // "High", "Low", or null when the prop is not set
     private boolean mNeedsAutoFocusToggle = false;
     private ARScene.OcclusionMode mOcclusionMode = ARScene.OcclusionMode.DISABLED;
     private boolean mNeedsOcclusionModeToggle = false;
@@ -384,6 +385,38 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         // when the component is actually removed, so we don't need to call it here
     }
 
+    public void setVideoQuality(String quality) {
+        mVideoQuality = quality;
+        applyCameraImageResolution();
+    }
+
+    /**
+     * Without the videoQuality prop, only an app that can use ReactVision cloud anchors gets the
+     * 1080p camera image from the start: raising it later would reset tracking under the first
+     * host. Every other app runs on 640x480, which is cheaper and cooler, until it records or
+     * reads the camera image.
+     */
+    private void applyCameraImageResolution() {
+        ViroViewARCore arView = getARView();
+        if (arView == null) {
+            return;
+        }
+        ViroViewARCore.CameraImageResolution resolution;
+        if ("low".equalsIgnoreCase(mVideoQuality)) {
+            resolution = ViroViewARCore.CameraImageResolution.LOW;
+        } else if ("high".equalsIgnoreCase(mVideoQuality) || canUseRvCloudAnchors()) {
+            resolution = ViroViewARCore.CameraImageResolution.HIGH;
+        } else {
+            resolution = ViroViewARCore.CameraImageResolution.AUTO;
+        }
+        arView.setCameraImageResolution(resolution);
+    }
+
+    private boolean canUseRvCloudAnchors() {
+        return "reactvision".equals(mCloudAnchorProvider)
+                && ((mRvApiKey != null && !mRvApiKey.isEmpty()) || VRTStudioModule.hasStudioSession());
+    }
+
     public void setAutoFocusEnabled(boolean enabled) {
         mAutoFocusEnabled = enabled;
         // mGLInitialized can be true while the AR view has already been torn down (e.g. the
@@ -591,6 +624,7 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         } else {
             Log.i(TAG, "Cloud Anchors disabled");
         }
+        applyCameraImageResolution();
     }
 
     /**

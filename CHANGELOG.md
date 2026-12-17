@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **Android and Quest: moving many objects in a frame costs the main thread one pass over the scene (`viro_renderer-release.aar`).** Every position, rotation or scale set walked the whole scene to update its bounds.
+
 ### Fixed
 
 - **iOS: closing a `Viro3DSceneNavigator` clears its materials and the frame-rate HUD forgets its view (`libViroReact.a`).** The navigator kept its own bridge reference that was never set, so its teardown skipped `clearAllMaterials` and the perf monitor, and a material drawn in one 3D session could be black in the next, as the AR navigator's already was not. It now uses the view's bridge.

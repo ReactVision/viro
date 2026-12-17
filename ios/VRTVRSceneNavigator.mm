@@ -43,12 +43,17 @@
 
 @implementation VRTVRSceneNavigator {
   id <VROView> _vroView;
-  // VROViewControllerGVR *_gvrController;
+  BOOL _hasCleanedUp;
 }
 
 - (instancetype)initWithBridge:(RCTBridge *)bridge {
     self = [super initWithBridge:bridge];
     if (self) {
+        [self setFrame:[UIScreen mainScreen].bounds];
+        [self setAutoresizingMask:UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight];
+        // Created once, here: the scenes are kept in it from the first insert on.
+        self.currentViews = [[NSMutableArray alloc] init];
+
         _hdrEnabled = YES;
         _pbrEnabled = YES;
         _bloomEnabled = YES;
@@ -59,46 +64,51 @@
 }
 
 /*
- We defer creating the VR view until either the Scene is added or
- VR mode is set. This way we're able to disable VR mode prior to creating
- the view, which is important because if VR mode is enabled we force
- landscape mode, and if VR mode is not we do not.
- 
- Ideally we'd be able to set VR mode after the fact, but GVR bugs prevent
- this (the double-viewport issue). Return YES if we created a new _vroView, NO if
- one already exists and the method was a no-op.
+ The render view is created once all the props have been set, so the renderer
+ configuration (HDR, PBR, bloom, shadows, multisampling) is the one the app asked
+ for. It is a VROViewScene, the same mono GL view VRT3DSceneNavigator draws with:
+ the GVR stereo view this navigator was written for is gone from the renderer, and
+ without a view of its own it drew nothing. vrModeEnabled is kept and passed on,
+ but VROViewScene draws one eye either way.
  */
-- (BOOL)initVRView {
-    if (_vroView != nil) {
-        return NO;
-    }
-    VRORendererConfiguration config;
-    config.enableHDR = _hdrEnabled;
-    config.enablePBR = _pbrEnabled;
-    config.enableBloom = _bloomEnabled;
-    config.enableShadows = _shadowsEnabled;
-    config.enableMultisampling = _multisamplingEnabled;
+- (void)didSetProps:(NSArray<NSString *> *)changedProps {
+  if (_vroView || _hasCleanedUp) {
+    return;
+  }
+  EAGLContext *context = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES3];
 
-    // _gvrController = [[VROViewControllerGVR alloc] initWithConfig:config];
-    // _gvrController.forceLandscape = _vrModeEnabled;
-    // _vroView = (id<VROView>) _gvrController.view;
+  VRORendererConfiguration config;
+  config.enableHDR = _hdrEnabled;
+  config.enablePBR = _pbrEnabled;
+  config.enableBloom = _bloomEnabled;
+  config.enableShadows = _shadowsEnabled;
+  config.enableMultisampling = _multisamplingEnabled;
 
-    // VROViewGVR *viewCardboard = (VROViewGVR *) _gvrController.view;
-    // [viewCardboard setAutoresizingMask:UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight];
-    _vroView.renderDelegate = self;
-    [self setFrame:[UIScreen mainScreen].bounds];
-    [self setAutoresizingMask:UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight];
+  _vroView = [[VROViewScene alloc] initWithFrame:[UIScreen mainScreen].bounds
+                                          config:config
+                                         context:context];
+  VROViewScene *viewScene = (VROViewScene *)_vroView;
+  [viewScene setAutoresizingMask:UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight];
+  _vroView.renderDelegate = self;
+  [_vroView setVrMode:_vrModeEnabled];
 
-    // [self addSubview:viewCardboard];
-    self.currentViews = [[NSMutableArray alloc] init];
-    [(VRTPerfMonitor *)[self.bridge moduleForClass:[VRTPerfMonitor class]] setView:_vroView];
+  [self addSubview:(UIView *)_vroView];
 
-    return YES;
+  [(VRTPerfMonitor *)[self.bridge moduleForClass:[VRTPerfMonitor class]] setView:_vroView];
+
+  // Scenes inserted before the view existed get it now, with their materials
+  // applied against it, and the current one goes on screen.
+  for (VRTScene *sceneView in self.currentViews) {
+    [sceneView setView:_vroView];
+    [self applyMaterialsToSceneChildren:sceneView];
+  }
+  if (_currentScene) {
+    [_vroView setSceneController:[_currentScene sceneController]];
+  }
 }
 
 - (void)setVrModeEnabled:(BOOL)enabled {
   _vrModeEnabled = enabled;
-  [self initVRView];
   [_vroView setVrMode:_vrModeEnabled];
 }
 
@@ -135,13 +145,10 @@
 }
 
 - (void)recenterTracking {
-  [self initVRView];
-  // VROViewGVR *cardboardView = _vroView;
-  // [cardboardView recenterTracking];
+  [_vroView recenterTracking];
 }
 
 - (UIView *)rootVROView {
-  [self initVRView];
   return (UIView *)_vroView;
 }
 
@@ -149,18 +156,13 @@
 - (void)insertReactSubview:(UIView *)subview atIndex:(NSInteger)atIndex {
   RCTAssert([subview isKindOfClass:[VRTScene class]], @"VRTSceneNavigator only accepts VRTScene subviews");
   VRTScene *sceneView = (VRTScene *)subview;
-  BOOL isVRViewInit = [self initVRView];
-  //if initVRView ran then re apply materials.
-  if (isVRViewInit == YES) {
-    [self applyMaterialsToSceneChildren:sceneView];
-  }
-  
+
+  // Nil until didSetProps creates the view, which then hands it to this scene.
   [sceneView setView:_vroView];
   [self.currentViews insertObject:sceneView atIndex:atIndex];
   
   if (self.currentSceneIndex == atIndex) {
     [self setSceneView:sceneView];
-    // [(VROViewGVR *)_vroView setPaused:NO];
   }
   [super insertReactSubview:subview atIndex:atIndex];
 }
@@ -222,7 +224,7 @@
   _currentScene = sceneView;
 }
 
-// recursively traverse down the scene tree to apply materials. This is invoked after reloaded materials from initVRView() to ensure components are applying the latest reloaded materials.
+// Recursively traverse down the scene tree to apply materials. Invoked when the render view is created, so scenes inserted before it apply their materials against it.
 - (void)applyMaterialsToSceneChildren:(VRTView *)view {
   NSArray *children = [view reactSubviews];
   if (children != nil && children.count > 0) {
@@ -238,8 +240,53 @@
   }
 }
 
-- (void)removeFromSuperview {
+- (void)cleanupVRResources {
+  // Only once per instance: removeFromSuperview, invalidate and dealloc all lead here.
+  if (_hasCleanedUp) {
+    return;
+  }
+  _hasCleanedUp = YES;
+
   [self parentDidDisappear];
+
+  _currentScene = nil;
+
+  // Release the scenes' controllers and delegates.
+  if (_currentViews) {
+    for (VRTScene *scene in _currentViews) {
+      [scene removeFromSuperview];
+    }
+    [_currentViews removeAllObjects];
+  }
+
+  RCTBridge *bridge = self.bridge;
+  if (bridge) {
+    VRTMaterialManager *materialManager = [bridge moduleForClass:[VRTMaterialManager class]];
+    if (materialManager) {
+      [materialManager clearAllMaterials];
+    }
+    if (_vroView) {
+      [(VRTPerfMonitor *)[bridge moduleForClass:[VRTPerfMonitor class]] forgetView:_vroView];
+    }
+  }
+
+  if (_vroView) {
+    VROViewScene *viewScene = (VROViewScene *)_vroView;
+    @try {
+      [viewScene deleteGL];
+    } @catch (NSException *exception) {
+      NSLog(@"Error during VR view cleanup: %@", exception.reason);
+    }
+    _vroView = nil;
+  }
+}
+
+- (void)dealloc {
+  [self cleanupVRResources];
+}
+
+- (void)removeFromSuperview {
+  [self cleanupVRResources];
   
   // For React Native New Architecture (Fabric) compatibility
   if (!self.superview) {
@@ -328,8 +375,7 @@
   //NOTE: DO NOT NULL OUT _currentViews here, that will cause a memory leak and prevent child views from
   //being released.
   //_currentViews = nil;
-  _currentScene = nil;
-  _vroView = nil;
+  [self cleanupVRResources];
   _childViews = nil;
 }
 @end

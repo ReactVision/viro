@@ -92,6 +92,22 @@ export function ViroFlexView(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [container, width, height, backgroundColor, materialName]);
 
+  // The background is what the FlexView draws, but it is a node of its own, and
+  // useViroNode gives the masks to the container only. So the background takes
+  // them here, again whenever the effect above rebuilds it.
+  const { lightReceivingBitMask, shadowCastingBitMask } = props;
+  useEffect(() => {
+    const bgNode = bgRef.current.node;
+    if (!bgNode) return;
+    if (lightReceivingBitMask !== undefined) {
+      scene.setNodeLightReceivingBitMask(bgNode, lightReceivingBitMask, false);
+    }
+    if (shadowCastingBitMask !== undefined) {
+      scene.setNodeShadowCastingBitMask(bgNode, shadowCastingBitMask, false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [container, width, height, backgroundColor, materialName, lightReceivingBitMask, shadowCastingBitMask]);
+
   // ─── Layout ──────────────────────────────────────────────────────────────
   const childArray = useMemo(
     () => React.Children.toArray(props.children).filter(React.isValidElement),

@@ -282,6 +282,12 @@ private:
     bool _failedToLink;
 
     /*
+     True if a shader stage failed to compile (web only; native aborts). Sticky: hydrate() does not
+     retry, unlike a link failure.
+     */
+    bool _failedToCompile;
+
+    /*
      List of the names of all samplers used by this shader.
      */
     std::vector<std::string> _samplers;

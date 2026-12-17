@@ -12,6 +12,7 @@
 
 import type {
   ViroFinishScanResult,
+  ViroHostCloudAnchorResult,
   ViroScanDiagnostics,
   ViroScanStatus,
   ViroVPSLocalizationResult,
@@ -74,6 +75,23 @@ export function withScanDiagnostics(
 ): ViroFinishScanResult {
   if (result?.success) return result;
   if (!diagnostics?.valid) return result;
+  return { ...result, diagnostics };
+}
+
+/**
+ * Attaches the host's measurements to a hostCloudAnchor() result: to a success, where few stored
+ * features would otherwise go unnoticed, and to a failure for too few features. Any other failure
+ * can come before the host reached a gate, when the numbers would be an earlier host's.
+ * `valid: false` is left off, as in {@link withScanDiagnostics}.
+ */
+export function withHostDiagnostics(
+  result: ViroHostCloudAnchorResult,
+  diagnostics: ViroScanDiagnostics
+): ViroHostCloudAnchorResult {
+  if (!diagnostics?.valid) return result;
+  if (!result?.success && result?.state !== "ErrorHostingInsufficientVisualFeatures") {
+    return result;
+  }
   return { ...result, diagnostics };
 }
 

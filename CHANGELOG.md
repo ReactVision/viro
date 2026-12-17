@@ -2,12 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- **`hostCloudAnchor()` returns the host's `diagnostics` on success and on a refusal for too few features (`ErrorHostingInsufficientVisualFeatures`), with the anchor's `storedFeatures` against `minStoredFeatures` and `recommendedStoredFeatures`.** An anchor that succeeds below the recommended count (300) resolves unreliably, so an app can ask the user to scan more and host again. `ViroScanDiagnostics` gains the three fields and now describes anchor-placed hosts too. Absent with the ARCore provider. Needs the ViroKit, libViroReact and `viro_renderer-release.aar` built with ReactVisionCCA's stored-feature floor.
+
 ### Changed
 
+- **A host that stores fewer than 100 features fails with `InsufficientFeatures`,** before anything is uploaded (ReactVisionCCA `Config::minStoredFeatures`). Such anchors were saved before and almost never resolved; the platform now refuses them too.
+- **A resolve's 30 s window stops while the app is paused** (backgrounded, a permission dialog, Notification Centre) and carries on when it returns. It used to keep running, so a resolve left in the background timed out as soon as the app came back.
 - **Android and Quest: moving many objects in a frame costs the main thread one pass over the scene (`viro_renderer-release.aar`).** Every position, rotation or scale set walked the whole scene to update its bounds.
 
 ### Fixed
 
+- **Resolve reports and hosted anchors carry the real ReactVisionCCA version.** It was "1.4.0" in every build since 1.4.0.
 - **iOS: closing a `Viro3DSceneNavigator` clears its materials and the frame-rate HUD forgets its view (`libViroReact.a`).** The navigator kept its own bridge reference that was never set, so its teardown skipped `clearAllMaterials` and the perf monitor, and a material drawn in one 3D session could be black in the next, as the AR navigator's already was not. It now uses the view's bridge.
 - **iOS: `ViroVRSceneNavigator` and `ViroSceneNavigator` draw again (`libViroReact.a`).** Both still waited for the GVR view that was taken out of the renderer, so they had no render view and showed nothing, and each scene inserted after the first replaced the list of scenes, dropping the earlier ones. They now create a mono GL view, as `Viro3DSceneNavigator` does, once their props are set (so `hdrEnabled`, `pbrEnabled`, `bloomEnabled`, `shadowsEnabled` and `multisamplingEnabled` apply on `ViroVRSceneNavigator`), keep every scene, and on teardown clear the materials, take the view back from the perf monitor and delete its GL resources. `vrModeEnabled` no longer splits the view: the scene draws for one eye either way. visionOS is unchanged: the ImmersiveSpace draws the scene there.
 - **Web: `shaderOverrides` reach a node's children only on `Viro3DObject`.** On every other node they reached the whole subtree, so an override on a `ViroNode` or a shape restyled its children too; on iOS and Android they apply to the node's own geometry, and only a model's reach its meshes. Needs a `@reactvision/viro-web-renderer` whose `setShaderOverrides` takes the `recursive` flag; an older one behaves as before.

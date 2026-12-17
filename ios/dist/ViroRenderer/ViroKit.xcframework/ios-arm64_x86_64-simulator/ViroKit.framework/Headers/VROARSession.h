@@ -753,10 +753,12 @@ public:
     }
 
     /**
-     * The numbers behind the last scan-based host, as JSON.
+     * The numbers behind the last host, scan-based or anchor-placed, as JSON.
      *
      * Keys: valid, keyframes, triangulatedPoints, viewpointPairs, spreadMeters, minPoints,
-     * minViewpointPairs, minSpreadMeters. `valid` is false until a scan has finished or failed.
+     * minViewpointPairs, minSpreadMeters, storedFeatures, minStoredFeatures,
+     * recommendedStoredFeatures. `valid` is false until a host has finished or failed;
+     * storedFeatures is 0 when a gate refused the host before extraction.
      */
     virtual std::string rvGetScanDiagnosticsJson() {
         return "{\"valid\":false}";

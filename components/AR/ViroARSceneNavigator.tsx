@@ -163,7 +163,7 @@ type Props = ViewProps & {
    * On Android, the image ARCore hands to the CPU, not the camera background: up to 1920x1080
    * ("High") or 640x480 ("Low"), which costs less battery and heat. With no value it is 640x480,
    * unless the app has ReactVision credentials for cloud anchors, and goes up when an object
-   * detector or a recording starts. With "Low", cloud anchors find fewer features.
+   * detector, a VPS visual search or a recording starts. With "Low", cloud anchors find fewer features.
    */
   videoQuality?: "High" | "Low";
   numberOfTrackedImages?: number;

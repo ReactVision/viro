@@ -42,7 +42,6 @@
 
 @implementation VRT3DSceneNavigator {
   id <VROView> _vroView;
-  RCTBridge *_bridge;
   BOOL _hasCleanedUp;
 }
 
@@ -86,7 +85,7 @@
       
       [self addSubview:(UIView *)_vroView];
       
-      [(VRTPerfMonitor *)[_bridge moduleForClass:[VRTPerfMonitor class]] setView:_vroView];
+      [(VRTPerfMonitor *)[self.bridge moduleForClass:[VRTPerfMonitor class]] setView:_vroView];
 
       
       // set the scene if it was set before this view was created
@@ -212,12 +211,12 @@
   }
 
   // Clear all materials and textures from material manager
-  if (_bridge) {
-    VRTMaterialManager *materialManager = [_bridge moduleForClass:[VRTMaterialManager class]];
+  if (self.bridge) {
+    VRTMaterialManager *materialManager = [self.bridge moduleForClass:[VRTMaterialManager class]];
     if (materialManager) {
       [materialManager clearAllMaterials];
     }
-    [(VRTPerfMonitor *)[_bridge moduleForClass:[VRTPerfMonitor class]] forgetView:_vroView];
+    [(VRTPerfMonitor *)[self.bridge moduleForClass:[VRTPerfMonitor class]] forgetView:_vroView];
   }
 
   if (_vroView) {

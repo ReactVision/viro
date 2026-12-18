@@ -104,6 +104,30 @@ describe("ViroARImageMarker on the web", () => {
     for (const [x] of latest) expect(Math.abs(x) + 0.25).toBeLessThanOrEqual(0.3 * distance);
   });
 
+  it("leaves a hidden print, or one with nothing to show, out of the row", () => {
+    mount(true, { target: "poster", visible: false });
+    mount(true, { target: "missing" });
+    mount(false, { target: "poster" });
+    mount(true, { target: "poster" });
+    expect(mockNodes.at(-1).position).toEqual([0, 0, -1.4]);
+  });
+
+  it("reports a hidden print found only once it is shown", () => {
+    const found = jest.fn();
+    const root = mount(true, { target: "poster", visible: false, onAnchorFound: found });
+    expect(mockNodes.at(-1).visible).toBe(false);
+    act(() => mockImages.at(-1).onLoadEnd());
+    expect(found).not.toHaveBeenCalled();
+    act(() =>
+      root.update(
+        <ViroARContext.Provider value={{ session: null, anchors: [], trackingState: ViroTrackingState.Normal, virtual: true }}>
+          <ViroARImageMarker target="poster" visible onAnchorFound={found} />
+        </ViroARContext.Provider>,
+      ),
+    );
+    expect(found).toHaveBeenCalledTimes(1);
+  });
+
   it("shows nothing with a live camera or an unknown target", () => {
     const found = jest.fn();
     expect(mount(false, { target: "poster", onAnchorFound: found }).toJSON()).toBeNull();

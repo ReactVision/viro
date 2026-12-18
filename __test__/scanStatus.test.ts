@@ -8,6 +8,7 @@ import {
   isLocationTransform,
   parseScanDiagnostics,
   parseScanStatus,
+  withHostDiagnostics,
   withScanDiagnostics,
 } from "../components/AR/ViroScanStatus";
 
@@ -89,6 +90,40 @@ describe("withScanDiagnostics", () => {
     // `valid: false` means no scan has been through the gate yet in this session.
     const failed = { success: false, error: "Provider not available" };
     expect(withScanDiagnostics(failed, { valid: false })).toEqual(failed);
+  });
+});
+
+describe("withHostDiagnostics", () => {
+  const sparse = {
+    valid: true,
+    triangulatedPoints: 60,
+    storedFeatures: 120,
+    minStoredFeatures: 100,
+    recommendedStoredFeatures: 300,
+  };
+
+  it("attaches the numbers to a success, where a sparse anchor would otherwise go unnoticed", () => {
+    const ok = { success: true, cloudAnchorId: "abc", state: "Success" as const };
+    expect(withHostDiagnostics(ok, sparse)).toEqual({ ...ok, diagnostics: sparse });
+  });
+
+  it("attaches the numbers to a refusal for too few features", () => {
+    const refused = {
+      success: false,
+      error: "Too few features",
+      state: "ErrorHostingInsufficientVisualFeatures" as const,
+    };
+    expect(withHostDiagnostics(refused, sparse).diagnostics).toEqual(sparse);
+  });
+
+  it("leaves other failures alone, which can come before this host measured anything", () => {
+    const failed = { success: false, error: "No credentials", state: "ErrorNotAuthorized" as const };
+    expect(withHostDiagnostics(failed, sparse)).toEqual(failed);
+  });
+
+  it("leaves the result alone when no host has measured anything", () => {
+    const ok = { success: true, cloudAnchorId: "abc", state: "Success" as const };
+    expect(withHostDiagnostics(ok, { valid: false })).toEqual(ok);
   });
 });
 

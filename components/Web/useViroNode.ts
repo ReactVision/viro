@@ -122,12 +122,18 @@ export interface ViroWebNodeProps {
   materials?: string | string[];
   /** ViroQuad and ViroPolygon only, as natively. */
   arShadowReceiver?: boolean;
-  // Registered material names merged onto whatever this node draws, subtree
-  // included. The path a Studio `material_config` takes, and the only one that
+  // Registered material names merged onto whatever this node draws (its subtree
+  // too only with shaderOverridesReachChildren). The path a Studio `material_config` takes, and the only one that
   // reaches a loaded model — see the effect below.
   shaderOverrides?: string | string[];
   /** Viro3DObject's `materials`, merged onto its meshes underneath the shader overrides. */
   shaderOverrideBase?: string;
+  /**
+   * Viro3DObject only: the shader overrides reach the node's subtree, where a
+   * loaded model's meshes are. Every other node merges them onto its own
+   * geometry only, as native (VRTNode vs VRT3DObject's shaderOverridesReachChildren).
+   */
+  shaderOverridesReachChildren?: boolean;
   /**
    * This node's renderer handle as it is created, and 0 as it goes.
    *
@@ -185,7 +191,7 @@ export interface ViroWebNodeProps {
  */
 // viro-web-renderer 1.4.x has no setShaderOverrides; later builds do.
 type ShaderOverridesScene = ViroSceneApi & {
-  setShaderOverrides?: (node: ViroHandle, materials: ViroHandle[]) => boolean;
+  setShaderOverrides?: (node: ViroHandle, materials: ViroHandle[], recursive?: boolean) => boolean;
 };
 
 type NodeEntry = { parent: ViroHandle; props(): ViroWebNodeProps; startDrag(hit: number[]): void; endDrag(): void };
@@ -720,6 +726,7 @@ export function useViroNode(
     ? props.shaderOverrides.join(",")
     : props.shaderOverrides ?? "";
   const overrideBase = props.shaderOverrideBase ?? "";
+  const overridesReachChildren = props.shaderOverridesReachChildren === true;
   const overridesSetRef = useRef(false);
   const fallbackKeyRef = useRef("");
   useEffect(() => {
@@ -736,7 +743,7 @@ export function useViroNode(
     // Renderers before setShaderOverrides have no method to call (the wasm ships with its
     // wrapper), and their types do not declare it, so it is read as optional.
     const setShaderOverrides = (scene as ShaderOverridesScene).setShaderOverrides;
-    if (typeof setShaderOverrides === "function" && setShaderOverrides.call(scene, node, handles)) {
+    if (typeof setShaderOverrides === "function" && setShaderOverrides.call(scene, node, handles, overridesReachChildren)) {
       overridesSetRef.current = handles.length > 0;
       return;
     }
@@ -744,15 +751,15 @@ export function useViroNode(
     // materials the node drew before its first override, and none can be undone,
     // so it runs only when the names change, or new materials would get the old
     // ones merged back over them.
-    const fallbackKey = `${node}|${overrideBase}|${overrideKey}`;
+    const fallbackKey = `${node}|${overrideBase}|${overrideKey}|${overridesReachChildren}`;
     if (fallbackKey === fallbackKeyRef.current) return;
     fallbackKeyRef.current = fallbackKey;
     for (const name of [overrideBase, ...names].filter(Boolean)) {
       const material = createMaterialFromRegistry(scene, name);
-      if (material) scene.applyShaderOverride(node, material);
+      if (material) scene.applyShaderOverride(node, material, overridesReachChildren);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [node, overrideKey, overrideBase, contentReady, materialsKey, geometryKey, arShadowReceiver]);
+  }, [node, overrideKey, overrideBase, overridesReachChildren, contentReady, materialsKey, geometryKey, arShadowReceiver]);
 
   // Rendering order, light masks and billboarding. All four are native node
   // props that had no web path at all: a scene lighting one object with one

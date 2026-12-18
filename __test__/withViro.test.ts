@@ -177,3 +177,114 @@ describe("Quest permissions", () => {
     expect(names).not.toContain("android.permission.WRITE_EXTERNAL_STORAGE");
   });
 });
+
+describe("Android XR manifest", () => {
+  async function manifestAfter(android: Record<string, unknown>, manifest?: any) {
+    const props = { android };
+    const config: any = withViroAndroid(
+      { name: "app", slug: "app", plugins: [["@reactvision/react-viro", props]] } as any,
+      props as any
+    );
+    const result = await config.mods.android.manifest({
+      ...config,
+      modResults: {
+        manifest: manifest ?? {
+          $: {},
+          "uses-permission": [],
+          application: [{ $: {}, activity: [{ "intent-filter": [{ category: [] }] }] }],
+        },
+      },
+      modRequest: {
+        platform: "android",
+        modName: "manifest",
+        projectRoot: "/",
+        platformProjectRoot: "/",
+        introspect: false,
+      },
+    });
+    return result.modResults.manifest;
+  }
+
+  const names = (list: any[] | undefined) => (list ?? []).map((item) => item.$?.["android:name"]);
+
+  test("an Android XR build starts in Full Space and declares the OpenXR feature", async () => {
+    const manifest = await manifestAfter({ xRMode: ["ANDROID_XR"] });
+    const application = manifest.application[0];
+    expect(application.property).toContainEqual({
+      $: {
+        "android:name": "android.window.PROPERTY_XR_ACTIVITY_START_MODE",
+        "android:value": "XR_ACTIVITY_START_MODE_FULL_SPACE_UNMANAGED",
+      },
+    });
+    expect(application["uses-native-library"]).toContainEqual({
+      $: { "android:name": "libopenxr.google.so", "android:required": "false" },
+    });
+    expect(manifest["uses-feature"]).toContainEqual({
+      $: {
+        "android:name": "android.software.xr.api.openxr",
+        "android:version": "0x00010001",
+        "android:required": "true",
+      },
+    });
+    expect(names(application.activity[0]["intent-filter"][0].category)).toContain(
+      "org.khronos.openxr.intent.category.IMMERSIVE_HMD"
+    );
+  });
+
+  test("hand tracking and scene understanding are on by default, eye tracking is off", async () => {
+    const permissions = names((await manifestAfter({ xRMode: ["ANDROID_XR"] }))["uses-permission"]);
+    expect(permissions).toContain("android.permission.HAND_TRACKING");
+    expect(permissions).toContain("android.permission.SCENE_UNDERSTANDING_COARSE");
+    expect(permissions).toContain("android.permission.SCENE_UNDERSTANDING_FINE");
+    expect(permissions).not.toContain("android.permission.EYE_TRACKING_FINE");
+  });
+
+  test("androidXrFeatures turns each permission on or off", async () => {
+    const permissions = names(
+      (
+        await manifestAfter({
+          xRMode: ["ANDROID_XR"],
+          androidXrFeatures: { handTracking: false, sceneUnderstanding: false, eyeTracking: true },
+        })
+      )["uses-permission"]
+    );
+    expect(permissions).not.toContain("android.permission.HAND_TRACKING");
+    expect(permissions).not.toContain("android.permission.SCENE_UNDERSTANDING_COARSE");
+    expect(permissions).toContain("android.permission.EYE_TRACKING_COARSE");
+    expect(permissions).toContain("android.permission.EYE_TRACKING_FINE");
+  });
+
+  test("a second prebuild does not duplicate the entries", async () => {
+    const first = await manifestAfter({ xRMode: ["ANDROID_XR"] });
+    const second = await manifestAfter({ xRMode: ["ANDROID_XR"] }, first);
+    const application = second.application[0];
+    expect(application.property).toHaveLength(1);
+    expect(application["uses-native-library"]).toHaveLength(1);
+    expect(
+      names(second["uses-feature"]).filter((n) => n === "android.software.xr.api.openxr")
+    ).toHaveLength(1);
+    expect(
+      names(application.activity[0]["intent-filter"][0].category).filter(
+        (n) => n === "org.khronos.openxr.intent.category.IMMERSIVE_HMD"
+      )
+    ).toHaveLength(1);
+  });
+
+  test("turning the mode off removes what an earlier prebuild wrote", async () => {
+    const xr = await manifestAfter({ xRMode: ["ANDROID_XR"] });
+    const phone = await manifestAfter({ xRMode: ["AR"] }, xr);
+    const application = phone.application[0];
+    expect(application.property).toEqual([]);
+    expect(application["uses-native-library"]).toEqual([]);
+    expect(names(phone["uses-feature"])).not.toContain("android.software.xr.api.openxr");
+    expect(names(application.activity[0]["intent-filter"][0].category)).not.toContain(
+      "org.khronos.openxr.intent.category.IMMERSIVE_HMD"
+    );
+  });
+
+  test("a phone build declares none of it", async () => {
+    const manifest = await manifestAfter({ xRMode: ["AR"] });
+    expect(manifest.application[0].property).toEqual([]);
+    expect(names(manifest["uses-permission"])).not.toContain("android.permission.HAND_TRACKING");
+  });
+});

@@ -18,7 +18,7 @@ import { insertLinesHelper } from "./util/insertLinesHelper";
 import { resolveViroOptions } from "./util/viroPluginOptions";
 import { ViroConfigurationOptions, XrMode } from "./withViro";
 
-const XR_MODES = ["AR", "GVR", "OVR_MOBILE", "QUEST"];
+const XR_MODES = ["AR", "GVR", "OVR_MOBILE", "QUEST", "ANDROID_XR"];
 
 const resolveXrModes = (options: ViroConfigurationOptions): string[] => {
   const xrMode = options.android?.xRMode as XrMode | XrMode[] | undefined;
@@ -634,6 +634,70 @@ const withViroManifest = (config: ExpoConfig, props?: ViroConfigurationOptions) 
             contents.manifest["uses-permission"].push({ $: { "android:name": perm } });
           }
         }
+      }
+
+      // Android XR: an OpenXR app starts in Full Space, so the launcher activity is the
+      // immersive one. The property, native library, feature and launcher category
+      // are removed when the mode is off; permissions are only ever added, since the
+      // app may declare them itself.
+      const androidXrBuild = activeXrModes.includes("ANDROID_XR");
+      const androidXrFeatures = pluginOptions.android?.androidXrFeatures;
+      const androidXrPermissions = androidXrBuild
+        ? [
+            ...(androidXrFeatures?.handTracking !== false ? ["android.permission.HAND_TRACKING"] : []),
+            ...(androidXrFeatures?.sceneUnderstanding !== false
+              ? [
+                  "android.permission.SCENE_UNDERSTANDING_COARSE",
+                  "android.permission.SCENE_UNDERSTANDING_FINE",
+                ]
+              : []),
+            ...(androidXrFeatures?.eyeTracking === true
+              ? ["android.permission.EYE_TRACKING_COARSE", "android.permission.EYE_TRACKING_FINE"]
+              : []),
+          ]
+        : [];
+      contents.manifest["uses-permission"] = contents.manifest["uses-permission"] ?? [];
+      for (const name of androidXrPermissions) {
+        const declared = contents.manifest["uses-permission"].some(
+          (p: any) => p.$?.["android:name"] === name
+        );
+        if (!declared) contents.manifest["uses-permission"].push({ $: { "android:name": name } });
+      }
+      const xrApplication = contents.manifest.application[0];
+      xrApplication.property = (xrApplication.property ?? []).filter(
+        (item: any) => item.$?.["android:name"] !== "android.window.PROPERTY_XR_ACTIVITY_START_MODE"
+      );
+      xrApplication["uses-native-library"] = (xrApplication["uses-native-library"] ?? []).filter(
+        (item: any) => item.$?.["android:name"] !== "libopenxr.google.so"
+      );
+      contents.manifest["uses-feature"] = contents.manifest["uses-feature"].filter(
+        (item: any) => item.$?.["android:name"] !== "android.software.xr.api.openxr"
+      );
+      if (androidXrBuild) {
+        xrApplication.property.push({
+          $: {
+            "android:name": "android.window.PROPERTY_XR_ACTIVITY_START_MODE",
+            "android:value": "XR_ACTIVITY_START_MODE_FULL_SPACE_UNMANAGED",
+          },
+        });
+        xrApplication["uses-native-library"].push({
+          $: { "android:name": "libopenxr.google.so", "android:required": "false" },
+        });
+        contents.manifest["uses-feature"].push({
+          $: {
+            "android:name": "android.software.xr.api.openxr",
+            "android:version": "0x00010001",
+            "android:required": "true",
+          },
+        });
+      }
+      const launcherFilter = xrApplication.activity?.[0]?.["intent-filter"]?.[0];
+      if (launcherFilter) {
+        const immersive = "org.khronos.openxr.intent.category.IMMERSIVE_HMD";
+        launcherFilter.category = (launcherFilter.category ?? []).filter(
+          (item: any) => item.$?.["android:name"] !== immersive
+        );
+        if (androidXrBuild) launcherFilter.category.push({ $: { "android:name": immersive } });
       }
 
       return newConfig;

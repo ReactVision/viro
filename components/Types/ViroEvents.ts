@@ -729,6 +729,14 @@ export type ViroVPSLocalizationResult = {
    * Treat as opaque; only present when converged is true.
    */
   renderPose?: string;
+  /**
+   * The location's map frame in this session's world: the inverse of the
+   * smoothed T_map_world, in the same encoding. It is the shared frame when
+   * devices of different families meet in a VPS location
+   * (`vpsLocationFrameSource`). Only present when converged is true, and
+   * absent on native builds from before it was added.
+   */
+  worldFromMap?: string;
   error?: string;
 };
 

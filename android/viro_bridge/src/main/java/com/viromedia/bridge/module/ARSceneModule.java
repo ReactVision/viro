@@ -174,8 +174,10 @@ public class ARSceneModule extends ReactContextBaseJavaModule {
                     return;
                 }
 
-                VRTARSceneNavigator arSceneNavigator = (VRTARSceneNavigator) sceneView.getParent();
-                ViroViewARCore arView = arSceneNavigator.getARView();
+                ViroViewARCore arView = arViewOrNoHits((VRTARSceneNavigator) sceneView.getParent(), promise);
+                if (arView == null) {
+                    return;
+                }
                 arView.performARHitTestWithRay(new Vector(rayArray), new ARHitTestListener() {
                     @Override
                     public void onHitTestFinished(ARHitTestResult[] arHitTestResults) {
@@ -233,8 +235,10 @@ public class ARSceneModule extends ReactContextBaseJavaModule {
                     return;
                 }
 
-                VRTARSceneNavigator arSceneNavigator = (VRTARSceneNavigator) sceneView.getParent();
-                ViroViewARCore arView = arSceneNavigator.getARView();
+                ViroViewARCore arView = arViewOrNoHits((VRTARSceneNavigator) sceneView.getParent(), promise);
+                if (arView == null) {
+                    return;
+                }
                 arView.performARHitTestWithRay(new Vector(originArray), new Vector(destArray), new ARHitTestListener() {
                     @Override
                     public void onHitTestFinished(ARHitTestResult[] arHitTestResults) {
@@ -264,8 +268,10 @@ public class ARSceneModule extends ReactContextBaseJavaModule {
                     return;
                 }
 
-                VRTARSceneNavigator arSceneNavigator = (VRTARSceneNavigator) sceneView.getParent();
-                ViroViewARCore arView = arSceneNavigator.getARView();
+                ViroViewARCore arView = arViewOrNoHits((VRTARSceneNavigator) sceneView.getParent(), promise);
+                if (arView == null) {
+                    return;
+                }
 
                 if (position.size() != 3) {
                     promise.resolve(Arguments.createArray());
@@ -288,6 +294,17 @@ public class ARSceneModule extends ReactContextBaseJavaModule {
         });
     }
 
+    // The navigator's AR view is null once it has been torn down, which a hit test queued
+    // just before its screen closed can reach: answered as no hits, like a malformed ray,
+    // so a caller that does not catch gets no rejection during teardown.
+    private static ViroViewARCore arViewOrNoHits(VRTARSceneNavigator navigator, Promise promise) {
+        ViroViewARCore arView = navigator.getARView();
+        if (arView == null) {
+            promise.resolve(Arguments.createArray());
+        }
+        return arView;
+    }
+
     @ReactMethod
     public void performARHitTestWithPoint(final int viewTag, final int x, final int y,
                                              final Promise promise) {
@@ -306,8 +323,10 @@ public class ARSceneModule extends ReactContextBaseJavaModule {
                     return;
                 }
 
-                VRTARSceneNavigator arSceneNavigator = (VRTARSceneNavigator) sceneView.getParent();
-                ViroViewARCore arView = arSceneNavigator.getARView();
+                ViroViewARCore arView = arViewOrNoHits((VRTARSceneNavigator) sceneView.getParent(), promise);
+                if (arView == null) {
+                    return;
+                }
 
                 arView.performARHitTest(new Point(x, y), new ARHitTestListener() {
                     @Override

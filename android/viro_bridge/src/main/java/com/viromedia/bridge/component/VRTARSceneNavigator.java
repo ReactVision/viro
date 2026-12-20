@@ -698,6 +698,11 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         });
     }
 
+    // The scene the running recording was started on. Its screen can close before the stop
+    // arrives: the scene's dispose() then finishes the files, and stopRecording() still has
+    // to reach that scene to hand back their result, since getCurrentARScene() no longer can.
+    private volatile ARScene mRecordingScene;
+
     public interface RecordingCallback {
         void onSuccess();
         void onFailure(String error);
@@ -723,6 +728,7 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         arScene.startRecording(outputDir, getContext(), options, new ARScene.RecordingStartListener() {
             @Override
             public void onSuccess() {
+                mRecordingScene = arScene;
                 callback.onSuccess();
             }
 
@@ -743,7 +749,9 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
      * runs on a background thread, which calls the listener.
      */
     public void stopRecording(final RecordingStopListener listener) {
-        final ARScene arScene = getCurrentARScene();
+        final ARScene recordingScene = mRecordingScene;
+        mRecordingScene = null;
+        final ARScene arScene = recordingScene != null ? recordingScene : getCurrentARScene();
         if (arScene == null) {
             listener.onStopped(null);
             return;

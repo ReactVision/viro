@@ -373,6 +373,7 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
     public void dispose() {
         // Clear the window detachment flag since this is a permanent disposal
         mWasDetachedFromWindow = false;
+        mRecordingScene = null;
 
         // Disable rotation listener
         if (mRotationListener != null) {
@@ -720,6 +721,7 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
     }
 
     public void startRecording(String outputDir, ARScene.RecordingOptions options, RecordingCallback callback) {
+        mRecordingScene = null;
         ARScene arScene = getCurrentARScene();
         if (arScene == null) {
             callback.onFailure("AR scene not available");

@@ -1099,6 +1099,49 @@ static NSDictionary *rvRecordingResultDictionary(const VROARRecordingResult &res
     return dictionary;
 }
 
+// Kept past the navigator's teardown, which only pauses the session, until the stop or the next start.
+static NSNumber *sRecordingTag;
+static std::shared_ptr<VROARSession> sRecordingSession;
+
+- (void)rememberRecordingForTag:(NSNumber *)reactTag {
+    std::shared_ptr<VROARSession> arSession = _vroView ? [(VROViewAR *)_vroView getARSession] : nullptr;
+    @synchronized ([VRTARSceneNavigator class]) {
+        sRecordingTag = arSession ? reactTag : nil;
+        sRecordingSession = arSession;
+    }
+}
+
+// Nil forgets any.
++ (void)forgetRecordingForTag:(NSNumber *)reactTag {
+    @synchronized ([VRTARSceneNavigator class]) {
+        if (!reactTag || [sRecordingTag isEqualToNumber:reactTag]) {
+            sRecordingTag = nil;
+            sRecordingSession = nullptr;
+        }
+    }
+}
+
++ (BOOL)stopRecordingForTag:(NSNumber *)reactTag
+          completionHandler:(RecordingStopCompletionHandler)completionHandler {
+    std::shared_ptr<VROARSession> arSession;
+    @synchronized ([VRTARSceneNavigator class]) {
+        if (![sRecordingTag isEqualToNumber:reactTag]) {
+            return NO;
+        }
+        arSession = sRecordingSession;
+        sRecordingTag = nil;
+        sRecordingSession = nullptr;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        arSession->stopRecording([completionHandler](const VROARRecordingResult &result) {
+            if (completionHandler) {
+                completionHandler(rvRecordingResultDictionary(result));
+            }
+        });
+    });
+    return YES;
+}
+
 - (void)stopRecording:(RecordingStopCompletionHandler)completionHandler {
     std::shared_ptr<VROARSession> arSession = _vroView ? [(VROViewAR *)_vroView getARSession] : nullptr;
     if (!arSession) {

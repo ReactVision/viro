@@ -407,6 +407,9 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
   // The native navigator. Native calls take its tag, never findNodeHandle(this),
   // which is the View that wraps it to carry the caller's style.
   _component: ViroNativeRef = null;
+  // The navigator's handle from the last successful startRecording: its screen can close
+  // before the stop, and findNodeHandle answers null once it has unmounted.
+  _recordingNodeHandle: number | null = null;
 
   constructor(props: Props) {
     super(props);
@@ -1001,20 +1004,21 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
       nativeOptions.bitrate = Math.round(options.bitrate);
     }
     if (options?.stills === true) nativeOptions.stills = true;
-    if (
+    this._recordingNodeHandle = null;
+    const nodeHandle = findNodeHandle(this._component);
+    const result =
       Object.keys(nativeOptions).length > 0 &&
       NativeModules.VRTARSceneNavigatorModule?.startRecordingWithOptions != null
-    ) {
-      return await ViroARSceneNavigatorModule.startRecordingWithOptions(
-        findNodeHandle(this._component),
-        outputDir,
-        nativeOptions
-      );
+        ? await ViroARSceneNavigatorModule.startRecordingWithOptions(
+            nodeHandle,
+            outputDir,
+            nativeOptions
+          )
+        : await ViroARSceneNavigatorModule.startRecording(nodeHandle, outputDir);
+    if (result?.success) {
+      this._recordingNodeHandle = nodeHandle ?? null;
     }
-    return await ViroARSceneNavigatorModule.startRecording(
-      findNodeHandle(this._component),
-      outputDir
-    );
+    return result;
   };
 
   /**
@@ -1045,8 +1049,12 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
   _stopScanCapture = async (): Promise<ViroScanCaptureResult> => this._scanCapture.stop();
 
   _stopRecording = async (): Promise<ViroRecordingResult> => {
+    const nodeHandle = findNodeHandle(this._component) ?? this._recordingNodeHandle;
+    this._recordingNodeHandle = null;
     const result: ViroRecordingResult | null | undefined =
-      await ViroARSceneNavigatorModule.stopRecording(findNodeHandle(this._component));
+      nodeHandle == null
+        ? { success: false, error: "Not recording", durationSec: 0, frames: 0, depthFrames: 0, gpsFixes: 0 }
+        : await ViroARSceneNavigatorModule.stopRecording(nodeHandle);
     return (
       result ?? {
         success: false,

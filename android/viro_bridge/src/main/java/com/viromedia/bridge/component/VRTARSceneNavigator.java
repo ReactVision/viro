@@ -761,6 +761,11 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         new Thread(() -> listener.onStopped(arScene.stopRecording()), "ViroStopRecording").start();
     }
 
+    /** The scene of the recording started last, until it is stopped. */
+    public ARScene getRecordingScene() {
+        return mRecordingScene;
+    }
+
     /** Null when there is no AR scene. */
     public ARScene.CaptureConditions getCaptureConditions() {
         ARScene arScene = getCurrentARScene();

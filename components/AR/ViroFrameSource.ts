@@ -15,9 +15,13 @@
  * *in* the frame. This interface is that seam made explicit, so a new platform
  * is an adapter rather than a fork of the feature.
  *
- * Cross-family co-location is deliberately out of scope: a Quest on a Meta
- * anchor and a phone on a cloud anchor are in unrelated frames, and nothing has
- * observed both. See `plans/viro-colocation-plan.md` §5 decision 6.
+ * The three sources above are per family: a Quest on a Meta anchor and a
+ * phone on a cloud anchor are in unrelated frames, since nothing has observed
+ * both. Devices of different families share a frame through a VPS location
+ * instead, which phones join by image and headsets by geometry:
+ * `vpsLocationFrameSource` (ViroVPSFrameSource) picks the path for the
+ * platform it runs on. See
+ * `plans/plan-trabajo-colocation-multiplataforma.md`.
  *
  * @providesModule ViroFrameSource
  */
@@ -305,8 +309,10 @@ export function visionOSSharedSpaceFrameSource(
  * Cloud anchors get these from native, which already decomposed them; a shared
  * frame arrives as the matrix alone, so the same numbers are recovered here
  * rather than adding a second native shape for one platform.
+ *
+ * @internal Exported for the other frame sources, not part of the public API.
  */
-function decomposeCsv(csv: string): {
+export function decomposeCsv(csv: string): {
   position: [number, number, number];
   rotation: [number, number, number];
   scale: [number, number, number];

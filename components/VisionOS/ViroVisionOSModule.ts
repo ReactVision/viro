@@ -180,3 +180,39 @@ export async function sharedSpacePushIncoming(base64: string): Promise<boolean> 
   if (!VRTVisionOSModule?.sharedSpacePushIncoming) return false;
   return VRTVisionOSModule.sharedSpacePushIncoming(base64);
 }
+
+// ─── Scene mesh (co-location between platforms) ──────────────────────────────
+
+/** How much of the room ARKit has reconstructed. */
+export type ViroSceneMeshState = {
+  /** False off visionOS, before an ImmersiveSpace opens, or on a device without scene reconstruction. */
+  supported: boolean;
+  running: boolean;
+  anchors: number;
+  triangles: number;
+};
+
+const NO_SCENE_MESH: ViroSceneMeshState = { supported: false, running: false, anchors: 0, triangles: 0 };
+
+/**
+ * Starts scene reconstruction on the open ImmersiveSpace's ARKit session.
+ * Needed only to join a VPS location by geometry, and costs power, so it is
+ * never started on its own. Rejects off visionOS and with no space open.
+ */
+export async function sceneMeshStart(): Promise<boolean> {
+  if (!VRTVisionOSModule?.sceneMeshStart) {
+    throw new Error("Scene reconstruction is only available on visionOS");
+  }
+  return VRTVisionOSModule.sceneMeshStart();
+}
+
+export async function sceneMeshState(): Promise<ViroSceneMeshState> {
+  if (!VRTVisionOSModule?.sceneMeshState) return NO_SCENE_MESH;
+  return VRTVisionOSModule.sceneMeshState();
+}
+
+/** The room so far as base64 RVWM, in this session's world (metres, Y up); null with no mesh yet. */
+export async function sceneMeshSnapshot(): Promise<string | null> {
+  if (!VRTVisionOSModule?.sceneMeshSnapshot) return null;
+  return VRTVisionOSModule.sceneMeshSnapshot();
+}

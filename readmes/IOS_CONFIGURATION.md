@@ -40,19 +40,13 @@ The `iosLinkage` option controls how iOS frameworks are linked in your app.
 
 ## ARCore SDK (Optional)
 
-ViroReact is built with **optional ARCore support** via weak linking. This means you can choose whether to include ARCore features in your app, allowing you to optimize for app size when ARCore features aren't needed.
+ViroReact has **optional ARCore support**: you choose whether to include ARCore features in your app.
 
-### How Weak Linking Works
+### What the Plugin Does
 
 When you enable ARCore in your app configuration, the Expo plugin:
 1. Adds ARCore pods to your `Podfile`
-2. Automatically inserts a `post_install` hook that converts ARCore framework links from strong to weak
-3. This makes ARCore **runtime-optional** even when the pods are included in your build
-
-This allows you to:
-- Build app variants with/without ARCore from the same source
-- Use App Store features like on-demand resources
-- Have ARCore degrade gracefully if frameworks are unavailable
+2. With `ios.includeARCore` or an `arcore` provider (not `ios.includeSemantics` alone), adds a `post_install` hook that appends `-weak_framework` flags for the ARCore frameworks and their Firebase dependencies
 
 ### Without ARCore (Smaller App Size)
 
@@ -74,7 +68,7 @@ This allows you to:
 - Object tracking
 - All VR features
 
-**What's disabled:**
+**What is not set up (the plugin does not add the ARCore pods, so these are not supported in this configuration):**
 - ARCore Cloud Anchors
 - ARCore Geospatial API
 - Scene Semantics (ML-based scene understanding)
@@ -82,13 +76,13 @@ This allows you to:
 ReactVision cloud and geospatial anchors (`provider: "reactvision"` with `rvApiKey` / `rvProjectId`) do not need ARCore and keep working.
 
 **Benefits:**
-- ~15-20MB smaller app binary
+- No Firebase dependencies or ARCore resource bundles are added to the app (ARCore's own code is part of the ViroKit binary either way)
 - Faster build times
 - No Google Cloud API key required
 
 ### With ARCore (Full Features)
 
-To enable all ARCore features, set `ios.includeARCore` to `true`:
+To enable all ARCore features, set `ios.includeARCore` to `true`, and pass `provider="arcore"` to `ViroARSceneNavigator` for cloud and geospatial anchors (`cloudAnchorProvider="arcore"` for cloud anchors only). The app config only adds the pods and Info.plist entries; the navigator uses `"reactvision"` for anchors unless told otherwise. Scene Semantics always uses ARCore:
 
 ```json
 {
@@ -137,6 +131,8 @@ This approach:
 - Sets up required Info.plist entries
 - Configures location permissions (for Geospatial)
 
+Pass `provider="arcore"` to `ViroARSceneNavigator` as well, or anchors use ReactVision.
+
 ---
 
 ## Configuration Examples
@@ -160,7 +156,7 @@ Best for apps that only need basic AR features:
 
 ### Cloud Anchors Only
 
-For shared AR experiences without geospatial features. `cloudAnchorProvider` is deprecated in favour of `provider`, but still overrides it for cloud anchors alone, which keeps the Geospatial pod out:
+For shared AR experiences without geospatial features. `cloudAnchorProvider` is deprecated in favour of `provider`, but still overrides it for cloud anchors alone, which keeps the Geospatial pod out. Pass `cloudAnchorProvider="arcore"` to `ViroARSceneNavigator` as well:
 
 ```json
 {
@@ -208,6 +204,7 @@ Customize the permission messages shown to users:
   "expo": {
     "plugins": [
       ["@reactvision/react-viro", {
+        "provider": "reactvision",
         "ios": {
           "cameraUsagePermission": "We need camera access to show AR content",
           "microphoneUsagePermission": "We need microphone access for voice commands",
@@ -225,22 +222,14 @@ Customize the permission messages shown to users:
 
 ## Runtime Feature Detection
 
-ARCore features gracefully degrade when the SDK is not included. You can check availability at runtime:
+Check support and results through the scene navigator. Cloud anchor and geospatial calls use the selected provider; Scene Semantics always uses ARCore.
 
 ```typescript
-// Cloud Anchors and Geospatial features will return
-// isAvailable = false if ARCore pods are not included.
-// Your app should handle this gracefully.
+const { supported } = await arSceneNavigator.isGeospatialModeSupported();
+const semantics = await arSceneNavigator.isSemanticModeSupported();
 
-// Example: Check before using cloud anchors
-const handleCloudAnchor = async () => {
-  try {
-    // Attempt to use cloud anchor feature
-    // Will fail gracefully if ARCore not available
-  } catch (error) {
-    console.log('Cloud Anchors not available');
-  }
-};
+const result = await arSceneNavigator.hostCloudAnchor(anchorId);
+if (!result.success) console.log(result.error, result.state);
 ```
 
 ---
@@ -258,6 +247,8 @@ const handleCloudAnchor = async () => {
 | `cloudAnchorProvider` | `"none"` \| `"arcore"` \| `"reactvision"` | — | Deprecated; overrides `provider` for cloud anchors |
 | `geospatialAnchorProvider` | `"none"` \| `"arcore"` \| `"reactvision"` | — | Deprecated; overrides `provider` for geospatial anchors |
 | `googleCloudApiKey` | `string` | — | Google Cloud API key (required for ARCore features) |
+| `rvEndpoint` | `string` | — | Override the ReactVision platform base URL; omit for production |
+| `telemetry` | `boolean` | `true` | `false` turns off the anonymous usage ping (writes `ViroTelemetryEnabled` = `false` to Info.plist) |
 
 ### iOS-Specific Options (`ios.*`)
 
@@ -269,7 +260,7 @@ const handleCloudAnchor = async () => {
 | `microphoneUsagePermission` | `string` | `"Allow $(PRODUCT_NAME) to use your microphone"` | Microphone permission message |
 | `photosPermission` | `string` | `"Allow $(PRODUCT_NAME) to access your photos"` | Photo library read permission |
 | `savePhotosPermission` | `string` | `"Allow $(PRODUCT_NAME) to save photos"` | Photo library write permission |
-| `locationUsagePermission` | `string` | `"Allow $(PRODUCT_NAME) to use your location for AR experiences"` | Location permission message |
+| `locationUsagePermission` | `string` | `"Allow $(PRODUCT_NAME) to use your location for AR experiences"` | Location permission message. Written only when the geospatial provider is `arcore` or `reactvision` (the default when `rvApiKey` is set), or `ios.includeARCore` is `true` |
 
 ---
 
@@ -293,14 +284,7 @@ grep -n "weak_framework" ios/Pods/Pods.xcodeproj/project.pbxproj | head
 
 You should see `-weak_framework` followed by each ARCore framework (`ARCoreBase`, `ARCoreGARSession`, `ARCoreCloudAnchors`, `ARCoreGeospatial`, `ARCoreSemantics`, …) and its Firebase dependencies.
 
-If you see strong `-framework` flags instead, the post_install hook may not be executing properly.
-
-### Testing Runtime Weak Linking
-
-To verify ARCore is truly optional at runtime:
-1. Build your app with ARCore enabled
-2. Check that `ViroARSceneNavigator` initializes successfully
-3. ARCore features should report `isAvailable = false` if you manually remove ARCore frameworks from the bundle (advanced testing only)
+If the `-weak_framework` entries are missing, the post_install hook did not run.
 
 ### Pod Install Fails with UTF-8 Error
 

@@ -33,8 +33,10 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.LifecycleEventListener;
 import com.facebook.react.bridge.ReactContext;
+import com.facebook.react.bridge.WritableMap;
 import com.viromedia.bridge.utility.ViroEventEmitter;
 import com.viro.core.RendererConfiguration;
 import com.viro.core.ViroContext;
@@ -389,6 +391,25 @@ public class VRT3DSceneNavigator extends FrameLayout {
 
     public void onPropsSet() {
         // no-op
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // Navigation takes a covered screen out of the window and puts the same view back later.
+        // The renderer went with the first detach, so React has to mount a new view.
+        if (mViroView == null) {
+            emitTabSwitchEvent();
+        }
+    }
+
+    /**
+     * Tells the React component that this view came back without its renderer, so that it remounts.
+     */
+    protected void emitTabSwitchEvent() {
+        WritableMap event = Arguments.createMap();
+        event.putString("type", "tabSwitch");
+        ViroEventEmitter.emit(mReactContext, getId(), "onTabSwitch", event);
     }
 
     @Override

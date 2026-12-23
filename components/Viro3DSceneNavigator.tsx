@@ -86,6 +86,7 @@ type State = {
   sceneDictionary: ViroSceneDictionary;
   sceneHistory: string[];
   currentSceneIndex: number;
+  internalRemountKey: number;
 };
 
 /**
@@ -185,8 +186,19 @@ export class Viro3DSceneNavigator extends React.Component<Props, State> {
       sceneDictionary: sceneDict,
       sceneHistory: [scene.tag],
       currentSceneIndex: 0,
+      internalRemountKey: 0,
     };
   }
+
+  /**
+   * Android: a screen covered by another and shown again gets its native view back without a
+   * renderer. A new key mounts a new view.
+   */
+  _onTabSwitch = () => {
+    this.setState((prev) => ({
+      internalRemountKey: prev.internalRemountKey + 1,
+    }));
+  };
 
   getRandomTag() {
     var randomTag = Math.random() + mathRandomOffset;
@@ -542,6 +554,8 @@ export class Viro3DSceneNavigator extends React.Component<Props, State> {
           style={styles.container}
           hasOnExitViroCallback={!!this.props.onExitViro}
           onExitViro={this._onExitViro}
+          key={this.state.internalRemountKey}
+          onTabSwitch={this._onTabSwitch}
         >
           {items}
         </VRT3DSceneNavigator>

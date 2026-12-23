@@ -1,34 +1,31 @@
 # Release Notes
 
-## v3.5.1
+## v3.6.0
 
-**Android and Quest games that move many objects a frame run lighter, cloud anchor hosts refuse anchors too thin to resolve and say how many features they stored, `ViroVRSceneNavigator` and `ViroSceneNavigator` draw again on iOS, and a round of web fixes.**
+**Phones, Vision Pro and Quest can share one co-location room through a VPS location, Android records AR sessions and runs the object detector without costing camera frames, a late `stopRecording()` returns the real result, and fixes for auto-lock on iOS and camera refusals on Android 17.**
+
+### Co-location across device families
+
+- **`vpsLocationFrameSource(locationId, options)`** gives every device the same frame: the VPS location's map. Phones join by image, through the `<ViroVPS>` the app has mounted; Vision Pro joins by geometry from ARKit's scene mesh; Quest joins by geometry from the planes the app passes in. Every path uses the room key `vps:<locationId>`, and `path` says which one was taken. The web is not supported yet.
+- **`registerGeometryInLocation()`** and the helpers behind it (`vpsGeometryFrameSource`, `encodeRVWM`, `worldMeshFromPlanes`, `frameFromMapTransform`, `visionOSSceneMeshCapture`, `planesMeshCapture`, `geometryRefusalMessage`) are exported for apps that build their own flow. A refusal comes with a reason the user can act on.
+- **visionOS:** `sceneMeshStart`, `sceneMeshState` and `sceneMeshSnapshot` on `ViroVisionOSModule` read the room from scene reconstruction, started only when asked.
+- **`getVPSLocalization()` returns `worldFromMap`** once converged.
+
+Joining by geometry needs a VPS server with geometry registration turned on and a location whose map was built with a mesh.
 
 ### Performance
 
-- **Android and Quest: moving many objects in a frame costs the main thread one pass over the scene.** Every position, rotation or scale set walked the whole scene to update its bounds.
+- **Android: AR session recording runs off the render thread.** A Pixel 6 Pro records at 30 fps in a release build (26 to 27 before), with no frames lost at the start and no frame recorded twice.
+- **Android: `ViroObjectDetector` asks only for the frames it uses,** and they are converted off the render thread: about 3 conversions a second instead of 23, the camera at 30 fps (25 to 27 before), and more detections, since inference no longer competes with conversions it throws away.
 
-### Cloud anchors
+### Recording
 
-- **A host that stores fewer than 100 features fails with `InsufficientFeatures`** before anything is uploaded. Such anchors were saved before and almost never resolved; the platform now refuses them too.
-- **`hostCloudAnchor()` returns `diagnostics`** on success and on that refusal, with `storedFeatures` against `minStoredFeatures` and `recommendedStoredFeatures` (300). Below the recommended count an anchor resolves unreliably, so an app can ask for another scan.
-- **A resolve's 30 s window stops while the app is paused** and carries on when it returns, instead of timing out as soon as the app comes back.
-- **Resolve reports and hosted anchors carry the real Spatial version** (1.5.1), not "1.4.0".
+- **A `stopRecording()` that arrives after its AR screen has closed returns the recording's result** on Android and iOS, instead of a failure.
+- **Android: a scene torn down mid-recording stops its own recording,** and the torch goes off.
 
-### Fixed
+### Fixes
 
-- **iOS:**
-  - `ViroVRSceneNavigator` and `ViroSceneNavigator` draw again: a mono GL view, every scene kept, and their resources cleared on teardown. `vrModeEnabled` no longer splits the view.
-  - Closing a `Viro3DSceneNavigator` clears its materials, so the next session's materials are not black.
-  - A cancelled pan ends the drag instead of moving it; a cancelled pinch or rotation ends like a lifted finger.
-- **Android:** a touch taken by a scroll view or a system gesture ends the drag with no click; mounting or unmounting a `ViroGameLoop` mid-frame no longer races the render thread.
-- **Web:**
-  - `shaderOverrides` reach a node's children only on `Viro3DObject`, as on iOS and Android.
-  - `Viro3DObject` replaces its model when `source` changes, and its animations, morph targets, masks and materials apply to the new one.
-  - A `ViroFlexView` background takes the light and shadow masks; a hidden `ViroARImageMarker` takes no place in the row of prints.
-  - A shader that fails to compile is skipped and logged instead of taking the page down.
-
-### Check when upgrading
-
-- **Hosts below 100 stored features now fail** with `ErrorHostingInsufficientVisualFeatures`. Ask the user to scan more of the area and host again.
-- **Web: the `shaderOverrides` fix needs `@reactvision/viro-web-renderer` 1.5.1** (the peer range moves to `^1.5.1`).
+- **iOS: the phone auto-locks again after a Viro view closes.**
+- **Android 17: a camera refused for good is reported** instead of leaving the scene black.
+- **Android: a `ViroGeometry` no longer disappears** when its node's origin leaves the view.
+- **Android: a hit test that arrives during teardown resolves with no hits** instead of crashing.

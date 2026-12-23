@@ -141,6 +141,14 @@ typedef void (^RecordingStopCompletionHandler)(NSDictionary * _Nonnull result);
 
 - (void)stopRecording:(RecordingStopCompletionHandler)completionHandler;
 
+// The recording started last, by navigator tag, so a stop that arrives after the
+// navigator's screen has closed can still finish and report it.
+- (void)rememberRecordingForTag:(NSNumber *)reactTag;
++ (void)forgetRecordingForTag:(NSNumber * _Nullable)reactTag;
+// NO, without calling the handler, when no recording was remembered for this tag.
++ (BOOL)stopRecordingForTag:(NSNumber *)reactTag
+          completionHandler:(RecordingStopCompletionHandler)completionHandler;
+
 // depth also asks whether the device can record depth (LiDAR).
 - (BOOL)isRecordingSupported:(BOOL)depth;
 

@@ -15,7 +15,7 @@ Mount a `ViroARSceneNavigator` with `depthEnabled` and `worldMeshEnabled`, then:
 ```tsx
 import { validateWorldMesh, formatReport } from "./worldMeshValidation";
 
-const report = await validateWorldMesh(navigatorRef.current, {
+const report = await validateWorldMesh(navigatorRef.current.arSceneNavigator, {
   onProgress: (line) => console.log(line),
 });
 console.log(formatReport(report));

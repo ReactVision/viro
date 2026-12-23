@@ -1497,6 +1497,7 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
                 else if (v instanceof Integer) map.putInt(k, (Integer) v);
                 else if (v instanceof Double)  map.putDouble(k, (Double) v);
                 else if (v instanceof JSONObject) map.putMap(k, rvJsonObjectToMap(v.toString()));
+                else if (v instanceof JSONArray) map.putArray(k, rvJsonArrayToArray(v.toString()));
                 else map.putString(k, v.toString());
             }
         } catch (Exception e) {
@@ -1505,14 +1506,19 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
         return map;
     }
 
-    /** Convert a JSON array string of objects into a WritableArray for React. */
+    /** Convert a JSON array string into a WritableArray for React. */
     private WritableArray rvJsonArrayToArray(String json) {
         WritableArray arr = Arguments.createArray();
         if (json == null || json.isEmpty()) return arr;
         try {
             JSONArray jArr = new JSONArray(json);
             for (int i = 0; i < jArr.length(); i++) {
-                arr.pushMap(rvJsonObjectToMap(jArr.getJSONObject(i).toString()));
+                Object v = jArr.get(i);
+                if (v instanceof JSONObject)   arr.pushMap(rvJsonObjectToMap(v.toString()));
+                else if (v instanceof JSONArray) arr.pushArray(rvJsonArrayToArray(v.toString()));
+                else if (v instanceof Boolean) arr.pushBoolean((Boolean) v);
+                else if (v instanceof Number)  arr.pushDouble(((Number) v).doubleValue());
+                else arr.pushString(v.toString());
             }
         } catch (Exception e) {
             // Return empty array on parse error

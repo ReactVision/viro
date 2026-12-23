@@ -29,9 +29,6 @@ ViroMaterials.createMaterials({
   reticleRing: { ...ViroUI.lit("#3D8BFF"), cullMode: "None" as const },
 });
 
-const circle = (radius: number): [number, number][] =>
-  Array.from({ length: 40 }, (_, i) => [radius * Math.cos((i / 40) * 2 * Math.PI), radius * Math.sin((i / 40) * 2 * Math.PI)]);
-
 const MAX_PLACED = 5;
 // The centre hit test also returns feature points, on walls and furniture; only these are a surface to stand on.
 const SURFACES = ["ExistingPlaneUsingExtent", "ExistingPlane", "EstimatedHorizontalPlane"];
@@ -83,7 +80,7 @@ export default function ReticlePlaceTemplate() {
 
       {/* A thin ring lying flat on the hit, lifted 3 mm so it does not z-fight with the floor. */}
       {hit && !full && (
-        <ViroPolygon position={[hit[0], hit[1] + 0.003, hit[2]]} rotation={[-90, 0, 0]} vertices={circle(0.12)} holes={[circle(0.1)]}
+        <ViroPolygon position={[hit[0], hit[1] + 0.003, hit[2]]} rotation={[-90, 0, 0]} {...ViroUI.ring(0.12, 0.1)}
           materials={["reticleRing"]} shadowCastingBitMask={0} />
       )}
 

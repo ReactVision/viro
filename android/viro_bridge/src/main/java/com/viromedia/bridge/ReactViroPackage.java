@@ -120,7 +120,13 @@ public class ReactViroPackage implements ReactPackage {
         @Deprecated
         OVR_MOBILE,
         AR,
-        QUEST
+        QUEST,
+        /**
+         * Android XR headsets. Renders through the same OpenXR renderer as {@link #QUEST}, but
+         * the app's own activity is the immersive one (an OpenXR app starts in Full Space), so
+         * there is no second activity to launch.
+         */
+        ANDROID_XR
     }
 
     private final ViroPlatform mViroPlatform;
@@ -153,8 +159,10 @@ public class ReactViroPackage implements ReactPackage {
                 new VRTUsageModule(reactContext),
                 new StreamingAudioModule(reactContext)
         ));
-        if (mViroPlatform == ViroPlatform.QUEST) {
+        if (mViroPlatform == ViroPlatform.QUEST || mViroPlatform == ViroPlatform.ANDROID_XR) {
             modules.add(new VRModuleOpenXR(reactContext));
+        }
+        if (mViroPlatform == ViroPlatform.QUEST) {
             modules.add(new VRLauncherModule(reactContext));
         }
         return modules;

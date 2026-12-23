@@ -8,7 +8,7 @@ const READ_PHOTOS_USAGE = "Allow $(PRODUCT_NAME) to access your photos";
 const WRITE_PHOTOS_USAGE = "Allow $(PRODUCT_NAME) to save photos";
 const LOCATION_USAGE = "Allow $(PRODUCT_NAME) to use your location for AR experiences";
 
-export type XrMode = "GVR" | "AR" | "OVR_MOBILE" | "QUEST";
+export type XrMode = "GVR" | "AR" | "OVR_MOBILE" | "QUEST" | "ANDROID_XR";
 
 /**
  * Anchor provider type.
@@ -171,6 +171,20 @@ export interface ViroConfigurationOptions {
   };
   android?: {
     xRMode?: XrMode[];
+    /**
+     * Optional Android XR capabilities, declared when xRMode includes "ANDROID_XR".
+     * Hand tracking, scene understanding and eye tracking are dangerous
+     * permissions: each is declared in the manifest and asked for at runtime, and
+     * store review checks every declared permission against what the app does
+     * with it. Turn off the ones you do not use.
+     *
+     * DEFAULTS TO: handTracking true, sceneUnderstanding true, eyeTracking false
+     */
+    androidXrFeatures?: {
+      handTracking?: boolean;
+      sceneUnderstanding?: boolean;
+      eyeTracking?: boolean;
+    };
     /**
      * Meta Developer Portal App ID (numeric string).
      * Written to AndroidManifest as com.oculus.app_id meta-data.

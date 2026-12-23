@@ -27,7 +27,7 @@
     "arcore",
     "meta-quest",
     "visionos",
-    "webxr",
+    "webgl",
     "webar"
   ],
   "scripts": {

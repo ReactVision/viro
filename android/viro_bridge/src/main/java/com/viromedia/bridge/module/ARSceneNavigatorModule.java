@@ -397,6 +397,11 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
         startRecordingInternal(sceneNavTag, outputDir, options, promise);
     }
 
+    // The navigator tag and scene of the recording started last, so a stop that arrives after
+    // the navigator's screen has closed can still reach the scene that dispose() stopped.
+    private volatile int mRecordingTag = View.NO_ID;
+    private volatile com.viro.core.ARScene mRecordingScene;
+
     private void startRecordingInternal(final int sceneNavTag, final String outputDir, final ReadableMap options, final Promise promise) {
         UIManager uiManager = UIManagerHelper.getUIManager(getReactApplicationContext(), sceneNavTag);
         if (uiManager == null) {
@@ -419,7 +424,9 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
                     return;
                 }
 
-                VRTARSceneNavigator sceneNavigator = (VRTARSceneNavigator) view;
+                mRecordingTag = View.NO_ID;
+                mRecordingScene = null;
+                final VRTARSceneNavigator sceneNavigator = (VRTARSceneNavigator) view;
                 com.viro.core.ARScene.RecordingOptions recordingOptions = new com.viro.core.ARScene.RecordingOptions();
                 if (options != null) {
                     recordingOptions.depth = options.hasKey("depth") && options.getBoolean("depth");
@@ -435,6 +442,8 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
                 sceneNavigator.startRecording(outputDir, recordingOptions, new VRTARSceneNavigator.RecordingCallback() {
                     @Override
                     public void onSuccess() {
+                        mRecordingScene = sceneNavigator.getRecordingScene();
+                        mRecordingTag = sceneNavTag;
                         WritableMap result = Arguments.createMap();
                         result.putBoolean("success", true);
                         promise.resolve(result);
@@ -466,11 +475,12 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
             @Override
             public void execute(com.facebook.react.fabric.interop.UIBlockViewResolver viewResolver) {
                 View view = resolveViewOrNull(viewResolver, sceneNavTag);
-                if (!(view instanceof VRTARSceneNavigator)) {
-                    promise.resolve(recordingFailure("Invalid view type"));
-                    return;
+                com.viro.core.ARScene closedScene = mRecordingTag == sceneNavTag ? mRecordingScene : null;
+                if (mRecordingTag == sceneNavTag) {
+                    mRecordingTag = View.NO_ID;
+                    mRecordingScene = null;
                 }
-                ((VRTARSceneNavigator) view).stopRecording(result -> {
+                VRTARSceneNavigator.RecordingStopListener listener = result -> {
                     if (result == null) {
                         promise.resolve(recordingFailure("AR scene not available"));
                         return;
@@ -488,7 +498,14 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
                         map.putDouble("bytes", result.bytes);
                     }
                     promise.resolve(map);
-                });
+                };
+                if (view instanceof VRTARSceneNavigator) {
+                    ((VRTARSceneNavigator) view).stopRecording(listener);
+                } else if (closedScene != null) {
+                    new Thread(() -> listener.onStopped(closedScene.stopRecording()), "ViroStopRecording").start();
+                } else {
+                    promise.resolve(recordingFailure("Invalid view type"));
+                }
             }
         });
     }

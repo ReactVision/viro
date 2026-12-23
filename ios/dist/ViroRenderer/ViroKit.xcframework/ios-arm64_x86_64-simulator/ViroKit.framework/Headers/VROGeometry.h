@@ -263,9 +263,12 @@ public:
 
     /*
      Set the geometry sources and/or elements used by this geometry. Triggers a substrate update.
+     Bounds may have been cached from the old sources, or from none: Android attaches a geometry to
+     its node before giving it any.
      */
     void setSources(std::vector<std::shared_ptr<VROGeometrySource>> sources) {
         _geometrySources = sources;
+        updateBoundingBox();
         updateSubstrate();
     }
     void setElements(std::vector<std::shared_ptr<VROGeometryElement>> elements) {

@@ -3,7 +3,7 @@
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
-  "version": "3.5.1",
+  "version": "3.6.0",
   "license": "MIT",
   "publishConfig": {
     "access": "public",
@@ -13,7 +13,23 @@
     "type": "git",
     "url": "git+ssh://git@github.com/ReactVision/viro.git"
   },
-  "description": "Maintained version of react-viro - New Architecture (Fabric) required",
+  "description": "Open-source AR and VR library for React Native and Expo: ARKit, ARCore, Meta Quest, visionOS and web from one codebase",
+  "keywords": [
+    "ar",
+    "vr",
+    "xr",
+    "augmented-reality",
+    "virtual-reality",
+    "mixed-reality",
+    "react-native",
+    "expo",
+    "arkit",
+    "arcore",
+    "meta-quest",
+    "visionos",
+    "webgl",
+    "webar"
+  ],
   "scripts": {
     "start": "echo 'I dont think you meant to run npm start here.'",
     "test": "jest",

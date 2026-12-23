@@ -1,5 +1,32 @@
 # CHANGELOG
 
+## v3.6.0 — 22 December 2026
+
+Built on virocore 3.6.0 and Spatial 1.5.1, which ship in this package. The web build still takes `@reactvision/viro-web-renderer` `^1.5.1`.
+
+### Added
+
+- **Co-location across device families through a VPS location (`vpsLocationFrameSource`, `ViroVPSFrameSource`).** A VPS location's map is a frame phones, Vision Pro and Quest can share: phones join it by image, through the `<ViroVPS>` the app has mounted (`vpsVisualFrameSource`), and headsets by geometry. `vpsLocationFrameSource(locationId, options)` picks the path for the platform it runs on (image on a phone, with geometry as a fallback when the app gives a way to capture the room; ARKit's scene mesh on visionOS; the detected planes the app passes in on Quest) and every path uses the room key `vps:<locationId>`, so devices that joined each way meet in one co-location room. Its `path` says which one the last acquire took. The web is not supported yet.
+- **Joining a VPS location by geometry (`ViroVPSGeometry`).** `registerGeometryInLocation()` sends this device's room mesh to the VPS server's `POST /vps/locations/{id}/register-geometry` and returns where this session's world sits in the location's map, or a refusal with its `reason` (`too-little-geometry`, `no-yaw`, `no-match`, `poor-fit`, `ambiguous`; `geometryRefusalMessage()` words it for the user). `vpsGeometryFrameSource` wraps it as a frame source and retries while the room needs more looking around. Helpers: `encodeRVWM`, `worldMeshFromPlanes`, `frameFromMapTransform`, `vpsLocationRoomKey`, `visionOSSceneMeshCapture` and `planesMeshCapture`. Needs a VPS server with geometry registration turned on and a location whose map was built with a mesh.
+- **visionOS: the room's mesh from ARKit scene reconstruction (`ViroVisionOSModule.sceneMeshStart`, `sceneMeshState`, `sceneMeshSnapshot`).** Reconstruction starts only when asked, in a run of its own on the renderer's ARKit session, and the snapshot is the room so far as RVWM, in this session's world.
+- **`getVPSLocalization()` returns `worldFromMap`** once converged: the location's map frame in this session's world, typed on `ViroVPSLocalizationResult`.
+
+### Changed
+
+- **Android: AR session recording and camera images for the object detector no longer cost camera frames (`viro_renderer-release.aar`).** Both did their per-frame work on the render thread; it now runs on other threads. On a Pixel 6 Pro a release build records at 30 fps (26 to 27 before), and the Detector Check runs at 30 fps (25 to 27 before).
+- **Android: `ViroObjectDetector` asks only for the frames it uses.** It tells the renderer when it wants a camera frame (model loaded, no inference running, `maxFPS` interval passed), so about 3 frames a second are converted instead of 23, and inference no longer shares its cores with conversions it throws away.
+- **npm: the package description and keywords** describe the library and its platforms.
+
+### Fixed
+
+- **A `stopRecording()` that arrives after its AR screen has closed returns the recording's result** on Android and iOS, instead of "AR scene not available" or "Invalid view type". The files were finished correctly by the teardown; the navigator, its module and `ViroARSceneNavigator` now remember the recording by navigator tag until it is stopped or another starts.
+- **Android: a scene torn down mid-recording stops its own recording** (the torch goes off), and a stop racing the teardown no longer risks freed native memory (`viro_renderer-release.aar`).
+- **Android: a hit test that arrives after the AR view is torn down resolves with no hits** instead of crashing with a `NullPointerException` (`ARSceneModule`).
+- **Android: a repeated ARCore frame is not recorded twice,** and a recording from a cold start no longer loses frames near its start.
+- **Android 17: a camera refused for good is reported,** so the scene's startup fails with the permission error instead of staying black (`viro_renderer-release.aar`).
+- **Android: a `ViroGeometry` no longer disappears when its node's origin leaves the view.** Its bounds were cached while it was still empty.
+- **iOS: the phone auto-locks again after a Viro view closes** (`ViroKit`). Auto-lock is off only while a Viro view is on screen, and the app's own setting is kept.
+
 ## v3.5.1 — 17 December 2026
 
 Built on virocore 3.5.1 and Spatial 1.5.1, which ship in this package. The web build needs `@reactvision/viro-web-renderer` 1.5.1 or later (the peer range moves to `^1.5.1`) for `shaderOverrides` that stop at a node's own geometry.

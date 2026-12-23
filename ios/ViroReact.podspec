@@ -71,9 +71,11 @@ Pod::Spec.new do |s|
   # VROSharedSpaceBridge joins it: the Swift shared-space provider lives in
   # ViroReactUI and has to reach back into this pod, so its header must be
   # public too. Like VRORendererBridge.h it is deliberately pure Objective-C.
+  # VROSceneMeshBridge is public for the same reason, for the scene-mesh reader.
   s.visionos.public_header_files = [
     'ViroReact/VisionOS/VRORendererBridge.h',
     'ViroReact/VisionOS/VROSharedSpaceBridge.h',
+    'ViroReact/VisionOS/VROSceneMeshBridge.h',
   ]
 
   # iOS: exclude all VisionOS-only files (CompositorServices, Metal render loop, SwiftUI types).

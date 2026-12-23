@@ -103,7 +103,7 @@ public class VRTObjectDetectorView extends FrameLayout {
     private boolean      mProjectToWorld      = true;
 
     // --- State ---
-    private boolean      mModelLoaded   = false;
+    private volatile boolean mModelLoaded = false;
     private boolean      mReadyFired    = false;
     private boolean      mSessionStarted = false;
 
@@ -131,7 +131,7 @@ public class VRTObjectDetectorView extends FrameLayout {
 
     // Background thread for preprocessing + inference (the AR feed arrives on the render thread).
     private ExecutorService       mCameraExecutor;
-    private long                  mLastInferenceMs = 0;
+    private volatile long         mLastInferenceMs = 0;
 
     // Reused across frames to keep the hot path allocation-free. Only ever touched within a
     // single inference cycle: the mArBusy guard blocks a new frame from writing these while
@@ -261,7 +261,22 @@ public class VRTObjectDetectorView extends FrameLayout {
         com.viro.core.ViroViewARCore arView = findARView();
         if (arView != null) {
             mViroView = arView;
-            arView.setCameraImageListener(arView.getViroContext(), this::onARCameraImage);
+            arView.setCameraImageListener(arView.getViroContext(), new com.viro.core.CameraImageListener() {
+                @Override
+                public void onCameraImageUpdated(java.nio.ByteBuffer buffer, int width, int height,
+                                                 com.viro.core.CameraIntrinsics intrinsics,
+                                                 int cropLeft, int cropTop, int cropWidth, int cropHeight) {
+                    onARCameraImage(buffer, width, height, intrinsics, cropLeft, cropTop, cropWidth, cropHeight);
+                }
+
+                // Asked on the render thread before the frame is converted, so the renderer
+                // converts only the frames onARCameraImage() would keep.
+                @Override
+                public boolean isReadyForCameraImage() {
+                    return mModelLoaded && !mArBusy.get()
+                        && System.currentTimeMillis() - mLastInferenceMs >= minInferenceIntervalMs();
+                }
+            });
             mArListenerActive = true;
             Log.i(TAG, "AR mode active: listener attached to ViroViewARCore "
                 + arView.getWidth() + "x" + arView.getHeight()
@@ -367,14 +382,18 @@ public class VRTObjectDetectorView extends FrameLayout {
     }
 
     // Called on the render thread each AR frame with the RGBA8888 camera image.
+    private long minInferenceIntervalMs() {
+        int maxFps = mMaxFPS;
+        return 1000L / (maxFps > 0 ? maxFps : DEFAULT_MAX_FPS);
+    }
+
     private void onARCameraImage(java.nio.ByteBuffer buffer, int width, int height,
                                  com.viro.core.CameraIntrinsics intrinsics,
                                  int cropLeft, int cropTop, int cropWidth, int cropHeight) {
         if (!mModelLoaded || buffer == null) return;
 
         long now = System.currentTimeMillis();
-        long minIntervalMs = 1000L / (mMaxFPS > 0 ? mMaxFPS : DEFAULT_MAX_FPS);
-        if ((now - mLastInferenceMs) < minIntervalMs) return;
+        if ((now - mLastInferenceMs) < minInferenceIntervalMs()) return;
         mLastInferenceMs = now;
 
         // Skip if a previous inference is still in flight. The guard also guarantees the

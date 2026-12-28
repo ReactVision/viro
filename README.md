@@ -70,7 +70,7 @@ ViroReact ships with a complete spatial computing toolkit out of the box — no 
 - Image and object recognition triggers
 - Cloud Anchors for persistent, multi-user shared AR content _(Platform feature)_
 - Geospatial Anchors that pin content to real-world latitude, longitude, and altitude _(Platform feature)_
-- Co-location: two devices in the same room agreeing on where the scene is, with replicated state on top _(Platform feature)_
+- Co-location: devices in the same room (up to 16) agreeing on where the scene is, with replicated state on top _(Platform feature)_
 - VPS: scan a whole room to define its own persistent coordinate frame, then localise back into it later or from another device, with an optional world mesh for occlusion and physics _(Platform feature)_
 - Advanced VPS: continuous localisation against a place's map that improves with every scan, matched on the device or on ReactVision's servers _(Platform feature)_
 - World mesh and depth: a mesh of the real surroundings from LiDAR, ARCore depth or monocular depth, fused across frames, for occlusion and physics
@@ -96,11 +96,11 @@ ViroReact ships with a complete spatial computing toolkit out of the box — no 
 
 ## Platform Features
 
-Cloud Anchors, Geospatial Anchors, co-location, Advanced VPS and AI-powered 3D asset creation are powered by **ReactVision Platform** — managed cloud infrastructure built directly into ViroReact. Add your `rvApiKey` and `rvProjectId` and the platform handles hosting, resolution, the co-location relay and geospatial infrastructure for you. Co-location and Advanced VPS server mode need a paid plan.
+Cloud Anchors, Geospatial Anchors, co-location and Advanced VPS are powered by **ReactVision Platform** — managed cloud infrastructure built directly into ViroReact. Add your `rvApiKey` and `rvProjectId` and the platform handles hosting, resolution, the co-location relay and geospatial infrastructure for you. AI-powered 3D asset creation is part of the same platform, used from Studio or from your backend with a secret key. Co-location needs a paid plan, and so do new Advanced VPS locations, scans, recording uploads and server mode.
 
 You can get a Studio account, which includes Platform access, for free at <https://studio.reactvision.xyz>.
 
-Co-location and VPS can also run on a user token instead of `rvApiKey`, for an app with its own sign-in. Its backend mints a short-lived token for the signed-in user with a secret key (`POST /functions/v1/app-user-tokens`), and the app passes viro a function that fetches it. viro renews the token before it expires:
+Co-location and Advanced VPS can also run on a user token instead of `rvApiKey`, for an app with its own sign-in. Its backend mints a short-lived token for the signed-in user with a secret key (`POST /functions/v1/app-user-tokens`), and the app passes viro a function that fetches it. viro renews the token before it expires:
 
 ```tsx
 import { createUserTokenCredentials, useViroColocation } from "@reactvision/react-viro";
@@ -130,10 +130,10 @@ Two capabilities are shipped as separate, opt-in packages rather than in core �
 
 **Build scenes visually**
 
-- **Placement** — drag-and-drop 3D objects, images, video, text, and primitives into a scene with visual gizmos for position, rotation, and scale. No JSX required to lay out a scene.
+- **Placement** — drag-and-drop 3D objects, images, video and text into a scene with visual gizmos for position, rotation, and scale. No JSX required to lay out a scene.
 - **AI asset generation** — generate 3D models from a text prompt or reference image directly inside the editor, powered by ReactVision Platform.
-- **Animations** — author keyframe and property animations on a timeline, chain them into sequences, and trigger them from interactions or scene events.
-- **Physics** — assign dynamic, static, or kinematic bodies to objects, configure mass, friction, and restitution, and wire up collision callbacks — the same physics engine ViroReact ships with, exposed visually.
+- **Animations** — author keyframe and property animations step by step, chain them into sequences, and trigger them from interactions or scene events.
+- **Physics** — assign dynamic, static, or kinematic bodies to objects, configure mass, friction, and restitution, and wire up collision callbacks. In your app they run on ViroReact's physics engine; the editor preview uses Rapier, so motion can differ.
 
 **Embed Studio scenes in your app**
 

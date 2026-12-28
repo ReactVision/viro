@@ -16,7 +16,7 @@ Every mode shares two overlays, sized to read on a phone:
 | Param | Mode | What it does |
 | --- | --- | --- |
 | `?mode=3d\|ar\|studio\|input\|camera` | all | Initial mode. The URL follows the mode button, so a reload stays put. |
-| `?glb=<url>` | 3D, Studio | 3D: loads this GLB instead of the helmet. Studio (fixture only): adds it as an extra 3D-MODEL asset. Load start, load time and size in MB are logged. The URL must allow CORS. |
+| `?glb=<url>` | 3D, Studio | 3D: loads this GLB instead of the helmet and logs load start, load time and size in MB. Studio (fixture only): adds it as an extra 3D-MODEL asset; only failures are logged (`onAssetError`). The URL must allow CORS. |
 | `?glbScale=<n>` | 3D | Uniform scale for the `?glb` model (default 1.6). |
 | `?scene=<uuid>&key=<apiKey>` | Studio | Fetches the real scene instead of the fixture (see below). |
 | `?base=<url>` | Studio | Platform origin for `?scene`. Default `https://platform.reactvision.xyz`. |
@@ -24,8 +24,10 @@ Every mode shares two overlays, sized to read on a phone:
 
 ### Studio scene fetch
 
-This works the same way as native `VRTStudioModule.rvGetScene`:
-`GET {base}/functions/v1/scenes/{uuid}` with header `x-api-key: <key>`. The
+This uses the same endpoint and API key as native `VRTStudioModule.rvGetScene`:
+`GET {base}/functions/v1/scenes/{uuid}` with header `x-api-key: <key>`. It sends
+neither the `x-region` nor the `x-rv-capabilities` header that native adds, so a
+VPS-bound scene answers 426 `SCENE_REQUIRES_VPS_RUNTIME`. The
 response body is the `StudioSceneResponse` JSON. The same fetcher handles
 NAVIGATION to other scenes. API_REQUEST functions go to
 `POST {base}/functions/v1/scene-api-request` with `{function_id, variables}`,
@@ -54,7 +56,7 @@ so a CORS failure there is unexpected.
 | onRendererAbort | `?mode=studio&glb=<huge.glb>` | A WASM abort (usually out of memory) logs `onRendererAbort` and replaces the scene with an error message. |
 
 In Studio mode, `onMotionUnavailable` is passed to StudioSceneNavigator too.
-It only reaches the log once the navigator forwards it to the AR navigator.
+It reaches the log for a scene that opens in AR (a `?scene=` one, since the fixture opens in 3D).
 
 ## Running on a phone
 

@@ -1,11 +1,11 @@
 # visionOS component sweep (M6)
 
-`ViroVisionOSSweep.tsx` is the sweep scene for the M6 component verification, five pages matching
-the tiers in `plans/visionos-component-sweep.md`.
+`ViroVisionOSSweep.tsx` is the sweep scene for the M6 component verification, with five pages:
+primitives, content, motion, lighting and input.
 
 ## Assets it expects
 
-Not committed — point them at whatever the host app already ships:
+Committed under `assets/`:
 
 | Path | Used by | Note |
 |---|---|---|
@@ -16,26 +16,26 @@ Not committed — point them at whatever the host app already ships:
 
 ## Backgrounds
 
-The portal background API was implemented on 2026-08-23 (virocore `3803fab7`), so `ViroSkyBox` and
-`Viro360Image` now link and render. They are not in this scene yet — add them once the sweep has
-run once as-is, so a background failure cannot be confused with a component failure.
+The portal background API is implemented in virocore, so `ViroSkyBox` and `Viro360Image` link and
+render. They are not in this scene yet and can be added.
 
 `Viro360Video` still does not work, for the unrelated reason that `VROVideoTextureiOS` is not in
 the visionOS target.
 
 ## The feature toggles
 
-`Viro3DSceneNavigator` requires `hdrEnabled` / `pbrEnabled` / `bloomEnabled` / `shadowsEnabled` /
-`multisamplingEnabled`, so the panel exposes them as buttons rather than hardcoding them. They
-double as the cost-attribution control: when per-pass GPU counters are unavailable — which is the
-case in the Simulator — the frame timer's own advice is to toggle a feature and take the difference
-in GPU total. MSAA starts off, since the M6 ticket gates it behind a confirmed budget.
+The panel has HDR, PBR, bloom, shadows and MSAA buttons, but they have no effect on visionOS:
+`ViroXRSceneNavigator` does not forward these props there, and the renderer bridge reads its
+configuration from environment variables. For cost attribution when per-pass GPU counters are
+unavailable (as in the Simulator), relaunch with `VIRO_DISABLE_HDR`, `VIRO_DISABLE_BLOOM`,
+`VIRO_DISABLE_SHADOWS`, `VIRO_DISABLE_PBR` or `VIRO_MINIMAL_RENDER` set and take the difference in
+GPU total. MSAA is always off.
 
 ## Reading the results
 
 Record four things per component, not one: **renders / correct in stereo / correct at depth /
 frame cost**. Only the first is established in the Simulator, and it is the weakest of the four.
 
-Page 5 is expected to fail its interaction. That is the recorded state of input on visionOS, not a
-regression: the bridge's `VROInputControllerVisionOS` has no event source until hand tracking
-lands. If a tap ever registers there, that is worth a ticket of its own.
+Page 5 is expected to respond: a pinch on hardware should raise the tap counter, so a tap that does
+not register is a finding. The Simulator has no hand tracking, so the counter stays at 0 there and
+page 5 can only be judged on a device.

@@ -17,6 +17,7 @@
  *
  * Walk the room while it runs. It asks you to, and waits.
  */
+import { Platform } from "react-native";
 
 export type ViroWorldMeshSource =
   | "lidar"
@@ -109,9 +110,9 @@ export async function validateWorldMesh(
         : "")
   );
 
-  // On Android this is the one that used to read "lidar" on a phone with no LiDAR.
-  if (source === "depth") {
-    add("Android reports depth rather than lidar", true, 'source="depth"');
+  // No Android phone has a LiDAR source, so "lidar" there is a wrong label.
+  if (Platform.OS === "android") {
+    add("Android does not report lidar", source !== "lidar", `source="${source}"`);
   }
 
   // ── Walk the room ─────────────────────────────────────────────────────────
@@ -212,7 +213,7 @@ export async function validateWorldMesh(
     const afterReset = (await navigator.getWorldMeshStats()).vertexCount ?? 0;
     add(
       "and then starts building again",
-      afterReset < beforeRevisit * 0.5,
+      afterReset > 0 && afterReset < beforeRevisit * 0.5,
       `${beforeRevisit} -> ${afterReset}`
     );
   } else {

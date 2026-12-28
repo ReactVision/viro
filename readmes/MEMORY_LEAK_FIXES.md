@@ -32,7 +32,7 @@ The main issue was that `VRTARSceneNavigator` was not being properly deallocated
 
 | File | Change |
 |------|--------|
-| `VRTARSceneNavigator.java` | Added `dispose()` method to disable rotation listener and pause AR view |
+| `VRTARSceneNavigator.java` | Added `dispose()` to disable the rotation listener; the AR view is paused in `onDetachedFromWindow()` |
 | `ARSceneNavigatorModule.java` | Added `cleanup()` method callable from React to trigger disposal |
 
 ## React Native Changes (2 files)

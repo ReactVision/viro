@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Unreleased
+
+### Fixed
+
+- **Android: lists inside a cloud or geospatial anchor are arrays (`ARSceneNavigatorModule`).** `tags`, `assets` and any other nested list reached JS as a string of JSON, where iOS returned an array.
+
 ## v3.6.0 — 22 December 2026
 
 Built on virocore 3.6.0 and Spatial 1.5.1, which ship in this package. The web build still takes `@reactvision/viro-web-renderer` `^1.5.1`.

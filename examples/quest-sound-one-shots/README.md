@@ -3,7 +3,7 @@
 Checks `ViroSpatialSound.playOneShot` and `ViroSound.playOneShot` (workaround ID
 `viroreact-quest-spatial-one-shots`). They were written without a headset and without building the
 native library, so this is the check. It needs a Quest 3, a release build with `xRMode: ["QUEST"]`,
-and a renderer built from virocore#477.
+and `@reactvision/react-viro` 3.4.0 or later, whose bundled renderer includes virocore#477.
 
 ## Running it
 

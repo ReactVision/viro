@@ -30,10 +30,17 @@
 #import "VRTView.h"
 #import "VRTUtils.h"
 #import "VRTMaterialManager.h"
+#import "VRTFabricCrashFix.h"
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 
 @implementation VRTView
+
++ (void)initialize {
+    if (self == [VRTView class]) {
+        [VRTFabricCrashFix installInteropChildMountFix];
+    }
+}
 
 - (instancetype)initWithBridge:(RCTBridge *)bridge {
     self = [super init];

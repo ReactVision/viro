@@ -28,6 +28,7 @@ import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.ReadableMapKeySetIterator;
 import com.facebook.react.bridge.ReadableType;
+import com.facebook.react.bridge.UiThreadUtil;
 import com.facebook.react.bridge.WritableMap;
 import com.viromedia.bridge.utility.ViroEventEmitter;
 import com.viro.core.Node;
@@ -126,9 +127,11 @@ public class VRTSkyBox extends VRTNode {
         if (!mImageMap.isEmpty() && mSourceMap != null) {
             ReadableMapKeySetIterator iterator = mSourceMap.keySetIterator();
             while (iterator.hasNextKey()) {
-                String key = iterator.nextKey();
-                mImageMap.get(key).destroy();
-                mImageMap.remove(key);
+                // A face that failed or is still downloading has no image.
+                Image image = mImageMap.remove(iterator.nextKey());
+                if (image != null) {
+                    image.destroy();
+                }
             }
         }
 
@@ -206,8 +209,8 @@ public class VRTSkyBox extends VRTNode {
     }
 
     private class SkyboxImageDownloadListener implements ImageDownloadListener {
-        private boolean mIsValid = true;
-        private CountDownLatch mLatch;
+        private volatile boolean mIsValid = true;
+        private final CountDownLatch mLatch;
         private final String mCubeFaceName;
 
         public SkyboxImageDownloadListener(String cubeFaceName, CountDownLatch latch) {
@@ -217,7 +220,6 @@ public class VRTSkyBox extends VRTNode {
 
         public void invalidate() {
             mIsValid = false;
-            mLatch = null;
         }
 
         @Override
@@ -226,25 +228,29 @@ public class VRTSkyBox extends VRTNode {
         }
 
         @Override
-        public void completed(Bitmap result) {
+        public void completed(final Bitmap result) {
             if (!mIsValid) {
                 return;
             }
 
-            Image cubeFaceImage = mImageMap.get(mCubeFaceName);
-            if (cubeFaceImage != null) {
-                cubeFaceImage.destroy();
-            }
+            final Image cubeFaceImage = new Image(result, mFormat);
+            // Teardown destroys the faces on the main thread, so they are only used there.
+            UiThreadUtil.runOnUiThread(() -> {
+                if (!mIsValid) {
+                    cubeFaceImage.destroy();
+                    return;
+                }
 
-            cubeFaceImage = new Image(result, mFormat);
-            mImageMap.put(mCubeFaceName, cubeFaceImage);
-            mLatch.countDown();
+                Image previousImage = mImageMap.put(mCubeFaceName, cubeFaceImage);
+                if (previousImage != null) {
+                    previousImage.destroy();
+                }
+                mLatch.countDown();
 
-            if (mLatch.getCount() == 0) {
-                // All 6 skybox images finished downloading.
-                imageDownloadDidFinish(true);
+                if (mLatch.getCount() == 0) {
+                    // All 6 skybox images finished downloading.
+                    imageDownloadDidFinish(true);
 
-                if(result != null) {
                     final int width = result.getWidth();
                     final int height = result.getHeight();
 
@@ -252,14 +258,18 @@ public class VRTSkyBox extends VRTNode {
                         ViroLog.error(TAG, "Width and height for skybox textures must be square, current image dimensions are (" + width + "," + height + ")");
                     }
                 }
-            }
 
-            mDownloadListeners.remove(this);
+                mDownloadListeners.remove(this);
+            });
         }
 
         @Override
         public void failed(String error) {
-            imageDownloadDidFinish(false);
+            UiThreadUtil.runOnUiThread(() -> {
+                if (mIsValid) {
+                    imageDownloadDidFinish(false);
+                }
+            });
         }
     }
 }

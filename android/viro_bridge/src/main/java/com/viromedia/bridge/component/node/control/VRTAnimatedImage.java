@@ -200,7 +200,7 @@ public class VRTAnimatedImage extends VRTImage {
 
         @Override
         public boolean isValid() {
-            return mIsValid;
+            return mIsValid && !isTornDown();
         }
 
         @Override
@@ -235,7 +235,7 @@ public class VRTAnimatedImage extends VRTImage {
         private boolean mIsValid = true;
 
         public boolean isValid() {
-            return mIsValid;
+            return mIsValid && !isTornDown();
         }
 
         public void invalidate() {
@@ -247,7 +247,7 @@ public class VRTAnimatedImage extends VRTImage {
             mMainHandler.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (!mIsValid) {
+                    if (!isValid()) {
                         return;
                     }
 
@@ -272,7 +272,7 @@ public class VRTAnimatedImage extends VRTImage {
             mMainHandler.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (!mIsValid) {
+                    if (!isValid()) {
                         return;
                     }
                     onError(error);

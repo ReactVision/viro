@@ -28,6 +28,7 @@ import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.ReadableMapKeySetIterator;
 import com.facebook.react.bridge.ReadableType;
+import com.facebook.react.bridge.UiThreadUtil;
 import com.facebook.react.bridge.WritableMap;
 import com.viromedia.bridge.utility.ViroEventEmitter;
 import com.viro.core.Node;
@@ -42,9 +43,8 @@ import com.viromedia.bridge.utility.ImageDownloader;
 import com.viromedia.bridge.utility.ViroLog;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 
 public class VRTSkyBox extends VRTNode {
@@ -60,8 +60,7 @@ public class VRTSkyBox extends VRTNode {
     private Texture.Format mFormat = Texture.Format.RGBA8;
     private boolean mSkyboxNeedsUpdate = false;
     private boolean mUseTextureForSkybox = true;
-    // Faces complete on background threads.
-    private Set<SkyboxImageDownloadListener> mDownloadListeners = ConcurrentHashMap.newKeySet();
+    private HashSet<SkyboxImageDownloadListener> mDownloadListeners = new HashSet<>();
 
     public VRTSkyBox(ReactContext context) {
         super(context);
@@ -210,8 +209,8 @@ public class VRTSkyBox extends VRTNode {
     }
 
     private class SkyboxImageDownloadListener implements ImageDownloadListener {
-        private boolean mIsValid = true;
-        private CountDownLatch mLatch;
+        private volatile boolean mIsValid = true;
+        private final CountDownLatch mLatch;
         private final String mCubeFaceName;
 
         public SkyboxImageDownloadListener(String cubeFaceName, CountDownLatch latch) {
@@ -221,7 +220,6 @@ public class VRTSkyBox extends VRTNode {
 
         public void invalidate() {
             mIsValid = false;
-            mLatch = null;
         }
 
         @Override
@@ -230,29 +228,29 @@ public class VRTSkyBox extends VRTNode {
         }
 
         @Override
-        public void completed(Bitmap result) {
+        public void completed(final Bitmap result) {
             if (!mIsValid) {
                 return;
             }
 
-            Image cubeFaceImage = mImageMap.get(mCubeFaceName);
-            if (cubeFaceImage != null) {
-                cubeFaceImage.destroy();
-            }
+            final Image cubeFaceImage = new Image(result, mFormat);
+            // Teardown destroys the faces on the main thread, so they are only used there.
+            UiThreadUtil.runOnUiThread(() -> {
+                if (!mIsValid) {
+                    cubeFaceImage.destroy();
+                    return;
+                }
 
-            cubeFaceImage = new Image(result, mFormat);
-            mImageMap.put(mCubeFaceName, cubeFaceImage);
-            CountDownLatch latch = mLatch;
-            if (latch == null) {
-                return; // torn down while this face was being copied
-            }
-            latch.countDown();
+                Image previousImage = mImageMap.put(mCubeFaceName, cubeFaceImage);
+                if (previousImage != null) {
+                    previousImage.destroy();
+                }
+                mLatch.countDown();
 
-            if (latch.getCount() == 0) {
-                // All 6 skybox images finished downloading.
-                imageDownloadDidFinish(true);
+                if (mLatch.getCount() == 0) {
+                    // All 6 skybox images finished downloading.
+                    imageDownloadDidFinish(true);
 
-                if(result != null) {
                     final int width = result.getWidth();
                     final int height = result.getHeight();
 
@@ -260,14 +258,18 @@ public class VRTSkyBox extends VRTNode {
                         ViroLog.error(TAG, "Width and height for skybox textures must be square, current image dimensions are (" + width + "," + height + ")");
                     }
                 }
-            }
 
-            mDownloadListeners.remove(this);
+                mDownloadListeners.remove(this);
+            });
         }
 
         @Override
         public void failed(String error) {
-            imageDownloadDidFinish(false);
+            UiThreadUtil.runOnUiThread(() -> {
+                if (mIsValid) {
+                    imageDownloadDidFinish(false);
+                }
+            });
         }
     }
 }

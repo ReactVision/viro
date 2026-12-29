@@ -62,6 +62,7 @@ import {
   replaceScene,
   type WebSceneEntry,
 } from "../Web/webSceneStack";
+import { warnUnsupportedARProps } from "../Web/viroARUnsupportedProps";
 import { webRendererStartMessage } from "../Web/viroStartError";
 
 type SceneEntry = { scene: React.ComponentType<any>; passProps?: Record<string, unknown> };
@@ -481,6 +482,8 @@ export function ViroARSceneNavigator(props: Props) {
       );
     }
   }, [props.worldAlignment]);
+  // Every render: each warning prints once, and the check is a handful of comparisons.
+  useEffect(() => warnUnsupportedARProps(props));
 
   // What dragging casts its rays through once the session runs; the virtual
   // camera publishes its own.

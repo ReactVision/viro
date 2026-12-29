@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **GLB and glTF models with Draco compressed meshes load (`Viro3DObject`, `KHR_draco_mesh_compression`).** On Android, Quest, iOS and visionOS (`viro_renderer-release.aar`, `ViroKit`), and on the web with a `@reactvision/viro-web-renderer` that has the decoder. They used to fail to load. Draco's licence is in `THIRD-PARTY-LICENSES.md`, which now ships in the package.
+
 ### Fixed
 
 - **Web: a `ViroCamera`'s children turn with the view in AR (`ViroCamera.web`), and so do a `ViroARCamera`'s.** They stayed where the scene started, so content attached to the camera left the view on the first turn. As on native, the device's rotation is copied to the children while the camera is active.

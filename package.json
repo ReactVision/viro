@@ -99,7 +99,8 @@
     "ios/PrivacyInfo.xcprivacy",
     "ios/ViroReactUI.podspec",
     "bin",
-    "LICENSE"
+    "LICENSE",
+    "THIRD-PARTY-LICENSES.md"
   ],
   "devDependencies": {
     "@babel/core": "^7.25.2",

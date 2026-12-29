@@ -7,7 +7,8 @@ import * as React from "react";
 import { useEffect } from "react";
 import { useViroNode, type ViroWebNodeProps } from "./Web/useViroNode";
 import { useViroScene, ViroParentNodeContext } from "./Web/ViroWebContext";
-import { activateSceneCamera, setSceneCameraFieldOfView, setSceneCameraOrthographic } from "./Web/viroDrag";
+import { activateSceneCamera, arOrientation, setSceneCameraFieldOfView, setSceneCameraOrthographic } from "./Web/viroDrag";
+import { quatToEulerDegrees } from "./Web/viroMath";
 
 type Props = ViroWebNodeProps & {
   active?: boolean;
@@ -18,6 +19,37 @@ type Props = ViroWebNodeProps & {
   children?: React.ReactNode;
   [key: string]: any;
 };
+
+const NO_PROPS: ViroWebNodeProps = {};
+const DEG2RAD = Math.PI / 180;
+
+/**
+ * The node a camera's children sit under. In AR the renderer adds the device's
+ * rotation to the camera's view and not to its node, so while the camera draws
+ * this node copies it, as virocore's setRefNodeToCopyRotation does on native.
+ */
+function CameraChildren({ active, children }: { active: boolean; children?: React.ReactNode }) {
+  const node = useViroNode(NO_PROPS);
+  const scene = useViroScene();
+
+  useEffect(() => {
+    if (!active) return;
+    let frame = 0;
+    let last = "";
+    const step = () => {
+      frame = requestAnimationFrame(step);
+      const q = arOrientation(scene);
+      if (!q || q.join() === last) return;
+      last = q.join();
+      const [x, y, z] = quatToEulerDegrees(q);
+      scene.setNodeRotation(node, x * DEG2RAD, y * DEG2RAD, z * DEG2RAD);
+    };
+    step();
+    return () => cancelAnimationFrame(frame);
+  }, [scene, node, active]);
+
+  return <ViroParentNodeContext.Provider value={node}>{children}</ViroParentNodeContext.Provider>;
+}
 
 export function ViroCamera(props: Props) {
   const node = useViroNode(props);
@@ -55,7 +87,7 @@ export function ViroCamera(props: Props) {
 
   return (
     <ViroParentNodeContext.Provider value={node}>
-      {props.children}
+      <CameraChildren active={active}>{props.children}</CameraChildren>
     </ViroParentNodeContext.Provider>
   );
 }

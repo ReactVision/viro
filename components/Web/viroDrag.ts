@@ -35,6 +35,12 @@ export function setCameraView(scene: ViroSceneApi, view: CameraView | null): voi
   else views.delete(scene);
 }
 
+/** The device's own rotation in AR, without a camera node's; null outside AR. */
+export function arOrientation(scene: ViroSceneApi): Quat | null {
+  const view = views.get(scene);
+  return view?.ar ? view.orientation : null;
+}
+
 function drawnTransform(scene: ViroSceneApi, node: ViroHandle) {
   const t = typeof scene.getNodeWorldTransform === "function" ? scene.getNodeWorldTransform(node) : null;
   // All zero until the node has been drawn once.

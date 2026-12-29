@@ -5,6 +5,7 @@
 ### Fixed
 
 - **Android: lists inside a cloud or geospatial anchor are arrays (`ARSceneNavigatorModule`).** `tags`, `assets` and any other nested list reached JS as a string of JSON, where iOS returned an array.
+- **iOS: a component mounted before a sibling that is already there is drawn under `Viro3DSceneNavigator` and `ViroVRSceneNavigator` too (`VRTFabricCrashFix`, `libViroReact.a`).** The 3.5.0 fix was installed only when an AR navigator was created, so in an app that had not opened an AR scene yet the component was still never added to its parent and drew nothing. It is now installed with the first Viro view, on visionOS as well.
 
 ## v3.6.0 — 22 December 2026
 

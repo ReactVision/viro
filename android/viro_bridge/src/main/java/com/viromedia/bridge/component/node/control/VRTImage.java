@@ -354,7 +354,7 @@ public class VRTImage extends VRTControl {
 
         @Override
         public boolean isValid() {
-            return mIsValid;
+            return mIsValid && !isTornDown();
         }
 
         @Override
@@ -415,7 +415,7 @@ public class VRTImage extends VRTControl {
 
         @Override
         public boolean isValid() {
-            return mIsValid;
+            return mIsValid && !isTornDown();
         }
 
         @Override

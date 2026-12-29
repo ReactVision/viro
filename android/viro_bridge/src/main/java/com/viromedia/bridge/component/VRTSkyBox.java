@@ -42,8 +42,9 @@ import com.viromedia.bridge.utility.ImageDownloader;
 import com.viromedia.bridge.utility.ViroLog;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 
 public class VRTSkyBox extends VRTNode {
@@ -59,7 +60,8 @@ public class VRTSkyBox extends VRTNode {
     private Texture.Format mFormat = Texture.Format.RGBA8;
     private boolean mSkyboxNeedsUpdate = false;
     private boolean mUseTextureForSkybox = true;
-    private HashSet<SkyboxImageDownloadListener> mDownloadListeners = new HashSet<>();
+    // Faces complete on background threads.
+    private Set<SkyboxImageDownloadListener> mDownloadListeners = ConcurrentHashMap.newKeySet();
 
     public VRTSkyBox(ReactContext context) {
         super(context);
@@ -126,9 +128,11 @@ public class VRTSkyBox extends VRTNode {
         if (!mImageMap.isEmpty() && mSourceMap != null) {
             ReadableMapKeySetIterator iterator = mSourceMap.keySetIterator();
             while (iterator.hasNextKey()) {
-                String key = iterator.nextKey();
-                mImageMap.get(key).destroy();
-                mImageMap.remove(key);
+                // A face that failed or is still downloading has no image.
+                Image image = mImageMap.remove(iterator.nextKey());
+                if (image != null) {
+                    image.destroy();
+                }
             }
         }
 
@@ -238,9 +242,13 @@ public class VRTSkyBox extends VRTNode {
 
             cubeFaceImage = new Image(result, mFormat);
             mImageMap.put(mCubeFaceName, cubeFaceImage);
-            mLatch.countDown();
+            CountDownLatch latch = mLatch;
+            if (latch == null) {
+                return; // torn down while this face was being copied
+            }
+            latch.countDown();
 
-            if (mLatch.getCount() == 0) {
+            if (latch.getCount() == 0) {
                 // All 6 skybox images finished downloading.
                 imageDownloadDidFinish(true);
 

@@ -456,7 +456,9 @@ public abstract class VRTManagedAnimation {
             mState = AnimationState.TERMINATED;
             return;
         }
-        if (mNode.isTornDown()) {
+        // A clip can also finish after its node was garbage collected without a teardown.
+        if (mNode.isTornDown() || mNode.getNodeJni() == null
+                || mNode.getNodeJni().getNativeRef() == 0) {
             ViroLog.info(TAG, "Aborted starting new animation, node is torn down");
             mState = AnimationState.TERMINATED;
             return;

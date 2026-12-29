@@ -45,6 +45,7 @@ class VROARFrame;
 class VROPhysicsWorld;
 class VROPhysicsShape;
 class VROPencil;
+struct VROPolylineSegments;
 class VROScene;
 class VROGeometry;
 class btRigidBody;
@@ -84,7 +85,7 @@ struct VROWorldMeshConfig {
     // Visualization
     bool debugDrawEnabled = false;         // Enable wireframe visualization of mesh
     bool debugDrawDepthTest = true;        // Depth-test wireframe against scene (occluded by real surfaces)
-    int debugDrawMaxEdges = 6000;          // Edge budget for the wireframe. Counted in unique edges,
+    int debugDrawMaxEdges = 30000;         // Edge budget for the wireframe. Counted in unique edges,
                                            // which is what costs: a shared edge is one line, not two.
                                            // Replaces debugDrawMaxTriangles, whose 1000 was sized for
                                            // one depth-image grid and starved an accumulated LiDAR mesh.
@@ -314,7 +315,19 @@ public:
      *
      * @return Empty vector if there is no current mesh.
      */
-    std::vector<uint8_t> serializeCurrentMesh(const VROMatrix4f& locationTransform) const;
+    std::vector<uint8_t> serializeCurrentMesh(const VROMatrix4f& locationTransform) const {
+        return serializeMesh(getCurrentMesh(), locationTransform, _config.voxelSize);
+    }
+
+    /**
+     * serializeCurrentMesh() for a mesh taken earlier, on any thread. A background task holds the
+     * mesh and not this object, whose destructor has to run where the physics world is stepped.
+     *
+     * A mesh made from depth is simplified to within half of voxelSize. The fusion makes about
+     * 2,000 triangles per square metre at 4 cm, on a bare wall as on a chair.
+     */
+    static std::vector<uint8_t> serializeMesh(std::shared_ptr<VROARDepthMesh> mesh,
+                                              const VROMatrix4f& locationTransform, float voxelSize);
 
     /**
      * WS-C: reconstruct a VROARDepthMesh from bytes produced by
@@ -392,7 +405,7 @@ private:
     std::shared_ptr<VROPhysicsShape> _physicsShape;
 
     // Current mesh data. Replaced on the render thread only, but read from others too: Android
-    // snapshots it on the UI thread (rvSnapshotWorldMeshToFile → serializeCurrentMesh). Writes and
+    // takes it on the UI thread to save it (rvSnapshotWorldMeshToFile). Writes and
     // off-thread reads hold _currentMeshMutex, and readers work on their own shared_ptr copy, so a
     // replacement mid-serialisation cannot free the vectors being read.
     std::shared_ptr<VROARDepthMesh> _currentMesh;
@@ -400,14 +413,22 @@ private:
     void setCurrentMesh(std::shared_ptr<VROARDepthMesh> mesh);
 
     /*
-     Bumped whenever the physics body is torn down (a new mesh, a reset, a disable). The BVH for a
-     mesh is built on a background thread and its body installed later on the render thread; that
+     Bumped whenever the physics body is torn down (a reset, a disable, a replacement). The BVH for
+     a mesh is built on a background thread and its body installed later on the render thread; that
      continuation compares the generation it was started under and drops itself if anything
-     happened since. Without it a reset could be undone by a build already in flight, and two
-     overlapping builds could finish out of order and leave the newer body out of the world.
+     happened since. Without it a reset could be undone by a build already in flight.
+
+     One build at a time, or a mesh that updates faster than a build finishes would never get a
+     body. _physicsSource is the mesh the last one was started from, compared by pointer.
      Render thread only.
      */
     uint64_t _physicsGeneration = 0;
+    bool _physicsBuildInFlight = false;
+    std::shared_ptr<VROARDepthMesh> _physicsSource;
+    double _lastPhysicsBuildMs = 0.0;
+
+    /* Starts building the body for the current mesh, if it has none and one is worth building. */
+    void updatePhysicsBody();
 
     // Last source announced to the log, so the line appears on a change rather than every update.
     VROWorldMeshSource _lastReportedSource = VROWorldMeshSource::Unknown;
@@ -431,12 +452,14 @@ private:
     std::atomic<uint64_t> _fusionGeneration{0};
 
     /*
-     Cached wireframe for debugDraw(). Rebuilding it means clustering the mesh and de-duplicating
-     its edges, which is far too much to redo on every render frame; the mesh only changes at
-     updateIntervalMs. _debugEdgeSource is the mesh _debugEdges was built from, compared by pointer.
+     The wireframe debugDraw() draws, and the mesh it was built from, compared by pointer. Building
+     one takes several frames' time on a room, so it happens on a background thread, one at a time,
+     and the previous wireframe is drawn until it lands. Render thread only.
      */
-    std::shared_ptr<VROARDepthMesh> _debugEdgeSource;
-    std::vector<std::pair<VROVector3f, VROVector3f>> _debugEdges;
+    std::shared_ptr<VROARDepthMesh> _wireframeSource;
+    std::shared_ptr<const VROPolylineSegments> _wireframe;
+    bool _wireframeInFlight = false;
+    float _wireframeClusterSize = 0.0f;   // cell size it was simplified with; see buildWireframe()
 
     // Configuration and state
     VROWorldMeshConfig _config;
@@ -465,18 +488,22 @@ private:
     /* Whether this source is one the volume should fuse. */
     bool shouldFuse(VROWorldMeshSource source) const;
 
-    /*
-     Hands the frame's samples to the fused volume on a background thread and, when the volume has
-     changed, re-meshes it and applies the result on the render thread. Returns true when the frame
-     was taken over by fusion, so the caller does not also apply the single-frame mesh.
-     */
-    bool fuseFrame(std::shared_ptr<VROARDepthMesh> frameMesh,
-                   const std::unique_ptr<VROARFrame> &frame);
+    /* Records where the latest depth came from, for getStats() and staleness. */
+    void noteSource(VROWorldMeshSource source);
+
+    /* Fuses the frame's whole depth image, where the platform gives one with intrinsics. False when
+       it does not, and the caller falls back to the sampled depth mesh. */
+    bool fuseDepthMap(const std::unique_ptr<VROARFrame> &frame);
 
     /*
-     Rebuilds _debugEdges from _currentMesh: simplify with vertex clustering, then collect each
-     edge once. Called from debugDraw() when the mesh has changed.
+     Runs `integrate` on the fused volume on a background thread and, when the volume has changed,
+     re-meshes it and applies the result on the render thread. Returns true when the frame was taken
+     over by fusion, so the caller does not also apply the single-frame mesh.
      */
+    bool fuseFrame(const std::unique_ptr<VROARFrame> &frame, const std::string &sourceTag,
+                   std::function<void(VROTSDFVolume &)> integrate);
+
+    /* Starts building the wireframe of _currentMesh. */
     void rebuildDebugWireframe();
 
     /**

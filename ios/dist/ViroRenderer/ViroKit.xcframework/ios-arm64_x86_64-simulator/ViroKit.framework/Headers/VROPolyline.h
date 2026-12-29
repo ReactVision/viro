@@ -44,6 +44,19 @@ enum class VROPolylineJoinStyle {
     Bevel,
 };
 
+/*
+ Separate line segments between the given points, each a pair of indices into them, encoded for
+ the polyline shader modifiers. Every point in use gets one round joint, however many segments
+ meet there. This is plain data, so it can be built on any thread.
+ */
+struct VROPolylineSegments {
+    VROPolylineSegments(const std::vector<VROVector3f> &points,
+                        const std::vector<std::pair<int, int>> &segments);
+
+    std::vector<std::shared_ptr<VROGeometrySource>> sources;
+    std::vector<std::shared_ptr<VROGeometryElement>> elements;
+};
+
 class VROPolyline : public VROGeometry {
     
 public:
@@ -51,6 +64,8 @@ public:
                                                        VROPolylineJoinStyle joinStyle = VROPolylineJoinStyle::Round);
     static std::shared_ptr<VROPolyline> createPolyline(std::vector<VROVector3f> &path, float thickness,
                                                        VROPolylineJoinStyle joinStyle = VROPolylineJoinStyle::Round);
+    
+    static std::shared_ptr<VROPolyline> createPolyline(const VROPolylineSegments &segments, float thickness);
     
     VROPolyline();
     virtual ~VROPolyline() {}

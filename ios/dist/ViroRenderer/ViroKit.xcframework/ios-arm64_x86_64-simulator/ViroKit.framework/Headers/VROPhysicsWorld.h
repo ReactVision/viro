@@ -67,6 +67,9 @@ public:
      */
     void addPhysicsBody(std::shared_ptr<VROPhysicsBody> body);
     void removePhysicsBody(std::shared_ptr<VROPhysicsBody> body);
+    bool hasPhysicsBodies() const {
+        return !_activePhysicsBodies.empty();
+    }
 
     /*
      When called, performs a timeStep of simulation / calculations for this physics world.

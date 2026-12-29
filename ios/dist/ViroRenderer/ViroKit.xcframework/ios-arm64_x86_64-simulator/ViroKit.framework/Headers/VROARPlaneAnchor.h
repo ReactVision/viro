@@ -31,6 +31,7 @@
 #include "VROVector3f.h"
 #include "VROVector2f.h"
 #include <chrono>
+#include <mutex>
 
 /*
  ENABLED: Change detection and update throttling to reduce noise and artifacts.
@@ -111,12 +112,27 @@ public:
         _extent = extent;
     }
 
+    /*
+     The plane's own longer and shorter side, where the extent is a box around it that can be
+     larger. Zero where it is not known.
+     */
+    void setSides(float longer, float shorter) {
+        _longerSide = longer;
+        _shorterSide = shorter;
+    }
+    bool hasSides(float longer, float shorter) const {
+        return _longerSide <= 0 || (_longerSide >= longer && _shorterSide >= shorter);
+    }
+
+    // The rendering thread sets these while the application thread reads them for its events.
     void setBoundaryVertices(std::vector<VROVector3f> points) {
-        _boundaryVertices = points;
+        std::lock_guard<std::mutex> lock(_boundaryVerticesMutex);
+        _boundaryVertices = std::move(points);
     }
 
     std::vector<VROVector3f> getBoundaryVertices() {
-        return  _boundaryVertices;
+        std::lock_guard<std::mutex> lock(_boundaryVerticesMutex);
+        return _boundaryVertices;
     }
 
     /*
@@ -271,6 +287,10 @@ private:
      A vector of points representing the vertex boundaries of this plane, if any.
      */
     std::vector<VROVector3f> _boundaryVertices;
+    std::mutex _boundaryVerticesMutex;
+
+    float _longerSide = 0;
+    float _shorterSide = 0;
 
     /*
      Full mesh geometry (iOS 11.3+ only).

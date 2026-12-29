@@ -29,6 +29,7 @@
 
 #include "VROARPlaneAnchor.h"
 #include "VROARDeclarativeNode.h"
+#include <algorithm>
 
 /*
  This class is a nice container that associates the virtual (VRONode), the real (VROARAnchor) and
@@ -71,6 +72,11 @@ public:
 
         if (planeAnchor->getExtent().x < effectiveMinWidth ||
             planeAnchor->getExtent().z < effectiveMinHeight) {
+            return false;
+        }
+        // The box around a narrow plane that lies across the anchor's axes is wide both ways.
+        if (!planeAnchor->hasSides(std::max(effectiveMinWidth, effectiveMinHeight),
+                                   std::min(effectiveMinWidth, effectiveMinHeight))) {
             return false;
         }
 

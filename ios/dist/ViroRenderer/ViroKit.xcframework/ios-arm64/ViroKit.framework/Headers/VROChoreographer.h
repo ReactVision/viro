@@ -227,6 +227,12 @@ private:
     void createRenderTargets();
     
     /*
+     Copy the depth of the scene just rendered to _hdrTarget into _sceneDepthTarget, for the next
+     frame, once anything drawn has sampled it.
+     */
+    void captureSceneDepth(VRORenderContext *context);
+
+    /*
      Render the 3D scene (and an optional outgoing scene), and perform post-processing.
      */
     void renderScene(std::shared_ptr<VROScene> scene,
@@ -282,6 +288,7 @@ private:
      VRORenderContext at the start of each frame so shaders can sample it.
      */
     std::shared_ptr<VROTexture> _lastSceneDepthTexture;
+    bool _sceneDepthNeeded = false;
     
     /*
      Tone mapping render pass to render the floating point scene in RGB.

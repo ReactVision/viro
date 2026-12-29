@@ -241,6 +241,7 @@ private:
     static bool processSkinnerInverseBindData(const tinygltf::Model &gModel,
                                               const tinygltf::Skin &skin,
                                               std::vector<VROMatrix4f> &invBindTransformsOut);
+    static std::map<int, std::shared_ptr<VROImage>> decodeImages(const tinygltf::Model &gModel);
     static void clearCachedData();
     static void injectBindPoseAnimations();
 
@@ -250,6 +251,12 @@ private:
      */
     static std::map<std::string, std::shared_ptr<VROVertexBuffer>> _dataCache;
     static std::map<std::string, std::shared_ptr<VROTexture>> _textureCache;
+
+    /*
+     The model's pictures by image index, decoded by decodeImages(). A picture that would not
+     decode is null.
+     */
+    static std::map<int, std::shared_ptr<VROImage>> _imageCache;
 
     /*
      Cached maps of skinner indexes to skeletal data, including both joints and affected node

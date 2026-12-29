@@ -8,6 +8,7 @@
 #ifndef VROTSDFVolume_h
 #define VROTSDFVolume_h
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <map>
@@ -17,6 +18,8 @@
 #include <vector>
 
 #include "VROVector3f.h"
+
+struct VROARDepthMap;
 
 /*
  A sparse truncated signed distance field, for fusing depth frames into a surface that persists
@@ -56,6 +59,16 @@ public:
     void integrate(const std::vector<VROVector3f> &points,
                    const std::vector<float> &confidences,
                    const VROVector3f &cameraPosition);
+
+    /*
+     Fuses one whole depth image, and clears what it sees through: a voxel in front of the measured
+     surface is moved towards empty, so a person who walked past, or a depth estimate that later
+     frames contradict, does not stay in the room.
+
+     Every voxel near the surface looks up its own pixel, so the cost follows the surface seen, not
+     the size of the image. The map needs intrinsics; without them nothing is fused.
+     */
+    void integrate(const VROARDepthMap &map, float maxDepth);
 
     /*
      Extracts the zero crossing as a triangle mesh in world space.
@@ -100,20 +113,7 @@ private:
         float weight = 0.0f;
     };
 
-    struct Block {
-        Voxel voxels[kBlockSize * kBlockSize * kBlockSize];
-        uint64_t lastTouched = 0;
-    };
-
-    /* Block coordinates packed into a key. 21 bits per axis is ±1 million blocks, far past any
-       room, and keeps the hash a single integer. */
-    static uint64_t blockKey(int bx, int by, int bz);
-
-    Voxel *voxelAt(int gx, int gy, int gz, bool create);
-    const Voxel *voxelAt(int gx, int gy, int gz) const;
-
-    /* Drops the least recently touched blocks until the count is within budget. */
-    void evictIfNeeded();
+    static constexpr int kBlockCells = kBlockSize * kBlockSize * kBlockSize;
 
     /*
      One surface vertex, cached per cell.
@@ -126,17 +126,54 @@ private:
     struct CellVertex {
         VROVector3f position;
         float confidence = 0.0f;
+        int16_t cell = 0;                                   // voxelIndex() of the cell's minimum corner
+        bool cornerInside = false;                          // of that corner
+        bool crossesAxis[3] = { false, false, false };      // on the edges leaving that corner
     };
 
-    /* Recomputes the cells that the given block can reach, into _cells. */
+    /*
+     The vertices of the cells whose minimum corner is in one block. Kept with the block rather than
+     in one map of cells: joining them into triangles looks up millions of neighbours, nearly all of
+     them in the same block.
+     */
+    struct Surface {
+        std::vector<CellVertex> vertices;
+        int16_t slots[kBlockCells];                         // a cell's place in vertices, or -1
+        int firstVertex = 0;                                // set by each extraction
+
+        Surface() { std::fill(slots, slots + kBlockCells, (int16_t) -1); }
+        void set(const CellVertex &vertex);
+        void remove(int cell);
+    };
+
+    struct Block {
+        Voxel voxels[kBlockCells];
+        uint64_t lastTouched = 0;
+        std::unique_ptr<Surface> surface;                   // null until a cell has a vertex
+    };
+
+    /* Block coordinates packed into a key. 21 bits per axis is ±1 million blocks, far past any
+       room, and keeps the hash a single integer. */
+    static uint64_t blockKey(int bx, int by, int bz);
+    static void unpackKey(uint64_t key, int *bx, int *by, int *bz);
+
+    static int voxelIndex(int lx, int ly, int lz) { return (lz * kBlockSize + ly) * kBlockSize + lx; }
+
+    /* The block to write into, created if need be and marked as changed this frame. */
+    Block *touchBlock(uint64_t key);
+
+    /* The camera of a depth image, with what a block needs to be projected into it. */
+    struct DepthView;
+
+    /* Fuses the image into one block. Returns whether any voxel changed. */
+    bool integrateBlock(const DepthView &view, int bx, int by, int bz, Block *block);
+
+    /* Drops the least recently touched blocks until the count is within budget. */
+    void evictIfNeeded();
+
+    /* Recomputes the cells that the given block can reach. */
     void remeshBlock(int bx, int by, int bz);
 
-    /* Packs a cell's coordinates the way blockKey packs a block's. An ordered map keyed by a
-       tuple spent more time in comparisons and node allocation than the meshing itself. */
-    static uint64_t cellKey(int gx, int gy, int gz) { return blockKey(gx, gy, gz); }
-    static void unpackCell(uint64_t key, int *gx, int *gy, int *gz);
-
-    std::unordered_map<uint64_t, CellVertex> _cells;
     std::unordered_set<uint64_t> _dirtyBlocks;
     mutable size_t _lastRemeshedCells = 0;
 

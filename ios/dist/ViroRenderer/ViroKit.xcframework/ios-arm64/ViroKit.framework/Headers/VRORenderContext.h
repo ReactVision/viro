@@ -223,9 +223,15 @@ public:
 
     void setSceneDepthTexture(std::shared_ptr<VROTexture> texture) {
         _sceneDepthTexture = texture;
+        _sceneDepthRequested = false;
     }
     std::shared_ptr<VROTexture> getSceneDepthTexture() const {
+        _sceneDepthRequested = true;
         return _sceneDepthTexture;
+    }
+    /* Whether anything drawn since setSceneDepthTexture() asked for it. */
+    bool isSceneDepthRequested() const {
+        return _sceneDepthRequested;
     }
 
     void setCameraBackgroundTexture(std::shared_ptr<VROTexture> texture) {
@@ -416,6 +422,7 @@ private:
      Sampled as raw depth values (no PCF compare mode).
      */
     std::shared_ptr<VROTexture> _sceneDepthTexture;
+    mutable bool _sceneDepthRequested = false;
 
     /*
      Live AR camera background texture. On Android this is GL_TEXTURE_EXTERNAL_OES;

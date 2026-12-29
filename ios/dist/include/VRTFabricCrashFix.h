@@ -18,4 +18,8 @@ BOOL VRTIsAppleOwnedClass(Class cls);
 
 + (void)installFabricCrashFix;
 
+/// Separate from installFabricCrashFix, which swizzles UIView for the whole host app and is
+/// installed only by the AR navigator. Every Viro view needs this one, whatever its navigator.
++ (void)installInteropChildMountFix;
+
 @end

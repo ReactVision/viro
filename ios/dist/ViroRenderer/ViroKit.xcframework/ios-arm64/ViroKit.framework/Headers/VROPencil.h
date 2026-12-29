@@ -26,16 +26,19 @@
 #ifndef VROPencil_h
 #define VROPencil_h
 
+#include <map>
 #include <memory>
 #include <vector>
 #include "VROSortKey.h"
+#include "VROVector3f.h"
 
 class VRONode;
 class VRORenderContext;
 class VRODriver;
-class VROVector3f;
 class VROVector4f;
 class VROMaterial;
+class VROPolyline;
+struct VROPolylineSegments;
 
 /*
  Stored in VRORenderContext, VROPencil is used to draw a list of VROPolylines
@@ -53,6 +56,13 @@ public:
      Adds a line to be drawn starting and ending at the provided world coordinates.
      */
     void draw(VROVector3f from, VROVector3f to);
+
+    /*
+     Adds a set of lines that does not change. Like a single line it has to be added every
+     frame, but it stays on the GPU for as long as it is, which is what makes thousands of
+     lines affordable.
+     */
+    void draw(std::shared_ptr<const VROPolylineSegments> lines);
 
     /*
      Renders the geometry of all lines added with VROPencil.draw(), called in VRORenderer.renderEye(),
@@ -81,7 +91,11 @@ public:
     }
 
 private:
-    std::vector<std::vector<VROVector3f>> _paths;
+    std::vector<VROVector3f> _points;
+    std::vector<std::pair<int, int>> _segments;
+    std::vector<std::shared_ptr<const VROPolylineSegments>> _lineSets;
+    std::map<std::shared_ptr<const VROPolylineSegments>, std::shared_ptr<VROPolyline>> _lineSetPolylines;
+    std::shared_ptr<VROMaterial> _material;
     float _brushThickness;
     bool _depthTestEnabled = false;
 };

@@ -86,6 +86,7 @@
     "examples",
     "!examples/scenes",
     "app.plugin.js",
+    "metro.js",
     "android/react_viro",
     "android/viro_renderer",
     "android/gvr_common",

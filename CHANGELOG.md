@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Experimental: the Eskiu engine as the renderer (`renderer: "eskiu"` in the config plugin).** On iOS, Android, Quest and visionOS the scenes are drawn by the `@eskiu/react-native-viro` package, which the app installs, instead of virocore; the app's code does not change. `metro.config.js` has to use `withViroRenderer` from `@reactvision/react-viro/metro`, which points the imports at the same engine, and prebuild stops with what is missing. It is chosen when the app is built, has no Cardboard, and the default is still virocore. The web is the same with either.
 - **GLB and glTF models with Draco compressed meshes load (`Viro3DObject`, `KHR_draco_mesh_compression`).** On Android, Quest, iOS and visionOS (`viro_renderer-release.aar`, `ViroKit`), and on the web with a `@reactvision/viro-web-renderer` that has the decoder. They used to fail to load. Draco's licence is in `THIRD-PARTY-LICENSES.md`, which now ships in the package.
 
 ### Fixed

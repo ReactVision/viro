@@ -50,6 +50,12 @@ BOOL VRTIsAppleOwnedClass(Class cls) {
         // Re-enabled because it's needed to prevent Fabric crashes
         [self swizzleRemoveFromSuperview];
         [self swizzleContainsView];
+    });
+}
+
++ (void)installInteropChildMountFix {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
         [self swizzleInteropChildMount];
     });
 }

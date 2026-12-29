@@ -24,6 +24,8 @@ package com.viromedia.bridge.component;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.ReactContext;
@@ -156,10 +158,17 @@ public class VRTComponent extends ReactViewGroup {
      * to mark its detached status.
      */
     public void onTreeUpdate() {
-        mDetached = (getChildCount() == 0 && getParent() == null);
+        mDetached = (getChildCount() == 0 && !isInParent());
         if (mDetached && mDropped && !mTornDown) {
             onTearDown();
         }
+    }
+
+    // getParent() alone is not enough: a view removed while its screen animates out
+    // (ViewGroup.startViewTransition) keeps its parent, and would never be torn down.
+    private boolean isInParent() {
+        ViewParent parent = getParent();
+        return parent instanceof ViewGroup && ((ViewGroup) parent).indexOfChild(this) >= 0;
     }
 
     /**

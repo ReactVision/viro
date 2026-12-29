@@ -1514,53 +1514,47 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         arScene.rvJoinSharedFrame(groupId, callback);
     }
 
-    /**
-     * WS-C: serialize the current world mesh to a cache file, returning its
-     * path (or null on failure/no mesh) — ready to pass straight into
-     * rvUploadAsset(). locationTransformCsv is the value
-     * {@link ARScene.RvFinishScanCallback} returned.
-     */
-    public String rvSnapshotWorldMeshToFile(String locationTransformCsv) {
-        return rvSnapshotWorldMeshToFile(locationTransformCsv, null);
+    /** Receives the saved world mesh's path, or null and the reason. Called once, on any thread. */
+    public interface WorldMeshFileCallback {
+        void onResult(String filePath, String error);
     }
 
     /**
-     * Same, but says which precondition failed.
+     * WS-C: serialize the current world mesh to a cache file, ready to pass straight into
+     * rvUploadAsset(). locationTransformCsv is the value {@link ARScene.RvFinishScanCallback}
+     * returned. The mesh is the one at the time of the call; simplifying and writing it happen on
+     * a background thread, since a whole room can take half a second or more.
      *
-     * Every path used to answer `null`, which the module turned into "No world mesh available to
-     * snapshot" whichever it was — and "there is no AR scene" and "the mesh has no geometry yet"
-     * ask the caller for opposite things.
-     *
-     * @param outError a one-element array the reason is written into, or null if not wanted
+     * The error says which precondition failed: "there is no AR scene" and "the mesh has no
+     * geometry yet" ask the caller for opposite things.
      */
-    public String rvSnapshotWorldMeshToFile(String locationTransformCsv, String[] outError) {
+    public void rvSnapshotWorldMeshToFile(String locationTransformCsv, WorldMeshFileCallback callback) {
         ARScene arScene = getCurrentARScene();
         if (arScene == null) {
-            if (outError != null) outError[0] = "No AR scene is mounted";
-            return null;
+            callback.onResult(null, "No AR scene is mounted");
+            return;
         }
 
-        byte[] bytes = arScene.rvSnapshotWorldMesh(locationTransformCsv);
-        if (bytes == null || bytes.length == 0) {
-            if (outError != null) {
-                outError[0] = "The world mesh is still empty - this device needs depth support, "
-                        + "and the mesh takes a few seconds of looking around to accumulate";
+        final java.io.File cacheDir = getContext().getCacheDir();
+        arScene.rvSnapshotWorldMeshAsync(locationTransformCsv, bytes -> {
+            if (bytes == null || bytes.length == 0) {
+                callback.onResult(null, "The world mesh is still empty - this device needs depth support, "
+                        + "and the mesh takes a few seconds of looking around to accumulate");
+                return;
             }
-            return null;
-        }
 
-        try {
-            java.io.File outFile = new java.io.File(getContext().getCacheDir(),
+            java.io.File outFile = new java.io.File(cacheDir,
                     "rvmesh_" + java.util.UUID.randomUUID().toString() + ".bin");
             try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
                 fos.write(bytes);
+            } catch (java.io.IOException e) {
+                Log.w(TAG, "rvSnapshotWorldMeshToFile: failed to write cache file", e);
+                outFile.delete();
+                callback.onResult(null, "Could not write the mesh to the cache directory");
+                return;
             }
-            return outFile.getAbsolutePath();
-        } catch (java.io.IOException e) {
-            Log.w(TAG, "rvSnapshotWorldMeshToFile: failed to write cache file", e);
-            if (outError != null) outError[0] = "Could not write the mesh to the cache directory";
-            return null;
-        }
+            callback.onResult(outFile.getAbsolutePath(), null);
+        });
     }
 
     /**

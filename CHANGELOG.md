@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **GLB and glTF models with Draco compressed meshes load (`Viro3DObject`, `KHR_draco_mesh_compression`).** On Android, Quest, iOS and visionOS (`viro_renderer-release.aar`, `ViroKit`), and on the web with a `@reactvision/viro-web-renderer` that has the decoder. They used to fail to load. Draco's licence is in `THIRD-PARTY-LICENSES.md`, which now ships in the package.
+
 ### Fixed
 
 - **Android: closing a scene releases its components, and no longer crashes later when it had looping model animations (`VRTComponent`, `VRTManagedAnimation`).** On a screen that animates out (a native stack's default), Android keeps a removed view's parent set, so Viro took its views for still attached and never tore them down. Their native objects stayed until a garbage collection, and a looping clip that finished after it restarted on a freed node (`SIGSEGV` in `Node_nativeGetAnimationKeys`), usually a few seconds into the next scene.

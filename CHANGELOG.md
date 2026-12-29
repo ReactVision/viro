@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **Web: a `ViroCamera`'s children turn with the view in AR (`ViroCamera.web`), and so do a `ViroARCamera`'s.** They stayed where the scene started, so content attached to the camera left the view on the first turn. As on native, the device's rotation is copied to the children while the camera is active.
 - **Android: lists inside a cloud or geospatial anchor are arrays (`ARSceneNavigatorModule`).** `tags`, `assets` and any other nested list reached JS as a string of JSON, where iOS returned an array.
 
 ## v3.6.0 — 22 December 2026

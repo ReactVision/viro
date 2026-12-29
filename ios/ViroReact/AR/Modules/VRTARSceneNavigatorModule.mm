@@ -1140,15 +1140,14 @@ RCT_EXPORT_METHOD(rvSnapshotWorldMeshToFile:(nonnull NSNumber *)reactTag
             if (![view isKindOfClass:[VRTARSceneNavigator class]]) {
                 resolve(@{@"success": @NO, @"error": @"Invalid view type"}); return;
             }
-            NSString *reason = nil;
-            NSString *filePath = [(VRTARSceneNavigator *)view rvSnapshotWorldMeshToFile:locationTransformCsv
-                                                                                  error:&reason];
-            if (filePath) {
-                resolve(@{@"success": @YES, @"filePath": filePath});
-            } else {
-                resolve(@{@"success": @NO,
-                          @"error": reason ?: @"No world mesh available to snapshot"});
-            }
+            [(VRTARSceneNavigator *)view rvSnapshotWorldMeshToFile:locationTransformCsv
+                                                       completion:^(NSString *filePath, NSString *error) {
+                if (filePath) {
+                    resolve(@{@"success": @YES, @"filePath": filePath});
+                } else {
+                    resolve(@{@"success": @NO, @"error": error});
+                }
+            }];
         } @catch (NSException *ex) { resolve(@{@"success": @NO, @"error": ex.reason ?: ex.name}); }
     }];
 }

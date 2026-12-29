@@ -2570,54 +2570,60 @@ static VROMatrix4f rvParseMatrixCsv(NSString *csv) {
     return VROMatrix4f(values);
 }
 
-// WS-C: serialize the current world mesh to a temp file, returning its path
-// (or nil on failure/no mesh) — ready to pass straight into rvUploadAsset().
-- (NSString *)rvSnapshotWorldMeshToFile:(NSString *)locationTransformCsv {
-    return [self rvSnapshotWorldMeshToFile:locationTransformCsv error:nil];
-}
-
-// Six ways to fail, and they used to be one `nil` that the module turned into "No world mesh
-// available to snapshot" whichever it was. "The scene is not an AR scene" and "the mesh has no
-// geometry yet" call for opposite responses from the caller, so each says which it is.
-- (NSString *)rvSnapshotWorldMeshToFile:(NSString *)locationTransformCsv
-                                  error:(NSString **)outError {
-    #define RV_FAIL(msg) do { if (outError) { *outError = (msg); } return nil; } while (0)
-
+// WS-C: serialize the current world mesh to a temp file, ready to pass straight into
+// rvUploadAsset(). The mesh is the one at the time of the call; simplifying and writing it happen
+// on a background queue, since a whole room can take half a second or more. completion is called
+// once, on any thread, with the path or with nil and the reason.
+//
+// The reason says which precondition failed: "the scene is not an AR scene" and "the mesh has no
+// geometry yet" call for opposite responses from the caller.
+- (void)rvSnapshotWorldMeshToFile:(NSString *)locationTransformCsv
+                       completion:(void (^)(NSString *filePath, NSString *error))completion {
     if (!_vroView || !_currentScene || !locationTransformCsv) {
-        RV_FAIL(@"The AR view is not ready, or no locationTransform was given");
+        completion(nil, @"The AR view is not ready, or no locationTransform was given");
+        return;
     }
 
     std::shared_ptr<VROSceneController> sceneController = [_currentScene sceneController];
     if (!sceneController) {
-        RV_FAIL(@"No scene is mounted");
+        completion(nil, @"No scene is mounted");
+        return;
     }
 
     std::shared_ptr<VROARScene> arScene = std::dynamic_pointer_cast<VROARScene>(sceneController->getScene());
     if (!arScene) {
-        RV_FAIL(@"The mounted scene is not a ViroARScene");
+        completion(nil, @"The mounted scene is not a ViroARScene");
+        return;
     }
 
     std::shared_ptr<VROARWorldMesh> worldMesh = arScene->getWorldMesh();
     if (!worldMesh) {
-        RV_FAIL(@"World mesh capture is off - set worldMeshEnabled before scanning");
+        completion(nil, @"World mesh capture is off - set worldMeshEnabled before scanning");
+        return;
     }
 
-    VROMatrix4f locationTransform = rvParseMatrixCsv(locationTransformCsv);
-    std::vector<uint8_t> bytes = worldMesh->serializeCurrentMesh(locationTransform);
-    if (bytes.empty()) {
-        RV_FAIL(@"The world mesh is still empty - this device needs LiDAR, and the mesh takes "
-                 "a few seconds of looking around to accumulate");
-    }
+    // The block holds the mesh and not the VROARWorldMesh, which must not be destroyed there.
+    std::shared_ptr<VROARDepthMesh> mesh = worldMesh->getCurrentMesh();
+    const float voxelSize = worldMesh->getConfig().voxelSize;
+    const VROMatrix4f locationTransform = rvParseMatrixCsv(locationTransformCsv);
 
-    NSData *data = [NSData dataWithBytes:bytes.data() length:bytes.size()];
-    NSString *fileName = [NSString stringWithFormat:@"rvmesh_%@.bin", [[NSUUID UUID] UUIDString]];
-    NSString *filePath = [NSTemporaryDirectory() stringByAppendingPathComponent:fileName];
-    if (![data writeToFile:filePath atomically:YES]) {
-        RV_FAIL(@"Could not write the mesh to the temporary directory");
-    }
-    return filePath;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        std::vector<uint8_t> bytes = VROARWorldMesh::serializeMesh(mesh, locationTransform, voxelSize);
+        if (bytes.empty()) {
+            completion(nil, @"The world mesh is still empty - this device needs LiDAR, and the mesh takes "
+                             "a few seconds of looking around to accumulate");
+            return;
+        }
 
-    #undef RV_FAIL
+        NSData *data = [NSData dataWithBytesNoCopy:bytes.data() length:bytes.size() freeWhenDone:NO];
+        NSString *fileName = [NSString stringWithFormat:@"rvmesh_%@.bin", [[NSUUID UUID] UUIDString]];
+        NSString *filePath = [NSTemporaryDirectory() stringByAppendingPathComponent:fileName];
+        if (![data writeToFile:filePath atomically:YES]) {
+            completion(nil, @"Could not write the mesh to the temporary directory");
+            return;
+        }
+        completion(filePath, nil);
+    });
 }
 
 // WS-C: reverse of rvSnapshotWorldMeshToFile — load a resolved mesh snapshot

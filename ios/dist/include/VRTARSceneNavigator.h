@@ -238,15 +238,15 @@ typedef void (^GeospatialAnchorCompletionHandler)(BOOL success,
              fileName:(NSString *)fileName
            appUserId:(NSString *)appUserId
     completionHandler:(void (^)(BOOL success, NSString *userAssetId, NSString *fileUrl, NSString *error))completionHandler;
-// WS-C: serialize the current world mesh to a temp file — pass the returned
-// path straight into rvUploadAsset(). locationTransformCsv is the value
+// WS-C: serialize the current world mesh to a temp file — pass the path
+// straight into rvUploadAsset(). locationTransformCsv is the value
 // finishScan()'s success callback returned (16 comma-separated floats);
 // there is no placed anchor for a finishScan()-hosted mesh to read a
-// transform from otherwise. Returns nil if there is no current mesh.
-- (NSString *)rvSnapshotWorldMeshToFile:(NSString *)locationTransformCsv;
-/** Same, but says which precondition failed instead of answering nil for all six. */
-- (NSString *)rvSnapshotWorldMeshToFile:(NSString *)locationTransformCsv
-                                  error:(NSString **)outError;
+// transform from otherwise. The work happens on a background queue, and
+// completion is called once, on any thread, with the path or with nil and
+// which precondition failed.
+- (void)rvSnapshotWorldMeshToFile:(NSString *)locationTransformCsv
+                       completion:(void (^)(NSString *filePath, NSString *error))completion;
 // WS-C: load a mesh snapshot (downloaded to filePath by the app from the
 // resolved anchor's asset fileUrl) and attach it for both physics collision
 // and visual occlusion. resolvedTransformCsv is the resolved anchor's

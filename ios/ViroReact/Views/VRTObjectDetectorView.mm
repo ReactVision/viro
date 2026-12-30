@@ -375,11 +375,12 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
     // objects stay large and undistorted in the 640×640 input (see VROCenterCrop note).
     const VROCenterCrop crop = VROCenterCropCompute(srcW, srcH);
 
-    // 90° CCW rotation within the crop: model pixel (px,py), normalized (nx,ny), samples
-    //   sx = cropX0 + (1 - ny) * (side-1)   — landscape right → portrait top
-    //   sy = cropY0 + nx       * (side-1)   — landscape top   → portrait left
-    // iPhone back camera delivers landscape where scene-up = landscape-right, so CCW
-    // corrects it to portrait. Box coords come back normalized within the crop.
+    // 90° CW rotation within the crop: model pixel (px,py), normalized (nx,ny), samples
+    //   sx = cropX0 + ny       * (side-1)   (landscape left   → portrait top)
+    //   sy = cropY0 + (1 - nx) * (side-1)   (landscape bottom → portrait left)
+    // capturedImage is landscape with scene-up at its left when the phone is held in
+    // portrait. Box coords come back normalized within the crop. imgCoord in
+    // _addWorldPositions: is the inverse: change the two together.
     for (int py = 0; py < N; py++) {
         const float ny = (float)py / (float)(N - 1);
 
@@ -387,8 +388,8 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
             const int i = py * N + px;
             const float nx = (float)px / (float)(N - 1);
 
-            int sx = (int)(crop.cropX0 + (1.0f - ny) * (crop.side - 1.0f));
-            int sy = (int)(crop.cropY0 + nx          * (crop.side - 1.0f));
+            int sx = (int)(crop.cropX0 + ny          * (crop.side - 1.0f));
+            int sy = (int)(crop.cropY0 + (1.0f - nx) * (crop.side - 1.0f));
             if (sx < 0) sx = 0; else if (sx >= (int)srcW) sx = (int)srcW - 1;
             if (sy < 0) sy = 0; else if (sy >= (int)srcH) sy = (int)srcH - 1;
             int chromaX = sx / 2;
@@ -421,12 +422,12 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
 
 // Enriches each detection with screenBoundingBox (always) and worldPosition (if _projectToWorld).
 //
-// After the 90° CW rotation fix in _preprocessARPixelBuffer:, YOLOE bounding box coords
+// After the 90° CW rotation in _preprocessARPixelBuffer:, YOLOE bounding box coords
 // are in portrait normalized space [0,1]. screenBoundingBox is computed via a direct 2D
 // mapping (resizeAspectFill geometry) — no hitTest or 3D projection needed.
 //
 // worldPosition uses ARKit hitTest with landscape-converted center coords:
-//   landscape_x = 1 - cy_portrait,  landscape_y = cx_portrait  (inverse of 90° CCW)
+//   landscape_x = cy_portrait,  landscape_y = 1 - cx_portrait  (inverse of 90° CW)
 - (NSArray<NSDictionary *> *)_addWorldPositions:(NSArray<NSDictionary *> *)dets
                                         toFrame:(ARFrame *)frame
                                        viewport:(CGSize)vp {
@@ -454,10 +455,10 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
     const size_t srcH = CVPixelBufferGetHeight(cap);
     const VROCenterCrop crop = VROCenterCropCompute(srcW, srcH);
     // crop-normalized (nx, ny) → capturedImage-normalized (landscape), inverse of the
-    // 90° CCW rotation:  sx = cropX0 + (1-ny)*side,  sy = cropY0 + nx*side.
+    // 90° CW rotation:  sx = cropX0 + ny*side,  sy = cropY0 + (1-nx)*side.
     CGPoint (^imgCoord)(float, float) = ^CGPoint(float nx, float ny) {
-        float sx = crop.cropX0 + (1.0f - ny) * (crop.side - 1.0f);
-        float sy = crop.cropY0 + nx          * (crop.side - 1.0f);
+        float sx = crop.cropX0 + ny          * (crop.side - 1.0f);
+        float sy = crop.cropY0 + (1.0f - nx) * (crop.side - 1.0f);
         return CGPointMake(sx / (float)(srcW - 1), sy / (float)(srcH - 1));
     };
 
@@ -470,7 +471,7 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
         float by = [bbox[@"y"]      floatValue];
         float bw = [bbox[@"width"]  floatValue];
         float bh = [bbox[@"height"] floatValue];
-        // cx, cy: portrait normalized center coords [0,1] (output of YOLOE after rotation fix)
+        // cx, cy: portrait normalized center coords [0,1] (output of YOLOE after the rotation)
         float cx = bx + bw * 0.5f;
         float cy = by + bh * 0.5f;
 

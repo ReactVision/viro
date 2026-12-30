@@ -55,6 +55,11 @@
 @property (nonatomic, assign) float monocularDepthScale;
 @property (nonatomic, assign) int monocularDepthTargetFPS;
 @property (nonatomic, assign) BOOL frontCameraEnabled;
+@property (nonatomic, assign) BOOL bodyTrackingEnabled;
+// { supported, bodies }, while bodyTrackingEnabled is on.
+@property (nonatomic, copy, nullable) RCTDirectEventBlock onBodyTracking;
+// 0 for the system's choice.
+@property (nonatomic, assign) NSInteger maxFrameRate;
 @property (nonatomic, assign) float semanticConfidenceThreshold;
 @property (nonatomic, copy) NSString *cloudAnchorProvider;
 @property (nonatomic, copy) NSString *geospatialAnchorProvider;

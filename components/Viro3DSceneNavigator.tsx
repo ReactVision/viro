@@ -80,6 +80,16 @@ type Props = ViewProps & {
   bloomEnabled?: boolean;
   shadowsEnabled?: boolean;
   multisamplingEnabled?: boolean;
+
+  /**
+   * The most frames a second to draw. iOS draws at 60 unless asked for more: 120 needs a
+   * ProMotion screen and `CADisableMinimumFrameDurationOnPhone` in Info.plist, which the
+   * config plugin sets. Drawing at 120 uses
+   * more battery. Android draws at the rate of the screen and ignores this.
+   *
+   * @platform ios
+   */
+  maxFrameRate?: number;
 };
 
 type State = {

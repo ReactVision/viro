@@ -97,6 +97,7 @@ import {
   ViroCameraIntrinsicsResult,
   ViroCameraFrame,
   ViroCameraFrameOptions,
+  ViroBodyTrackingEvent,
   ViroCameraFrameResult,
   ViroCameraFramesOptions,
   ViroCameraZoomResult,
@@ -323,6 +324,34 @@ type Props = ViewProps & {
   frontCameraEnabled?: boolean;
 
   /**
+   * Track a person's body with the rear camera, for `onBodyTracking`. Needs an iPhone or iPad
+   * with an A12 chip or later. There is no LiDAR depth, world mesh or object detection while
+   * it is on, and it has no effect with `frontCameraEnabled`.
+   *
+   * @default false
+   * @platform ios
+   */
+  bodyTrackingEnabled?: boolean;
+
+  /**
+   * The bodies in view, up to 30 times a second while `bodyTrackingEnabled` is on, and once
+   * with none when the last one leaves. On a device that cannot track bodies it is called
+   * once, with `supported: false`.
+   */
+  onBodyTracking?: (event: ViroBodyTrackingEvent) => void;
+
+  /**
+   * The most frames a second to draw. iOS draws at 60 unless asked for more: 120 needs a
+   * ProMotion screen and `CADisableMinimumFrameDurationOnPhone` in Info.plist, which the
+   * config plugin sets. The camera
+   * itself gives at most 60 images a second, so only the scene over it is smoother. Drawing at 120 uses
+   * more battery. Android draws at the rate of the camera and ignores this.
+   *
+   * @platform ios
+   */
+  maxFrameRate?: number;
+
+  /**
    * Cloud and geospatial anchor provider.
    * Set to `"reactvision"` (default) for the ReactVision backend,
    * `"arcore"` for Google Cloud Anchors, or `"none"` to disable.
@@ -457,9 +486,23 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     if (this.props.preferMonocularDepth !== undefined) {
       this._setPreferMonocularDepth(this.props.preferMonocularDepth);
     }
+    this._reportNoBodyTracking();
   }
 
+  /** Android has no body tracking: the app is told as on an iPhone that cannot. */
+  _reportNoBodyTracking = () => {
+    if (!this.props.bodyTrackingEnabled || Platform.OS === "ios") return;
+    warnUnsupported("bodyTrackingEnabled", "Android", "ARCore does not track bodies.");
+    this.props.onBodyTracking?.({ supported: false, bodies: [] });
+  };
+
+  _onBodyTracking = (event: NativeSyntheticEvent<ViroBodyTrackingEvent>) => {
+    const { supported, bodies } = event.nativeEvent;
+    this.props.onBodyTracking?.({ supported, bodies });
+  };
+
   componentDidUpdate(prevProps: Props) {
+    if (!prevProps.bodyTrackingEnabled) this._reportNoBodyTracking();
     // Handle monocular depth preference prop changes
     if (
       this.props.preferMonocularDepth !== undefined &&
@@ -2607,6 +2650,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
           key={this.state.internalRemountKey}
           onTabSwitch={this._onTabSwitch}
           onARSessionError={this._onARSessionError}
+          onBodyTracking={this._onBodyTracking}
         >
           {items}
         </VRTARSceneNavigator>

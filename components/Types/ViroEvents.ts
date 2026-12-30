@@ -1309,3 +1309,48 @@ export type ViroGeospatialSetupStatusResult = {
   arCoreVersion?: string;
   error?: string;
 };
+
+/** The joints `onBodyTracking` gives, each with the one it hangs from. */
+export type ViroBodyJointName =
+  | "hips"
+  | "spine"
+  | "chest"
+  | "neck"
+  | "head"
+  | "leftShoulder"
+  | "leftElbow"
+  | "leftHand"
+  | "rightShoulder"
+  | "rightElbow"
+  | "rightHand"
+  | "leftHip"
+  | "leftKnee"
+  | "leftFoot"
+  | "rightHip"
+  | "rightKnee"
+  | "rightFoot";
+
+export type ViroBodyJoint = {
+  /** In the AR world, in meters. */
+  position: [number, number, number];
+  /** A quaternion, x, y, z, w. */
+  rotation: [number, number, number, number];
+  /** The joint this one hangs from; the hips have none. */
+  parent?: ViroBodyJointName;
+};
+
+/** A person in the rear camera. */
+export type ViroBody = {
+  id: string;
+  /** False while the person is out of view: the joints are the last ones known. */
+  tracked: boolean;
+  /** The person's height against a body of 1.71 m; the joints already have it. */
+  scale: number;
+  joints: Partial<Record<ViroBodyJointName, ViroBodyJoint>>;
+};
+
+export type ViroBodyTrackingEvent = {
+  /** False when the device cannot track bodies. */
+  supported: boolean;
+  bodies: ViroBody[];
+};

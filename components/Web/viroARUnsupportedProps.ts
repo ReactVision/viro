@@ -24,6 +24,7 @@ const DROPPED: { prop: string; asked: (value: unknown) => boolean; why: string }
     asked: (v) => typeof v === "number" && v > 0,
     why: "A live camera finds no images there, and a virtualCamera preview shows every ViroARImageMarker.",
   },
+  { prop: "bodyTrackingEnabled", asked: (v) => v === true, why: "Bodies are not tracked, so onBodyTracking is not called." },
   {
     prop: "frontCameraEnabled",
     asked: (v) => v === true,

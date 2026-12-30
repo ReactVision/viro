@@ -1466,6 +1466,31 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         arScene.captureCameraFrame(maxSide, callback);
     }
 
+    // What setCameraZoom last set, for what draws over the view
+    private volatile float mCameraZoom = 1;
+
+    public float getCameraZoom() {
+        return mCameraZoom;
+    }
+
+    /** Enlarges the camera image and the scene, as JSON; see {@link ARScene#setCameraZoom}. */
+    public void setCameraZoomJson(float zoom, ARScene.RvScanJsonCallback callback) {
+        ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            callback.onResult("{\"success\":false,\"error\":\"AR scene not available\"}");
+            return;
+        }
+        arScene.setCameraZoom(zoom, json -> {
+            try {
+                org.json.JSONObject result = new org.json.JSONObject(json);
+                if (result.optBoolean("success")) mCameraZoom = (float) result.getDouble("zoom");
+            } catch (org.json.JSONException e) {
+                // The caller gets the answer as it came
+            }
+            callback.onResult(json);
+        });
+    }
+
     /** Turns the camera's torch on or off, as JSON; see {@link ARScene#setTorchEnabled}. */
     public void setTorchEnabledJson(boolean enabled, ARScene.RvScanJsonCallback callback) {
         if (enabled && !getContext().getPackageManager()

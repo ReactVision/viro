@@ -1992,6 +1992,27 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
         }
     }
 
+    /** Enlarges the camera image and the scene over it, 1 to 10. Resolves JSON. */
+    @ReactMethod
+    public void setCameraZoom(final int sceneNavTag, final double zoom, final Promise promise) {
+        UIManager uiManager = UIManagerHelper.getUIManager(getReactApplicationContext(), sceneNavTag);
+        if (uiManager == null) { promise.resolve(rvJson("success", false, "error", "UIManager not available")); return; }
+        ((FabricUIManager) uiManager).addUIBlock(new com.facebook.react.fabric.interop.UIBlock() {
+            @Override public void execute(com.facebook.react.fabric.interop.UIBlockViewResolver viewResolver) {
+                try {
+                    View view = viewResolver.resolveView(sceneNavTag);
+                    if (!(view instanceof VRTARSceneNavigator)) {
+                        promise.resolve(rvJson("success", false, "error", "AR navigator is not mounted yet"));
+                        return;
+                    }
+                    ((VRTARSceneNavigator) view).setCameraZoomJson((float) zoom, json -> promise.resolve(json));
+                } catch (Exception e) {
+                    promise.resolve(rvJson("success", false, "error", String.valueOf(e.getMessage())));
+                }
+            }
+        });
+    }
+
     /** Turns the AR camera's torch on or off. Resolves JSON. */
     @ReactMethod
     public void setTorchEnabled(final int sceneNavTag, final boolean enabled, final Promise promise) {

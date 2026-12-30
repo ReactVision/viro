@@ -715,6 +715,9 @@ export type ViroCameraIntrinsicsResult =
     }
   | { success: false; error: string };
 
+/** What `setCameraZoom()` answers: the zoom set, which is the one asked for within 1 and 10. */
+export type ViroCameraZoomResult = { success: true; zoom: number } | { success: false; error: string };
+
 /** What `setTorchEnabled()` answers. */
 export type ViroTorchResult = { success: true } | { success: false; error: string };
 

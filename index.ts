@@ -91,6 +91,7 @@ import { ViroARObjectMarker } from "./components/AR/ViroARObjectMarker";
 import { ViroARTrackingTargets } from "./components/AR/ViroARTrackingTargets";
 import { ViroARPlane } from "./components/AR/ViroARPlane";
 import { ViroARPlaneSelector } from "./components/AR/ViroARPlaneSelector";
+import { ViroMeasure } from "./components/AR/ViroMeasure";
 import { ViroVPS } from "./components/AR/ViroVPS";
 import { ViroVPSAnchor } from "./components/AR/ViroVPSAnchor";
 import {
@@ -231,7 +232,9 @@ export type {
   ViroVPSLocationFrameSource,
   ViroVPSVisualFrameOptions,
 } from "./components/AR/ViroVPSFrameSource";
-export type { ViroCameraFrame, ViroCameraFrameOptions, ViroCameraFrameResult, ViroCameraFramesOptions, ViroCameraIntrinsicsResult, ViroTorchResult, ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
+export type { ViroMeasureProps, ViroMeasureScene } from "./components/AR/ViroMeasure";
+export type { ViroMeasurement, ViroMeasureUnits } from "./components/AR/ViroMeasureMath";
+export type { ViroCameraFrame, ViroCameraFrameOptions, ViroCameraFrameResult, ViroCameraFramesOptions, ViroCameraIntrinsicsResult, ViroCameraZoomResult, ViroTorchResult, ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
 export type {
   Viro2DPoint,
   Viro3DPoint,
@@ -635,6 +638,7 @@ export {
   ViroARTrackingTargets,
   ViroARPlane,
   ViroARPlaneSelector,
+  ViroMeasure,
   ViroVPS,
   ViroVPSAnchor,
   findNearbyLocations,

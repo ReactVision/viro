@@ -48,6 +48,9 @@
     "audit:events": "node scripts/audit-events.cjs",
     "check:ios-bridge": "bash scripts/check-ios-bridge.sh"
   },
+  "dependencies": {
+    "tslib": "^2.8.1"
+  },
   "peerDependencies": {
     "@reactvision/react-native-visionos": ">=0.88.0 <0.89.0",
     "@reactvision/viro-web-renderer": "^1.5.1",

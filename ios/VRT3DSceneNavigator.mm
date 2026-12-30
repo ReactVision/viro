@@ -82,6 +82,7 @@
       VROViewScene *viewScene = (VROViewScene *) _vroView;
       [viewScene setAutoresizingMask:UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight];
       _vroView.renderDelegate = self;
+      [viewScene setPreferredFrameRate:_maxFrameRate];
       
       [self addSubview:(UIView *)_vroView];
       
@@ -94,6 +95,11 @@
           [_vroView setSceneController:[_currentScene sceneController]];
       }
   }
+}
+
+- (void)setMaxFrameRate:(NSInteger)maxFrameRate {
+    _maxFrameRate = maxFrameRate;
+    [(VROViewScene *)_vroView setPreferredFrameRate:maxFrameRate];
 }
 
 - (void)recenterTracking {

@@ -29,7 +29,6 @@
 #import <ViroKit/ViroKit.h>
 #import "VRTARSceneNavigatorManager.h"
 #import "VRTARSceneNavigator.h"
-#import "VRTFabricCrashFix.h"
 
 @implementation VRTARSceneNavigatorManager
 
@@ -52,6 +51,9 @@ RCT_EXPORT_VIEW_PROPERTY(depthDebugEnabled, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(monocularDepthScale, float)
 RCT_EXPORT_VIEW_PROPERTY(monocularDepthTargetFPS, int)
 RCT_EXPORT_VIEW_PROPERTY(frontCameraEnabled, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(bodyTrackingEnabled, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(onBodyTracking, RCTDirectEventBlock)
+RCT_EXPORT_VIEW_PROPERTY(maxFrameRate, NSInteger)
 RCT_EXPORT_VIEW_PROPERTY(semanticDebugEnabled, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(semanticConfidenceThreshold, float)
 RCT_EXPORT_VIEW_PROPERTY(cloudAnchorProvider, NSString)
@@ -63,10 +65,8 @@ RCT_EXPORT_VIEW_PROPERTY(onARSessionError, RCTDirectEventBlock)
 
 - (VRTARSceneNavigator *)view
 {
-    // Install the crash fix for Fabric view unmounting (VRTFabricCrashFix). The navigator itself can be
-    // recycled: prepareForRecycle releases its renderer and AR session and resets _hasCleanedUp.
-    [VRTFabricCrashFix installFabricCrashFix];
-
+    // The navigator can be recycled: prepareForRecycle releases its renderer and AR session and
+    // resets _hasCleanedUp.
     return [[VRTARSceneNavigator alloc] initWithBridge:self.bridge];
 }
 

@@ -234,7 +234,7 @@ export type {
 } from "./components/AR/ViroVPSFrameSource";
 export type { ViroMeasureProps, ViroMeasureScene } from "./components/AR/ViroMeasure";
 export type { ViroMeasurement, ViroMeasureUnits } from "./components/AR/ViroMeasureMath";
-export type { ViroCameraFrame, ViroCameraFrameOptions, ViroCameraFrameResult, ViroCameraFramesOptions, ViroCameraIntrinsicsResult, ViroCameraZoomResult, ViroTorchResult, ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
+export type { ViroBody, ViroBodyJoint, ViroBodyJointName, ViroBodyTrackingEvent, ViroCameraFrame, ViroCameraFrameOptions, ViroCameraFrameResult, ViroCameraFramesOptions, ViroCameraIntrinsicsResult, ViroCameraZoomResult, ViroTorchResult, ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
 export type {
   Viro2DPoint,
   Viro3DPoint,

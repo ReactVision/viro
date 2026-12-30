@@ -44,6 +44,8 @@
 @property (nonatomic, readwrite) BOOL bloomEnabled;
 @property (nonatomic, readwrite) BOOL shadowsEnabled;
 @property (nonatomic, readwrite) BOOL multisamplingEnabled;
+// 0 for the system's choice.
+@property (nonatomic, assign) NSInteger maxFrameRate;
 
 - (instancetype)initWithBridge:(RCTBridge *)bridge;
 - (void)insertReactSubview:(UIView *)subview atIndex:(NSInteger)atIndex;

@@ -87,6 +87,8 @@ static NSString * const kRVWatermarkURL =
 
     // AR frame distribution for ViroObjectDetector (useARSession mode).
     CADisplayLink *_detectorLink;
+    // Bodies went out in the last event, so an empty one is due once they leave.
+    BOOL _sentBodies;
 
     // Free-tier watermark overlay; visibility driven by RVStudioWatermarkState,
     // laid out manually in layoutSubviews.
@@ -272,6 +274,12 @@ static NSString * const kRVWatermarkURL =
             [viewAR setFrontCameraEnabled:YES];
         }
 
+        if (_bodyTrackingEnabled) {
+            [self applyBodyTracking];
+        }
+
+        [viewAR setPreferredFrameRate:_maxFrameRate];
+
         // Apply initial semantic debug setting if set
         if (_semanticDebugEnabled) {
             [viewAR setSemanticDebugEnabled:_semanticDebugEnabled];
@@ -449,6 +457,8 @@ static NSString * const kRVWatermarkURL =
 
 - (void)_detectorTick:(CADisplayLink *)link {
     if (!_vroView) return;
+
+    [self sendBodies];
 
     VROViewAR *viewAR = (VROViewAR *)_vroView;
     std::shared_ptr<VROARSession> session = [viewAR getARSession];
@@ -649,6 +659,8 @@ static NSString * const kRVWatermarkURL =
     // Clear event blocks
     _onExitViro = nil;
     _onWorldMeshUpdated = nil;
+    _onBodyTracking = nil;
+    _sentBodies = NO;
 
     // Clear current scene
     _currentScene = nil;
@@ -2904,6 +2916,85 @@ static VROMatrix4f rvParseMatrixCsv(NSString *csv) {
     }
     VROViewAR *viewAR = (VROViewAR *) _vroView;
     [viewAR setMonocularDepthTargetFPS:fps];
+}
+
+- (void)setMaxFrameRate:(NSInteger)maxFrameRate {
+    _maxFrameRate = maxFrameRate;
+    [(VROViewAR *) _vroView setPreferredFrameRate:maxFrameRate];
+}
+
+#pragma mark - Body tracking
+
+- (void)setBodyTrackingEnabled:(BOOL)enabled {
+    if (enabled == _bodyTrackingEnabled) {
+        return;
+    }
+    _bodyTrackingEnabled = enabled;
+    if (_vroView) {
+        [self applyBodyTracking];
+    }
+}
+
+- (void)applyBodyTracking {
+    VROViewAR *viewAR = (VROViewAR *) _vroView;
+    [viewAR setBodyTrackingEnabled:_bodyTrackingEnabled];
+
+    // The new configuration starts from ARKit's defaults.
+    std::shared_ptr<VROARSession> session = [viewAR getARSession];
+    if (session) {
+        session->setAutofocus(_autofocus);
+        session->setVideoQuality(_vroVideoQuality);
+        session->setNumberOfTrackedImages(_numberOfTrackedImages);
+    }
+
+    if (_bodyTrackingEnabled && !VROARSessioniOS::isBodyTrackingSupported()) {
+        // onBodyTracking may be set after this prop, in the same update.
+        __weak VRTARSceneNavigator *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            VRTARSceneNavigator *navigator = weakSelf;
+            if (navigator.onBodyTracking) {
+                navigator.onBodyTracking(@{@"supported" : @NO, @"bodies" : @[]});
+            }
+        });
+    }
+}
+
+// Called 30 times a second.
+- (void)sendBodies {
+    if (!self.onBodyTracking || (!_bodyTrackingEnabled && !_sentBodies)) {
+        return;
+    }
+    std::shared_ptr<VROARSessioniOS> session =
+        std::static_pointer_cast<VROARSessioniOS>([(VROViewAR *) _vroView getARSession]);
+    if (!session) {
+        return;
+    }
+
+    NSMutableArray *bodies = [NSMutableArray array];
+    for (const VROARSessioniOS::Body &body : session->getBodies()) {
+        NSMutableDictionary *joints = [NSMutableDictionary dictionary];
+        for (const VROARSessioniOS::BodyJoint &joint : body.joints) {
+            VROVector3f position = joint.transform.extractTranslation();
+            VROQuaternion rotation = joint.transform.extractRotation(joint.transform.extractScale());
+            NSMutableDictionary *entry = [@{
+                @"position" : @[@(position.x), @(position.y), @(position.z)],
+                @"rotation" : @[@(rotation.X), @(rotation.Y), @(rotation.Z), @(rotation.W)],
+            } mutableCopy];
+            if (joint.parent) {
+                entry[@"parent"] = @(joint.parent);
+            }
+            joints[@(joint.name)] = entry;
+        }
+        [bodies addObject:@{@"id" : @(body.id.c_str()),
+                            @"tracked" : @(body.tracked),
+                            @"scale" : @(body.scale),
+                            @"joints" : joints}];
+    }
+    if (bodies.count == 0 && !_sentBodies) {
+        return;
+    }
+    _sentBodies = bodies.count > 0;
+    self.onBodyTracking(@{@"supported" : @YES, @"bodies" : bodies});
 }
 
 - (void)setFrontCameraEnabled:(BOOL)enabled {

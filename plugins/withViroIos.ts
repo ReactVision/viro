@@ -308,6 +308,9 @@ export const withDefaultInfoPlist: ConfigPlugin<ViroConfigurationOptions> = (
   config.ios.infoPlist.NSPhotoLibraryAddUsageDescription =
     config.ios.infoPlist.NSPhotoLibraryAddUsageDescription ||
     savePhotosPermission;
+  // Lets maxFrameRate go over 60 on a ProMotion iPhone; on its own it changes nothing.
+  config.ios.infoPlist.CADisableMinimumFrameDurationOnPhone =
+    config.ios.infoPlist.CADisableMinimumFrameDurationOnPhone ?? true;
   config.ios.infoPlist.NSCameraUsageDescription =
     config.ios.infoPlist.NSCameraUsageDescription || cameraUsagePermission;
   config.ios.infoPlist.NSMicrophoneUsageDescription =

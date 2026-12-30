@@ -9,6 +9,7 @@ export const infoPlistDefinedTestPluginConfigs = [
       { ios: { photosPermission: TEST_TEXT } },
     ],
     afterInfoPlist: {
+      CADisableMinimumFrameDurationOnPhone: true,
       NSPhotoLibraryUsageDescription: TEST_TEXT,
       NSPhotoLibraryAddUsageDescription: DEFAULTS.ios.savePhotosPermission,
       NSCameraUsageDescription: DEFAULTS.ios.cameraUsagePermission,
@@ -21,6 +22,7 @@ export const infoPlistDefinedTestPluginConfigs = [
       { ios: { savePhotosPermission: TEST_TEXT } },
     ],
     afterInfoPlist: {
+      CADisableMinimumFrameDurationOnPhone: true,
       NSPhotoLibraryUsageDescription: DEFAULTS.ios.photosPermission,
       NSPhotoLibraryAddUsageDescription: TEST_TEXT,
       NSCameraUsageDescription: DEFAULTS.ios.cameraUsagePermission,
@@ -33,6 +35,7 @@ export const infoPlistDefinedTestPluginConfigs = [
       { ios: { cameraUsagePermission: TEST_TEXT } },
     ],
     afterInfoPlist: {
+      CADisableMinimumFrameDurationOnPhone: true,
       NSPhotoLibraryUsageDescription: DEFAULTS.ios.photosPermission,
       NSPhotoLibraryAddUsageDescription: DEFAULTS.ios.savePhotosPermission,
       NSCameraUsageDescription: TEST_TEXT,
@@ -45,6 +48,7 @@ export const infoPlistDefinedTestPluginConfigs = [
       { ios: { microphoneUsagePermission: TEST_TEXT } },
     ],
     afterInfoPlist: {
+      CADisableMinimumFrameDurationOnPhone: true,
       NSPhotoLibraryUsageDescription: DEFAULTS.ios.photosPermission,
       NSPhotoLibraryAddUsageDescription: DEFAULTS.ios.savePhotosPermission,
       NSCameraUsageDescription: DEFAULTS.ios.cameraUsagePermission,
@@ -64,6 +68,7 @@ export const infoPlistDefinedTestPluginConfigs = [
       },
     ],
     afterInfoPlist: {
+      CADisableMinimumFrameDurationOnPhone: true,
       NSPhotoLibraryUsageDescription: TEST_TEXT,
       NSPhotoLibraryAddUsageDescription: TEST_TEXT,
       NSCameraUsageDescription: TEST_TEXT,

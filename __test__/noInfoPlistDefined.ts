@@ -74,6 +74,7 @@ export const noInfoPlistDefinitionsAppConfigAfter: any = {
       usesNonExemptEncryption: false,
     },
     infoPlist: {
+      CADisableMinimumFrameDurationOnPhone: true,
       NSPhotoLibraryUsageDescription: DEFAULTS.ios.photosPermission,
       NSPhotoLibraryAddUsageDescription: DEFAULTS.ios.savePhotosPermission,
       NSCameraUsageDescription: DEFAULTS.ios.cameraUsagePermission,

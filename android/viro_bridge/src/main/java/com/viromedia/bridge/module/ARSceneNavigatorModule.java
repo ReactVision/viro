@@ -1863,6 +1863,27 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
         });
     }
 
+    /** The camera image's focal length and principal point in pixels, with its size. Resolves JSON. */
+    @ReactMethod
+    public void getCameraIntrinsics(final int sceneNavTag, final Promise promise) {
+        UIManager uiManager = UIManagerHelper.getUIManager(getReactApplicationContext(), sceneNavTag);
+        if (uiManager == null) { promise.resolve(rvJson("success", false, "error", "UIManager not available")); return; }
+        ((FabricUIManager) uiManager).addUIBlock(new com.facebook.react.fabric.interop.UIBlock() {
+            @Override public void execute(com.facebook.react.fabric.interop.UIBlockViewResolver viewResolver) {
+                try {
+                    View view = viewResolver.resolveView(sceneNavTag);
+                    if (!(view instanceof VRTARSceneNavigator)) {
+                        promise.resolve(rvJson("success", false, "error", "AR navigator is not mounted yet"));
+                        return;
+                    }
+                    ((VRTARSceneNavigator) view).getCameraIntrinsicsJson(json -> promise.resolve(json));
+                } catch (Exception e) {
+                    promise.resolve(rvJson("success", false, "error", String.valueOf(e.getMessage())));
+                }
+            }
+        });
+    }
+
     /** A JSON object string from key/value pairs; values are escaped by JSONObject. */
     private static String rvJson(Object... keyValues) {
         JSONObject object = new JSONObject();

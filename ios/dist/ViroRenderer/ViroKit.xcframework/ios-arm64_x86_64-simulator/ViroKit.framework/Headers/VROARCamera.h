@@ -122,6 +122,13 @@ public:
     virtual bool getImageIntrinsics(float *outFx, float *outFy,
                                     float *outCx, float *outCy) { return false; }
 
+    /*
+     Size in pixels of the image getImageIntrinsics() describes. Not always
+     getImageSize(), which on ARCore is the image turned to the display and
+     cropped to the viewport.
+     */
+    virtual VROVector3f getIntrinsicsImageSize() { return getImageSize(); }
+
 };
 
 #endif /* VROARCamera_h */

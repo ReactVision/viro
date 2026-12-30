@@ -35,6 +35,7 @@ import {
   parseScanStatus,
   parseVPSLocalization,
   parseVPSMapLoadResult,
+  parseCameraIntrinsics,
   parseVPSQueryFrame,
   parseWorldMeshStats,
   withHostDiagnostics,
@@ -92,6 +93,7 @@ import {
   ViroDepthOcclusionSupportResult,
   ViroGeospatialSetupStatusResult,
   ViroVPSMapLoadResult,
+  ViroCameraIntrinsicsResult,
   ViroVPSQueryFrameResult,
   ViroVPSLocalizationResult,
   ViroTrackingReason,
@@ -1367,6 +1369,26 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
   };
 
   /**
+   * The AR camera's focal length and principal point, in pixels of the camera
+   * image, with that image's size; see {@link ViroCameraIntrinsicsResult}. To
+   * use them with an image scaled to another width, multiply them by the same
+   * factor.
+   *
+   * Focus moves the focal length a little, so read it when it is needed. Answers
+   * `success: false` when the camera gives no frame within about a second, and on
+   * headsets. iOS and Android.
+   */
+  _getCameraIntrinsics = async (): Promise<ViroCameraIntrinsicsResult> => {
+    try {
+      return parseCameraIntrinsics(
+        await ViroARSceneNavigatorModule.getCameraIntrinsics(findNodeHandle(this._component))
+      );
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
+  };
+
+  /**
    * The latest continuous VPS localisation result against the map loaded
    * with loadVPSMap(), as of this call — poll it on a timer while a map is
    * loaded. `renderPose` (once `converged` is true) is the smoothed
@@ -2243,6 +2265,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     loadVPSMapMesh: this._loadVPSMapMesh,
     unloadVPSMapMesh: this._unloadVPSMapMesh,
     captureVPSQueryFrame: this._captureVPSQueryFrame,
+    getCameraIntrinsics: this._getCameraIntrinsics,
     getVPSLocalization: this._getVPSLocalization,
     getWorldMeshStats: this._getWorldMeshStats,
     resetWorldMesh: this._resetWorldMesh,
@@ -2335,6 +2358,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     loadVPSMapMesh: this._loadVPSMapMesh,
     unloadVPSMapMesh: this._unloadVPSMapMesh,
     captureVPSQueryFrame: this._captureVPSQueryFrame,
+    getCameraIntrinsics: this._getCameraIntrinsics,
     getVPSLocalization: this._getVPSLocalization,
     getWorldMeshStats: this._getWorldMeshStats,
     resetWorldMesh: this._resetWorldMesh,

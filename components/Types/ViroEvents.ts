@@ -697,6 +697,24 @@ export type ViroVPSQueryFrame = {
   worldFromCamera?: number[];
 };
 
+/**
+ * What `getCameraIntrinsics()` answers: the AR camera's focal length (`fx`, `fy`)
+ * and principal point (`cx`, `cy`), in pixels of the camera image, and that
+ * image's size. The image has the sensor's orientation, which is landscape on a
+ * phone, not the screen's size or orientation.
+ */
+export type ViroCameraIntrinsicsResult =
+  | {
+      success: true;
+      fx: number;
+      fy: number;
+      cx: number;
+      cy: number;
+      width: number;
+      height: number;
+    }
+  | { success: false; error: string };
+
 export type ViroVPSQueryFrameResult =
   | ({ success: true } & ViroVPSQueryFrame)
   | { success: false; error: string };

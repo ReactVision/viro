@@ -1442,6 +1442,16 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         if (arScene != null) arScene.clearVPSMapMesh();
     }
 
+    /** The camera image's focal length and principal point, as JSON; see {@link ARScene#getCameraIntrinsics}. */
+    public void getCameraIntrinsicsJson(ARScene.RvScanJsonCallback callback) {
+        ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            callback.onResult("{\"success\":false,\"error\":\"AR scene not available\"}");
+            return;
+        }
+        arScene.getCameraIntrinsics(callback);
+    }
+
     /** One camera image for a VPS visual query; see {@link ARScene#captureVPSQueryFrame}. */
     public void rvCaptureVPSQueryFrame(int maxSide, ARScene.VPSQueryFrameCallback callback) {
         ARScene arScene = getCurrentARScene();

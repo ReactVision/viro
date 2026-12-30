@@ -2139,6 +2139,23 @@ static NSArray *rvParseAnchorArrayJson(NSString *json) {
     });
 }
 
+- (void)getCameraIntrinsics:(void (^)(NSDictionary *result))completion {
+    std::shared_ptr<VROARScene> arScene = [self rv_currentARScene];
+    if (!arScene) {
+        completion(@{@"success": @NO, @"error": @"No AR scene"});
+        return;
+    }
+    arScene->getCameraIntrinsics([completion](bool ok, float fx, float fy, float cx, float cy,
+                                              int width, int height) {
+        if (!ok) {
+            completion(@{@"success": @NO, @"error": @"No camera frame with intrinsics yet"});
+            return;
+        }
+        completion(@{@"success": @YES, @"fx": @(fx), @"fy": @(fy), @"cx": @(cx), @"cy": @(cy),
+                     @"width": @(width), @"height": @(height)});
+    });
+}
+
 - (BOOL)rvStartVPSServerSession {
     if (!_vroView) return NO;
     std::shared_ptr<VROARSession> arSession = [(VROViewAR *)_vroView getARSession];

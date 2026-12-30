@@ -17,6 +17,7 @@ import type {
   ViroScanStatus,
   ViroVPSLocalizationResult,
   ViroVPSMapLoadResult,
+  ViroCameraIntrinsicsResult,
   ViroVPSQueryFrameResult,
 } from "../Types/ViroEvents";
 import type { ViroWorldMeshStatsResult } from "../Types/ViroWorldMesh";
@@ -179,6 +180,39 @@ export function parseVPSQueryFrame(json: string | null | undefined): ViroVPSQuer
       ? { worldFromCamera: parsed.worldFromCamera as number[] }
       : {}),
   };
+}
+
+/** Same contract as {@link parseScanStatus}: never throws; anything incomplete is `success: false`. */
+export function parseCameraIntrinsics(json: string | null | undefined): ViroCameraIntrinsicsResult {
+  if (typeof json !== "string" || json.length === 0) {
+    return { success: false, error: "No response from the renderer" };
+  }
+  let parsed: any;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return { success: false, error: "Malformed camera intrinsics" };
+  }
+  if (parsed == null || typeof parsed !== "object") {
+    return { success: false, error: "Malformed camera intrinsics" };
+  }
+  if (parsed.success !== true) {
+    return {
+      success: false,
+      error: typeof parsed.error === "string" ? parsed.error : "Could not read the camera intrinsics",
+    };
+  }
+  const { fx, fy, cx, cy, width, height } = parsed;
+  if (
+    ![fx, fy, cx, cy, width, height].every((v) => typeof v === "number" && Number.isFinite(v)) ||
+    fx <= 0 ||
+    fy <= 0 ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return { success: false, error: "Malformed camera intrinsics" };
+  }
+  return { success: true, fx, fy, cx, cy, width, height };
 }
 
 /** Same contract as {@link parseScanStatus}: never throws, absence is `available: false`. */

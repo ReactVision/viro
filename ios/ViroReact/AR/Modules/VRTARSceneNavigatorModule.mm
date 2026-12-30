@@ -1553,6 +1553,25 @@ RCT_EXPORT_METHOD(rvCaptureVPSQueryFrame:(nonnull NSNumber *)reactTag
     }];
 }
 
+// The camera image's focal length and principal point; JSON like the rv* methods.
+RCT_EXPORT_METHOD(getCameraIntrinsics:(nonnull NSNumber *)reactTag
+                              resolve:(RCTPromiseResolveBlock)resolve
+                               reject:(RCTPromiseRejectBlock)reject) {
+    [self rv_withViewForTag:reactTag block:^(RCTViewRegistry *viewRegistry) {
+        @try {
+            VRTView *view = (VRTView *)RCTPaperViewOrCurrentView([viewRegistry viewForReactTag:reactTag]);
+            if (![view isKindOfClass:[VRTARSceneNavigator class]]) {
+                resolve(RVJsonString(@{@"success": @NO, @"error": @"AR navigator is not mounted yet"})); return;
+            }
+            [(VRTARSceneNavigator *)view getCameraIntrinsics:^(NSDictionary *result) {
+                resolve(RVJsonString(result));
+            }];
+        } @catch (NSException *ex) {
+            resolve(RVJsonString(@{@"success": @NO, @"error": ex.reason ?: ex.name}));
+        }
+    }];
+}
+
 RCT_EXPORT_METHOD(rvUnloadVPSMapMesh:(nonnull NSNumber *)reactTag load:(double)load) {
     uint64_t request = [self rv_requestVPSUnload:"mesh" tag:reactTag load:load];
     if (request == 0) return;

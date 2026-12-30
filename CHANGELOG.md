@@ -6,6 +6,11 @@
 
 - **GLB and glTF models with Draco compressed meshes load (`Viro3DObject`, `KHR_draco_mesh_compression`).** On Android, Quest, iOS and visionOS (`viro_renderer-release.aar`, `ViroKit`), and on the web with a `@reactvision/viro-web-renderer` that has the decoder. They used to fail to load. Draco's licence is in `THIRD-PARTY-LICENSES.md`, which now ships in the package.
 - **The world mesh wireframe can have any color (`worldMeshConfig.debugDrawColor`).** The lines `debugDrawEnabled` draws were always red, which is still the default. iOS and Android (`viro_renderer-release.aar`, `react_viro-release.aar`, `ViroKit`, `libViroReact.a`).
+- **The AR camera's focal length can be read (`arSceneNavigator.getCameraIntrinsics()`, #404).** Resolves the focal length and principal point in pixels of the camera image (`fx`, `fy`, `cx`, `cy`), with that image's `width` and `height`. iOS and Android (`viro_renderer-release.aar`, `react_viro-release.aar`, `ViroKit`, `libViroReact.a`).
+
+### Changed
+
+- **The published JavaScript no longer repeats TypeScript's helpers in every file (`dist`, #672).** They come from `tslib`, a new dependency that installs with the package.
 
 ### Fixed
 

@@ -231,6 +231,16 @@ public:
                                const VROMatrix4f &T_world_cam)> VPSQueryFrameCallback;
     void captureVPSQueryFrame(int maxSide, VPSQueryFrameCallback callback);
 
+    /*
+     The pinhole intrinsics of the latest AR frame's camera image, in pixels of
+     that image (width x height, sensor-native orientation). Callable from any
+     thread; the callback runs on a background thread. ok is false when no frame
+     with intrinsics arrives within about a second.
+     */
+    typedef std::function<void(bool ok, float fx, float fy, float cx, float cy,
+                               int width, int height)> CameraIntrinsicsCallback;
+    void getCameraIntrinsics(CameraIntrinsicsCallback callback);
+
 private:
     
     /*
@@ -317,6 +327,14 @@ private:
     };
     std::vector<VPSQueryFrameRequest> _vpsQueryFrameRequests;
     void serviceVPSQueryFrameRequests();
+
+    // Pending getCameraIntrinsics() requests. Render thread only.
+    struct CameraIntrinsicsRequest {
+        int framesLeft;
+        CameraIntrinsicsCallback callback;
+    };
+    std::vector<CameraIntrinsicsRequest> _cameraIntrinsicsRequests;
+    void serviceCameraIntrinsicsRequests();
 
     void installVPSMapMesh(std::shared_ptr<VROARDepthMesh> mesh, bool occlusion, bool physics);
     void clearVPSMapMeshNow();

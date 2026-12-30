@@ -300,6 +300,11 @@ typedef void (^GeospatialAnchorCompletionHandler)(BOOL success,
  { success, image, width, height, fx, fy, cx, cy } or { success: NO, error }.
  */
 - (void)rvCaptureVPSQueryFrame:(int)maxSide completion:(void (^)(NSDictionary *result))completion;
+/**
+ The camera image's focal length and principal point in pixels, with its size. The completion runs on
+ a background queue with { success, fx, fy, cx, cy, width, height } or { success: NO, error }.
+ */
+- (void)getCameraIntrinsics:(void (^)(NSDictionary *result))completion;
 /** Latest continuous-localisation result as the renderer's JSON; `{"available":false}` with no session. */
 - (NSString *)rvGetVPSLocalizationJson;
 /** VPS server mode: the fuser runs without a map, fed by rvReportVPSServerFix:. Unloads any map. */

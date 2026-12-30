@@ -195,6 +195,13 @@
     [super willMoveToSuperview:newSuperview];
 }
 
+// React Native detaches a view it is about to recycle, and UIKit could then use an interaction of
+// that view after it was freed (EXC_BAD_ACCESS in UIPointerInteractionAssistant, viro#324).
+- (void)removeFromSuperview {
+    self.interactions = @[];
+    [super removeFromSuperview];
+}
+
 - (void)prepareForRecycle {
     // Safely clear references before recycling
     @try {

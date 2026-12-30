@@ -369,6 +369,20 @@ public:
     VROVector3f getChromaKeyFilteringColor() const {
         return _chromaKeyFilteringColor;
     }
+
+    /*
+     How far from the key color a pixel can be and still disappear, and the width of
+     the fade after that. Both are distances in the chroma plane (Cr, Cb), where pure
+     green and gray are about 0.53 apart. Each pair of values compiles its own shader,
+     so these are not meant to be animated.
+     */
+    void setChromaKeyFilteringRange(float threshold, float smoothing);
+    float getChromaKeyFilteringThreshold() const {
+        return _chromaKeyFilteringThreshold;
+    }
+    float getChromaKeyFilteringSmoothing() const {
+        return _chromaKeyFilteringSmoothing;
+    }
     
     /*
      Tone-mapping settings.
@@ -674,6 +688,8 @@ private:
     */
     bool _chromaKeyFilteringEnabled;
     VROVector3f _chromaKeyFilteringColor;
+    float _chromaKeyFilteringThreshold = 0.1f;
+    float _chromaKeyFilteringSmoothing = 0.1f;
     
     /*
      If true, then surfaces of this material are need to be tone-mapped when rendering in HDR.

@@ -129,6 +129,27 @@ public:
      */
     virtual VROVector3f getIntrinsicsImageSize() { return getImageSize(); }
 
+    /*
+     How much the picture is enlarged around the center of the screen; see
+     VROARSession::setCameraZoom(). getProjection() includes it, the image's
+     intrinsics do not.
+     */
+    void setZoom(float zoom) { _zoom = zoom; }
+
+protected:
+
+    float _zoom = 1;
+
+    /*
+     Enlarges what a projection draws around the center of the viewport.
+     */
+    void applyZoom(VROMatrix4f &projection) const {
+        for (int col = 0; col < 4; ++col) {
+            projection[col * 4] *= _zoom;
+            projection[col * 4 + 1] *= _zoom;
+        }
+    }
+
 };
 
 #endif /* VROARCamera_h */

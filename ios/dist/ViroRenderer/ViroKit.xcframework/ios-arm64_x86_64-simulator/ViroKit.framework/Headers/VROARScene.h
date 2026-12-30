@@ -41,6 +41,8 @@ class VROARImperativeSession;
 class VROFixedParticleEmitter;
 class VROVPSAnchorNode;
 
+struct VROCameraFrame;
+
 class VROARSceneDelegate {
 public:
     virtual void onTrackingUpdated(VROARTrackingState state, VROARTrackingStateReason reason) = 0;
@@ -232,6 +234,16 @@ public:
     void captureVPSQueryFrame(int maxSide, VPSQueryFrameCallback callback);
 
     /*
+     The latest AR frame's camera image in RGBA, without the scene, in the sensor's
+     orientation and scaled so its longest side is at most maxSide, with intrinsics to
+     match and the camera's sensor pose (GL camera axes). Callable from any thread; the
+     image is copied on the render thread, converted on a background one and handed
+     over there. nullptr when no frame arrives within about a second.
+     */
+    typedef std::function<void(std::shared_ptr<VROCameraFrame> frame)> CameraFrameCallback;
+    void captureCameraFrame(int maxSide, CameraFrameCallback callback);
+
+    /*
      The pinhole intrinsics of the latest AR frame's camera image, in pixels of
      that image (width x height, sensor-native orientation). Callable from any
      thread; the callback runs on a background thread. ok is false when no frame
@@ -327,6 +339,15 @@ private:
     };
     std::vector<VPSQueryFrameRequest> _vpsQueryFrameRequests;
     void serviceVPSQueryFrameRequests();
+
+    // Pending captureCameraFrame() requests. Render thread only.
+    struct CameraFrameRequest {
+        int maxSide;
+        int framesLeft;
+        CameraFrameCallback callback;
+    };
+    std::vector<CameraFrameRequest> _cameraFrameRequests;
+    void serviceCameraFrameRequests();
 
     // Pending getCameraIntrinsics() requests. Render thread only.
     struct CameraIntrinsicsRequest {

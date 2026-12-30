@@ -27,6 +27,8 @@
 #ifndef VROARSession_h
 #define VROARSession_h
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -1032,6 +1034,38 @@ public:
     // ========================================================================
 
     /*
+     How much the camera image and the scene over it are enlarged around the
+     center of the screen, from 1 (not at all) to maxCameraZoom(). The image is
+     cropped, not taken with another lens, so tracking, the camera image handed to
+     the app and the scene's sizes do not change. Hit tests, occlusion and
+     projections follow it. Render thread.
+     */
+    static float maxCameraZoom() { return 10; }
+    void setCameraZoom(float zoom) {
+        _cameraZoom = std::isfinite(zoom) ? std::max(1.f, std::min(maxCameraZoom(), zoom)) : 1.f;
+    }
+    float getCameraZoom() const { return _cameraZoom; }
+
+    /*
+     Whether the session's frames follow setCameraZoom().
+     */
+    virtual bool supportsCameraZoom() const { return false; }
+
+    /*
+     Turns the camera's torch on or off. It stays as set through pauses and
+     reconfigurations of the session, and a recording that asked for the torch
+     (VROARRecordingConfig::torch) leaves it as set here when it stops. Returns
+     false, with the reason in outError, where it cannot be done. Render thread on
+     Android, any thread on iOS.
+     */
+    virtual bool setTorchEnabled(bool enabled, std::string *outError) {
+        if (outError) {
+            *outError = "This AR session cannot use the torch";
+        }
+        return false;
+    }
+
+    /*
      Returns true if this session can record (device + platform support).
      */
     virtual bool isRecordingSupported() const {
@@ -1107,6 +1141,11 @@ private:
     bool _depthCaptureEnabled = false;
     VROGeospatialAnchorProvider _geospatialAnchorProvider = VROGeospatialAnchorProvider::None;
     std::shared_ptr<VROScene> _scene;
+
+    /*
+     See setCameraZoom().
+     */
+    float _cameraZoom = 1;
     std::weak_ptr<VROARSessionDelegate> _delegate;
     std::weak_ptr<VROGeospatialDelegate> _geospatialDelegate;
     std::weak_ptr<VROSemanticsDelegate> _semanticsDelegate;
@@ -1136,7 +1175,7 @@ public:
      corresponding node (now detached from the scene).
      */
     virtual void anchorWasRemoved(std::shared_ptr<VROARAnchor> anchor) = 0;
-    
+
 };
 
 #endif /* VROARSession_h */

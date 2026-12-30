@@ -68,6 +68,8 @@ struct VROARDepthMap {
     VROMatrix4f cameraToWorld;
 };
 
+struct VROCameraImageYUV;
+
 /*
  The continual output of a VROARSession. These frames contain the current camera
  video image, camera parameters, and updated anchors.
@@ -152,6 +154,22 @@ public:
     virtual bool getCameraImageY(const uint8_t** data, int* width, int* height) {
         (void)data; (void)width; (void)height;
         return false;
+    }
+
+    /*
+     Copies the camera image, in color, into outImage. Returns false if it is
+     unavailable (platform unsupported, frame not ready).
+     */
+    virtual bool copyCameraImage(VROCameraImageYUV *outImage) {
+        return false;
+    }
+
+    /*
+     Degrees (0, 90, 180 or 270) to turn the camera image clockwise for it to be
+     upright on the screen. 0 where it is unknown; on Android the bridge asks the camera.
+     */
+    virtual int getCameraImageRotation() const {
+        return 0;
     }
 
     /*

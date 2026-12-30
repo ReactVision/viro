@@ -267,6 +267,8 @@ public:
     void startRecording(const VROARRecordingConfig &config,
                          std::function<void()> onSuccess,
                          std::function<void(std::string error)> onFailure) override;
+    bool setTorchEnabled(bool enabled, std::string *outError) override;
+    bool supportsCameraZoom() const override { return true; }
     using VROARSession::stopRecording;
     void stopRecording(std::function<void(const VROARRecordingResult &result)> onStopped) override;
     VROARRecordingStatus getRecordingStatus() const override;
@@ -295,6 +297,27 @@ public:
      */
     std::shared_ptr<VROARNode> createAnchoredNode(VROVector3f position);
     void removeAnchoredNode(std::shared_ptr<VROARNode> node);
+    // Body tracking (ARBodyTrackingConfiguration, A12 and later): a person's skeleton
+    // in the rear camera. While it is on the session has no LiDAR depth, scene mesh or
+    // object detection. Takes effect on the next run.
+    static bool isBodyTrackingSupported();
+    void setBodyTrackingEnabled(bool enabled);
+
+    // The bodies of the session's newest frame. Joints are in world space, scaled to
+    // the height ARKit estimates for the person.
+    struct BodyJoint {
+        const char *name;
+        const char *parent; // null for the hips
+        VROMatrix4f transform;
+    };
+    struct Body {
+        std::string id;
+        bool tracked;
+        float scale;
+        std::vector<BodyJoint> joints;
+    };
+    std::vector<Body> getBodies() const;
+
     ARConfiguration *getSessionConfiguration() const { return _sessionConfiguration; }
     bool isPaused() const { return _sessionPaused; }
 
@@ -305,6 +328,10 @@ private:
      */
     ARSession *_session;
     ARConfiguration *_sessionConfiguration;
+
+    bool _bodyTrackingEnabled = false;
+    // The planes asked for, kept for the next configuration.
+    ARPlaneDetection _planeDetection = ARPlaneDetectionNone;
     VROARKitSessionDelegate *_delegateAR;
     std::unique_ptr<VROARSessionRecorderIOS> _recorder;
 
@@ -335,6 +362,16 @@ private:
      torch through ARKit's configurable capture device. iOS 16 and later.
      */
     void applyCaptureSettings(double maxExposureSeconds, bool torch);
+
+    /*
+     The torch as the app wants it, and as the running recording does. ARKit restarts
+     the camera when the session runs again, which puts the torch out, so
+     maintainTorch() checks it about once a second.
+     */
+    std::atomic<bool> _torchRequested{false};
+    std::atomic<bool> _recordingTorch{false};
+    int _torchCheckFrames = 0;
+    void maintainTorch();
     double currentISO() const;
     void updateCaptureConditions(ARFrame *frame, double iso);
     void maybeCaptureStill(ARFrame *frame);

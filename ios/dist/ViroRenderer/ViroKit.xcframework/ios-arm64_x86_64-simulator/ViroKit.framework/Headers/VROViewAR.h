@@ -90,6 +90,13 @@ enum class VROCameraPosition;
 - (void)setPaused:(BOOL)paused;
 
 /*
+ The frames per second to draw at, or 0 for the system's choice (60, also on a 120 Hz
+ screen). Over 60 needs a ProMotion screen and CADisableMinimumFrameDurationOnPhone in
+ the app's Info.plist. The screen's own maximum applies.
+ */
+- (void)setPreferredFrameRate:(NSInteger)framesPerSecond;
+
+/*
  Performs an AR hit test with the given ray assuming origin is the camera
  */
 - (std::vector<std::shared_ptr<VROARHitTestResult>>)performARHitTest:(VROVector3f)ray;
@@ -198,5 +205,9 @@ enum class VROCameraPosition;
 // module to be installed (see VROARSessioniOS::setFrontCameraConfigProvider);
 // otherwise this has no effect.
 - (void)setFrontCameraEnabled:(BOOL)enabled;
+
+// Switch to body tracking when YES, on devices that support it (see
+// VROARSessioniOS::setBodyTrackingEnabled).
+- (void)setBodyTrackingEnabled:(BOOL)enabled;
 
 @end

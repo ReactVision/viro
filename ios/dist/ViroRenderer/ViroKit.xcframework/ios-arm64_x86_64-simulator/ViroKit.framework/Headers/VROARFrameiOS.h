@@ -71,6 +71,8 @@ public:
 
     std::shared_ptr<VROARPointCloud> getPointCloud();
     bool getCameraImageY(const uint8_t** data, int* width, int* height) override;
+    bool copyCameraImage(VROCameraImageYUV *outImage) override;
+    int getCameraImageRotation() const override;
 
     // Depth data support (iOS 14.0+ with LiDAR)
     std::shared_ptr<VROTexture> getDepthTexture() override;
@@ -127,6 +129,15 @@ private:
     VROViewport _viewport;
     VROCameraOrientation _orientation;
     std::weak_ptr<VROARSessioniOS> _session;
+
+    // The session's zoom when the frame was made
+    float _zoom;
+
+    /*
+     From the screen to the camera image, both normalized with y down, with the zoom.
+     */
+    CGAffineTransform getScreenToImageTransform() const;
+
     std::shared_ptr<VROARCamera> _camera;
     std::vector<std::shared_ptr<VROARAnchor>> _anchors;
     std::shared_ptr<VROARPointCloud> _pointCloud;

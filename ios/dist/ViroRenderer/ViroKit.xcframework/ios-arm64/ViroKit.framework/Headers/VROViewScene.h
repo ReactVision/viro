@@ -53,6 +53,13 @@ class VRORendererConfiguration;
 - (void)setPaused:(BOOL)paused;
 
 /*
+ The frames per second to draw at, or 0 for the system's choice (60, also on a 120 Hz
+ screen). Over 60 needs a ProMotion screen and CADisableMinimumFrameDurationOnPhone in
+ the app's Info.plist. The screen's own maximum applies.
+ */
+- (void)setPreferredFrameRate:(NSInteger)framesPerSecond;
+
+/*
  Set the background color for this view. This is the color that will be
  rendered behind the scene graph.
  */

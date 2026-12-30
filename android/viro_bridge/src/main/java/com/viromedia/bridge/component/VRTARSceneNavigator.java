@@ -419,6 +419,10 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
 
     private boolean mFrontCameraEnabled = false;
 
+    public boolean isFrontCameraEnabled() {
+        return mFrontCameraEnabled;
+    }
+
     public void setFrontCameraEnabled(boolean enabled) {
         mFrontCameraEnabled = enabled;
         for (int i = 0; i < getChildCount(); i++) {
@@ -1450,6 +1454,31 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
             return;
         }
         arScene.getCameraIntrinsics(callback);
+    }
+
+    /** One AR camera image with its pose; see {@link ARScene#captureCameraFrame}. */
+    public void captureCameraFrame(int maxSide, ARScene.CameraFrameCallback callback) {
+        ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            callback.onFrame(null, 0, 0, null, null, 0);
+            return;
+        }
+        arScene.captureCameraFrame(maxSide, callback);
+    }
+
+    /** Turns the camera's torch on or off, as JSON; see {@link ARScene#setTorchEnabled}. */
+    public void setTorchEnabledJson(boolean enabled, ARScene.RvScanJsonCallback callback) {
+        if (enabled && !getContext().getPackageManager()
+                .hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FLASH)) {
+            callback.onResult("{\"success\":false,\"error\":\"This device has no torch\"}");
+            return;
+        }
+        ARScene arScene = getCurrentARScene();
+        if (arScene == null) {
+            callback.onResult("{\"success\":false,\"error\":\"AR scene not available\"}");
+            return;
+        }
+        arScene.setTorchEnabled(enabled, callback);
     }
 
     /** One camera image for a VPS visual query; see {@link ARScene#captureVPSQueryFrame}. */

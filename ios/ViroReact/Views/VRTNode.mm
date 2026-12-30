@@ -234,6 +234,12 @@ static void VRTMergeAuthoredMaterialProperties(const std::shared_ptr<VROMaterial
             dest->setChromaKeyFilteringEnabled(source->isChromaKeyFilteringEnabled());
             continue;
         }
+        if ([key caseInsensitiveCompare:@"chromaKeyFilteringThreshold"] == NSOrderedSame ||
+            [key caseInsensitiveCompare:@"chromaKeyFilteringSmoothing"] == NSOrderedSame) {
+            dest->setChromaKeyFilteringRange(source->getChromaKeyFilteringThreshold(),
+                                             source->getChromaKeyFilteringSmoothing());
+            continue;
+        }
 
         VROMaterialVisual *destVisual = VRTVisualForMaterialKey(dest, key);
         VROMaterialVisual *sourceVisual = VRTVisualForMaterialKey(source, key);

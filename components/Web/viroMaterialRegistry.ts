@@ -147,6 +147,28 @@ function applyEffects(scene: ViroSceneApi, material: ViroHandle, def: ViroWebMat
   if (chroma != null) {
     const [r, g, b] = parseColorToRGBA(chroma);
     scene.setMaterialChromaKey(material, { r, g, b });
+    const threshold = def.chromaKeyFilteringThreshold;
+    const smoothing = def.chromaKeyFilteringSmoothing;
+    if (typeof threshold === "number" || typeof smoothing === "number") {
+      // Newer than the renderer's oldest supported types.
+      const ranged = scene as ViroSceneApi & {
+        supportsChromaKeyRange?: boolean;
+        setMaterialChromaKeyRange?(material: ViroHandle, threshold: number, smoothing: number): void;
+      };
+      if (ranged.supportsChromaKeyRange && ranged.setMaterialChromaKeyRange) {
+        ranged.setMaterialChromaKeyRange(
+          material,
+          typeof threshold === "number" ? threshold : 0.1,
+          typeof smoothing === "number" ? smoothing : 0.1,
+        );
+      } else {
+        warnUnsupported(
+          "Material chromaKeyFilteringThreshold and chromaKeyFilteringSmoothing",
+          "this build of the web renderer",
+          "Update @reactvision/viro-web-renderer.",
+        );
+      }
+    }
   }
 }
 

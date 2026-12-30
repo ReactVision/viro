@@ -1884,6 +1884,135 @@ public class ARSceneNavigatorModule extends ReactContextBaseJavaModule {
         });
     }
 
+    /**
+     * The AR camera's image with its intrinsics, pose and time. options: maxSide, quality (0 to 1),
+     * format ("jpeg" or "rgba"), output ("file" or "base64") and fileName. Resolves JSON.
+     */
+    @ReactMethod
+    public void captureCameraFrame(final int sceneNavTag, final ReadableMap options, final Promise promise) {
+        final int maxSide = options.hasKey("maxSide") ? options.getInt("maxSide") : 1920;
+        final int quality = (int) Math.round(100 * (options.hasKey("quality") ? options.getDouble("quality") : 0.9));
+        final boolean raw = options.hasKey("format") && "rgba".equals(options.getString("format"));
+        final boolean toFile = !raw && !(options.hasKey("output") && "base64".equals(options.getString("output")));
+        final String fileName = options.hasKey("fileName") ? options.getString("fileName") : null;
+        UIManager uiManager = UIManagerHelper.getUIManager(getReactApplicationContext(), sceneNavTag);
+        if (uiManager == null) { promise.resolve(rvJson("success", false, "error", "UIManager not available")); return; }
+        ((FabricUIManager) uiManager).addUIBlock(new com.facebook.react.fabric.interop.UIBlock() {
+            @Override public void execute(com.facebook.react.fabric.interop.UIBlockViewResolver viewResolver) {
+                try {
+                    View view = viewResolver.resolveView(sceneNavTag);
+                    if (!(view instanceof VRTARSceneNavigator)) {
+                        promise.resolve(rvJson("success", false, "error", "AR navigator is not mounted yet"));
+                        return;
+                    }
+                    final int turn = cameraImageRotation(view, ((VRTARSceneNavigator) view).isFrontCameraEnabled());
+                    ((VRTARSceneNavigator) view).captureCameraFrame(maxSide,
+                            (rgba, width, height, intrinsics, worldFromCamera, timestamp) -> {
+                        if (rgba == null || rgba.length == 0) {
+                            promise.resolve(rvJson("success", false, "error", "No camera frame yet"));
+                            return;
+                        }
+                        // Encoded off the UI thread.
+                        Thread worker = new Thread(() -> {
+                            try {
+                                JSONArray pose = new JSONArray();
+                                for (float v : worldFromCamera) pose.put((double) v);
+                                String key = toFile ? "uri" : "base64";
+                                String image;
+                                if (raw) {
+                                    image = Base64.encodeToString(rgba, Base64.NO_WRAP);
+                                } else {
+                                    image = encodeCameraJpeg(rgba, width, height, quality, toFile, fileName);
+                                }
+                                promise.resolve(rvJson("success", true, key, image, "width", width, "height", height,
+                                        "fx", (double) intrinsics[0], "fy", (double) intrinsics[1],
+                                        "cx", (double) intrinsics[2], "cy", (double) intrinsics[3],
+                                        "worldFromCamera", pose, "timestamp", timestamp, "displayRotation", turn));
+                            } catch (Throwable e) {
+                                // Includes OutOfMemoryError: the Promise must still settle.
+                                promise.resolve(rvJson("success", false, "error", "Could not encode the image: " + e));
+                            }
+                        }, "ViroCameraFrame");
+                        worker.setDaemon(true);
+                        worker.start();
+                    });
+                } catch (Exception e) {
+                    promise.resolve(rvJson("success", false, "error", String.valueOf(e.getMessage())));
+                }
+            }
+        });
+    }
+
+    /** Degrees to turn the camera's image clockwise for it to be upright on the screen now. */
+    private int cameraImageRotation(View view, boolean front) {
+        int display = view.getDisplay() != null ? view.getDisplay().getRotation() * 90 : 0;
+        int sensor = front ? 270 : 90; // Nearly every phone's
+        try {
+            android.hardware.camera2.CameraManager manager = (android.hardware.camera2.CameraManager)
+                    getReactApplicationContext().getSystemService(Context.CAMERA_SERVICE);
+            int wanted = front ? android.hardware.camera2.CameraMetadata.LENS_FACING_FRONT
+                    : android.hardware.camera2.CameraMetadata.LENS_FACING_BACK;
+            for (String id : manager.getCameraIdList()) {
+                android.hardware.camera2.CameraCharacteristics camera = manager.getCameraCharacteristics(id);
+                Integer facing = camera.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING);
+                Integer angle = camera.get(android.hardware.camera2.CameraCharacteristics.SENSOR_ORIENTATION);
+                if (facing != null && facing == wanted && angle != null) {
+                    sensor = angle;
+                    break;
+                }
+            }
+        } catch (Exception e) {
+            // The usual angle stands
+        }
+        return (front ? sensor + display : sensor - display + 360) % 360;
+    }
+
+    /** RGBA pixels as a JPEG: the uri of a file in the cache folder, or base64. */
+    private String encodeCameraJpeg(byte[] rgba, int width, int height, int quality, boolean toFile,
+                                    String fileName) throws java.io.IOException {
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(width, height,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(rgba));
+            int q = Math.max(1, Math.min(100, quality));
+            if (!toFile) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, out);
+                return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            }
+            String name = fileName == null || fileName.isEmpty()
+                    ? "camera-" + java.util.UUID.randomUUID() : new java.io.File(fileName).getName();
+            java.io.File file = new java.io.File(getReactApplicationContext().getCacheDir(), name + ".jpg");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, out);
+            }
+            return android.net.Uri.fromFile(file).toString();
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    /** Turns the AR camera's torch on or off. Resolves JSON. */
+    @ReactMethod
+    public void setTorchEnabled(final int sceneNavTag, final boolean enabled, final Promise promise) {
+        UIManager uiManager = UIManagerHelper.getUIManager(getReactApplicationContext(), sceneNavTag);
+        if (uiManager == null) { promise.resolve(rvJson("success", false, "error", "UIManager not available")); return; }
+        ((FabricUIManager) uiManager).addUIBlock(new com.facebook.react.fabric.interop.UIBlock() {
+            @Override public void execute(com.facebook.react.fabric.interop.UIBlockViewResolver viewResolver) {
+                try {
+                    View view = viewResolver.resolveView(sceneNavTag);
+                    if (!(view instanceof VRTARSceneNavigator)) {
+                        promise.resolve(rvJson("success", false, "error", "AR navigator is not mounted yet"));
+                        return;
+                    }
+                    ((VRTARSceneNavigator) view).setTorchEnabledJson(enabled, json -> promise.resolve(json));
+                } catch (Exception e) {
+                    promise.resolve(rvJson("success", false, "error", String.valueOf(e.getMessage())));
+                }
+            }
+        });
+    }
+
     /** A JSON object string from key/value pairs; values are escaped by JSONObject. */
     private static String rvJson(Object... keyValues) {
         JSONObject object = new JSONObject();

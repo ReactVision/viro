@@ -147,7 +147,16 @@ export type ViroMaterial = {
   emissionTexture?: any; // TODO: types
   emissionColor?: ColorValue;
   diffuseColor?: ColorValue;
+  /** Colors near this one are transparent, for "green screen" pictures and videos. */
   chromaKeyFilteringColor?: ColorValue;
+  /** How far from `chromaKeyFilteringColor` a color can be and still be fully
+   *  transparent, 0 to 1. Lower it when other colors disappear too, raise it when
+   *  some of the background stays. It is a distance between colors that leaves
+   *  brightness out: pure green and gray are about 0.53 apart. Default 0.1. */
+  chromaKeyFilteringThreshold?: number;
+  /** How much further colors keep fading before they are opaque, 0 to 1. Raise it to
+   *  soften a colored border around the subject. Default 0.1. */
+  chromaKeyFilteringSmoothing?: number;
   wrapS?: "Clamp" | "Repeat" | "Mirror";
   wrapT?: "Clamp" | "Repeat" | "Mirror";
   minificationFilter?: "Nearest" | "Linear";

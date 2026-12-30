@@ -429,6 +429,12 @@ RCT_EXPORT_METHOD(updateShaderUniform:(NSString *)materialName
             } else if ([@"cullMode" caseInsensitiveCompare:materialPropertyName] == NSOrderedSame) {
                 VROCullMode cullMode = [self convertCullMode:material[key]];
                 vroMaterial->setCullMode(cullMode);
+            } else if ([@"chromaKeyFilteringThreshold" caseInsensitiveCompare:materialPropertyName] == NSOrderedSame) {
+                NSNumber *number = material[key];
+                vroMaterial->setChromaKeyFilteringRange([number floatValue], vroMaterial->getChromaKeyFilteringSmoothing());
+            } else if ([@"chromaKeyFilteringSmoothing" caseInsensitiveCompare:materialPropertyName] == NSOrderedSame) {
+                NSNumber *number = material[key];
+                vroMaterial->setChromaKeyFilteringRange(vroMaterial->getChromaKeyFilteringThreshold(), [number floatValue]);
             } else if ([@"bloomThreshold" caseInsensitiveCompare:materialPropertyName]  == NSOrderedSame){
                 NSNumber *number =  material[key];
                 vroMaterial->setBloomThreshold([number floatValue]);

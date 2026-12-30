@@ -18,6 +18,7 @@ import {
   NativeModules,
   NativeSyntheticEvent,
   Platform,
+  processColor,
   requireNativeComponent,
   StyleSheet,
   Text,
@@ -2454,6 +2455,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
       provider,
       cloudAnchorProvider,
       geospatialAnchorProvider,
+      worldMeshConfig,
       ...restProps
     } = this.props;
 
@@ -2471,6 +2473,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
           geospatialAnchorProvider={
             provider ?? geospatialAnchorProvider ?? "reactvision"
           }
+          worldMeshConfig={nativeWorldMeshConfig(worldMeshConfig)}
           viroAppProps={appProps ?? {}}
           currentSceneIndex={this.state.currentSceneIndex}
           style={styles.container}
@@ -2483,6 +2486,14 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
       </View>
     );
   }
+}
+
+/** React Native converts the colors of props and styles, not one inside an object prop. */
+function nativeWorldMeshConfig(config?: ViroWorldMeshConfig) {
+  if (config?.debugDrawColor == null) return config;
+  const { debugDrawColor, ...rest } = config;
+  const color = processColor(debugDrawColor);
+  return color == null ? rest : { ...rest, debugDrawColor: color };
 }
 
 const styles = StyleSheet.create({

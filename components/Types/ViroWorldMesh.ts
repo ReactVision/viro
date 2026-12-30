@@ -6,6 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type { ColorValue } from "react-native";
+
 /**
  * Configuration for world mesh generation and physics properties.
  */
@@ -78,6 +80,12 @@ export type ViroWorldMeshConfig = {
    * @default false
    */
   debugDrawEnabled?: boolean;
+
+  /**
+   * Color of the lines `debugDrawEnabled` draws. Its alpha is ignored.
+   * @default "red"
+   */
+  debugDrawColor?: ColorValue;
 
   /**
    * Fuse depth frames into a surface that persists across them, instead of rebuilding from the

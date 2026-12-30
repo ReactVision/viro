@@ -83,6 +83,14 @@ public:
     }
 
     /*
+     Sets the color (0 to 1 per channel) of everything drawn this frame. clear() puts it back to
+     red, so what draws after without setting one keeps its own look.
+     */
+    void setBrushColor(VROVector3f color) {
+        _brushColor = color;
+    }
+
+    /*
      When enabled, lines are depth-tested against the scene (occluded by closer surfaces).
      Default false to preserve the original overlay behavior.
      */
@@ -97,6 +105,8 @@ private:
     std::map<std::shared_ptr<const VROPolylineSegments>, std::shared_ptr<VROPolyline>> _lineSetPolylines;
     std::shared_ptr<VROMaterial> _material;
     float _brushThickness;
+    VROVector3f _brushColor = { 1, 0, 0 };
+    VROVector3f _materialColor = { 1, 0, 0 };
     bool _depthTestEnabled = false;
 };
 

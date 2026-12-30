@@ -96,6 +96,7 @@ struct VROWorldMeshConfig {
     float debugDrawLineThickness = 0.004f; // Line thickness for wireframe (meters). 1mm was under a
                                            // screen pixel at arm's length, which is why the lines
                                            // shimmered and dropped out.
+    VROVector3f debugDrawColor = { 1, 0, 0 }; // Wireframe color, 0 to 1 per channel.
 };
 
 /**

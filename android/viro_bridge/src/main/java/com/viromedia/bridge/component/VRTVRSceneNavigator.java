@@ -51,6 +51,11 @@ public class VRTVRSceneNavigator extends VRT3DSceneNavigator {
     private boolean mNeedsSetVrMode = true;
     private boolean mVrMode = true;
 
+    // Its view managers do not export the event, and React refuses one it does not know.
+    @Override
+    protected void emitTabSwitchEvent() {
+    }
+
     private static class StartupListenerGVR implements ViroViewGVR.StartupListener {
 
         private WeakReference<VRTVRSceneNavigator> mNavigator;

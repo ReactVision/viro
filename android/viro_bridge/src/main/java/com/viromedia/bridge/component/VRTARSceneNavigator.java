@@ -339,22 +339,6 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
     }
 
     /**
-     * Emit an event to the React side indicating a tab switch was detected.
-     * The React component will listen for this event and trigger a remount.
-     */
-    private void emitTabSwitchEvent() {
-        WritableMap event = Arguments.createMap();
-        event.putString("type", "tabSwitch");
-
-        try {
-            ViroEventEmitter.emit(mReactContext, getId(), "onTabSwitch", event);
-            android.util.Log.i(TAG, "  Tab switch event emitted to React");
-        } catch (Exception e) {
-            android.util.Log.e(TAG, "  Failed to emit tab switch event: " + e.getMessage());
-        }
-    }
-
-    /**
      * onARSessionError: the AR session could not start. {@code error} is one of
      * ViroViewARCore.StartupError's names (CAMERA_PERMISSIONS_NOT_GRANTED, ARCORE_NOT_SUPPORTED,
      * ARCORE_NOT_INSTALLED, ARCORE_USER_DECLINED_INSTALL, ...).

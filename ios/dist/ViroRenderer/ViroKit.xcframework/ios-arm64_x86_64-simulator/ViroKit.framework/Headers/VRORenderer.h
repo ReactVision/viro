@@ -91,6 +91,14 @@ public:
     void setPointOfView(std::shared_ptr<VRONode> node);
 
     /*
+     For AR views, before each prepareFrame: put the point of view where the device is.
+     The deviceNode is the view's own point of view, used while the scene has set none. A
+     point of view set by the scene (ViroARCamera) has its node moved, and with it what is
+     attached to the camera. An orbit camera defines its own position and is left alone.
+     */
+    void moveDevicePointOfView(std::shared_ptr<VRONode> deviceNode, VROVector3f position);
+
+    /*
      Set the delegate that can be used to respond to renderer state changes.
      */
     void setDelegate(std::shared_ptr<VRORenderDelegateInternal> delegate);

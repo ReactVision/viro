@@ -1,6 +1,9 @@
 import { ConfigPlugin } from "@expo/config-plugins";
 import { withViroAndroid } from "./withViroAndroid";
 import { withViroIos } from "./withViroIos";
+import { loadEskiuPlugin, resolveRenderer } from "./util/renderer";
+import type { ViroRenderer } from "./util/renderer";
+import { resolveViroOptions } from "./util/viroPluginOptions";
 
 const CAMERA_USAGE = "Allow $(PRODUCT_NAME) to use your camera";
 const MICROPHONE_USAGE = "Allow $(PRODUCT_NAME) to use your microphone";
@@ -34,6 +37,20 @@ export type IosLinkage = "dynamic" | "static";
  * Options interface for configuring expo plugin
  */
 export interface ViroConfigurationOptions {
+  /**
+   * EXPERIMENTAL. The engine that draws the scenes on iOS, Android, Quest and visionOS.
+   * - "virocore": ViroReact's own renderer.
+   * - "eskiu": the Eskiu engine, from the @eskiu/react-native-viro package, which the app
+   *   installs. It has no Cardboard (GVR). The app's metro.config.js has to use withViroRenderer
+   *   from "@reactvision/react-viro/metro".
+   *
+   * It is a build choice: run `npx expo prebuild --clean` after changing it. The web is the same
+   * with either.
+   *
+   * DEFAULTS TO: "virocore"
+   */
+  renderer?: ViroRenderer;
+
   /**
    * iOS framework linkage type.
    * When set to "dynamic", uses dynamic frameworks which is required for ARCore SDK.
@@ -279,6 +296,12 @@ export const DEFAULTS = {
 const withViro: ConfigPlugin<ViroConfigurationOptions> = (config, props) => {
   // New Architecture is the only architecture in Expo SDK 53+ (and the React
   // Native versions ViroReact supports), so there is nothing to validate here.
+
+  const options = resolveViroOptions(config, props);
+  if (resolveRenderer(options) === "eskiu") {
+    const projectRoot = config._internal?.projectRoot ?? process.cwd();
+    return loadEskiuPlugin(projectRoot)(config, options);
+  }
 
   // Apply platform-specific configurations
   config = withViroIos(config, props);

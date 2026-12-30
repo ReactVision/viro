@@ -19,6 +19,11 @@
 ### Changed
 
 - **The published JavaScript no longer repeats TypeScript's helpers in every file (`dist`, #672).** They come from `tslib`, a new dependency that installs with the package.
+- **Android: the world mesh follows the room more closely (`worldMeshEnabled`, `viro_renderer-release.aar`).** The whole depth image goes into it, not a sample of its points, space the camera sees through is cleared, and doubtful depth needs a second image to agree. On a recorded walk through one room (Pixel 6 Pro), the points within 10 cm of the mesh went from 52% to 85%. `stride` and `minConfidence` no longer apply there; `maxDepth` does.
+- **A saved world mesh made from depth has far fewer triangles (`snapshotWorldMeshToFile`).** A recorded room went from 506,000 to 153,000 with the same accuracy. Its vertices are no longer evenly spread, so code that measures a room from them has to weigh by area. Meshes from LiDAR are as before.
+- **The world mesh wireframe is finer and holds still (`debugDrawEnabled`).** Up to 30,000 lines instead of 6,000, and they stay in place as the room grows.
+- **Fast and small physics bodies stop at walls, floors and the world mesh.** They could pass through anything thin. In a bench test of drops onto a scanned floor, 62% of 5 cm balls fell through; now none. Objects of 3 cm and less still can.
+- **iOS and Android: a model with large textures no longer stops the scene while it loads (`Viro3DObject`).** Four 4096 px textures held it for about half a second; now 2 ms.
 
 ### Fixed
 
@@ -39,6 +44,13 @@
 - **iOS and Android: a `ViroARCamera` no longer pins the AR world to the phone (`ViroKit`, `viro_renderer-release.aar`, #636).** While it was mounted the view turned with the phone but did not move, so content kept its distance from it. The camera's children follow the phone.
 - **A texture on a `ViroSphere` is no longer mirrored seen from outside (`ViroKit`, `viro_renderer-release.aar`, #511).** A globe showed its continents reversed. **This changes existing apps:** one that mirrored its picture to make up for it has to stop, and one that looks at a texture from inside a sphere with a `cullMode` of `None` or `Front` should set `facesOutward={false}`. Spheres that already set it, 360 images and videos, and portals look the same. On the web it needs a `@reactvision/viro-web-renderer` built with it.
 - **iOS: taking a screenshot no longer freezes the camera for several frames (`takeScreenshot`, `ViroKit`).** The picture is compressed and written in the background, and the promise resolves once the file is there.
+- **The world mesh wireframe no longer slows the camera (`debugDrawEnabled`).** A room-sized mesh ran at about 5 frames a second on a Pixel 6 Pro; now at the camera's 30.
+- **Android: objects collide with the world mesh on slower devices too.** The physics shape of each mesh was dropped when the next one arrived, so it could never be ready.
+- **Android: changing `worldMeshConfig` keeps the room.** Turning the wireframe on or off put `voxelSize` and `maxMemoryMB` back to their defaults and started the mesh over.
+- **Android: depth comes back after ARCore loses tracking.** The world mesh and occlusion could stop for as long as the session ran, and an old depth image could be used again, which grew surfaces that are not there.
+- **Android: a plane's `vertices` and `center` match its anchor (`ViroARPlane`).** They moved away from it as the plane grew, by 25 cm in the middle case on a recorded walk.
+- **A damaged, empty or cut-off GLB or glTF calls `onError` instead of crashing the app (`Viro3DObject`).**
+- **Android: several copies of one bundled model can load at once, and downloaded models do not stay in the cache (`Viro3DObject`).** Eight copies mounted together crashed the app.
 
 ## v3.6.0 — 22 December 2026
 

@@ -1,31 +1,54 @@
 # Release Notes
 
-## v3.6.0
+## v3.7.0 (unreleased)
 
-**Phones, Vision Pro and Quest can share one co-location room through a VPS location, Android records AR sessions and runs the object detector without costing camera frames, a late `stopRecording()` returns the real result, and fixes for auto-lock on iOS and camera refusals on Android 17.**
+**The AR camera opens up: torch, zoom, its images with their pose, and its focal length. New: measuring real things, body tracking and 120 frames a second on iOS, and Draco models. The Android world mesh is more accurate, and many Android crashes on entering and leaving scenes are gone.**
 
-### Co-location across device families
+### The AR camera
 
-- **`vpsLocationFrameSource(locationId, options)`** gives every device the same frame: the VPS location's map. Phones join by image, through the `<ViroVPS>` the app has mounted; Vision Pro joins by geometry from ARKit's scene mesh; Quest joins by geometry from the planes the app passes in. Every path uses the room key `vps:<locationId>`, and `path` says which one was taken. The web is not supported yet.
-- **`registerGeometryInLocation()`** and the helpers behind it (`vpsGeometryFrameSource`, `encodeRVWM`, `worldMeshFromPlanes`, `frameFromMapTransform`, `visionOSSceneMeshCapture`, `planesMeshCapture`, `geometryRefusalMessage`) are exported for apps that build their own flow. A refusal comes with a reason the user can act on.
-- **visionOS:** `sceneMeshStart`, `sceneMeshState` and `sceneMeshSnapshot` on `ViroVisionOSModule` read the room from scene reconstruction, started only when asked.
-- **`getVPSLocalization()` returns `worldFromMap`** once converged.
+On `arSceneNavigator`, for iOS and Android:
 
-Joining by geometry needs a VPS server with geometry registration turned on and a location whose map was built with a mesh.
+- **`setTorchEnabled(true)`** turns the torch on while AR runs. iOS 16 and later, and Android.
+- **`setCameraZoom(2)`** zooms in up to 10 times. The camera image and the scene grow together, and taps, hit tests and occlusion follow. It crops the image; it does not change lens.
+- **`captureCameraFrame()`** gives the camera's image without the scene, as a JPEG file, base64 or raw pixels, with its intrinsics, pose and time.
+- **`startCameraFrames(options, onFrame)`** hands those images to the app while AR runs, up to 30 a second, for reading text or codes or for a model of your own.
+- **`getCameraIntrinsics()`** gives the focal length and principal point in pixels.
 
-### Performance
+### New
 
-- **Android: AR session recording runs off the render thread.** A Pixel 6 Pro records at 30 fps in a release build (26 to 27 before), with no frames lost at the start and no frame recorded twice.
-- **Android: `ViroObjectDetector` asks only for the frames it uses,** and they are converted off the render thread: about 3 conversions a second instead of 23, the camera at 30 fps (25 to 27 before), and more detections, since inference no longer competes with conversions it throws away.
+- **`ViroMeasure`** measures real things: points on surfaces, the lines between them and their lengths, in metric or imperial units.
+- **iOS: body tracking.** `bodyTrackingEnabled` and `onBodyTracking` on `ViroARSceneNavigator` give 17 joints of the person in the rear camera. It needs an A12 chip or later. Other iPhones, and Android, answer `supported: false`.
+- **iOS: up to 120 frames a second** with `maxFrameRate={120}` on `ViroARSceneNavigator` and `Viro3DSceneNavigator`. The default stays at 60, and so does the camera image in AR.
+- **GLB and glTF models with Draco compressed meshes load** on every platform.
+- **`chromaKeyFilteringThreshold` and `chromaKeyFilteringSmoothing`** set how much a chroma key removes and how soft its edge is.
+- **`worldMeshConfig.debugDrawColor`** sets the color of the world mesh wireframe.
 
-### Recording
+### World mesh and physics
 
-- **A `stopRecording()` that arrives after its AR screen has closed returns the recording's result** on Android and iOS, instead of a failure.
-- **Android: a scene torn down mid-recording stops its own recording,** and the torch goes off.
+- **Android: the mesh follows the room more closely.** On a recorded walk through one room (Pixel 6 Pro), the points within 10 cm of it went from 52% to 85%.
+- **The wireframe no longer slows the camera,** has up to 30,000 lines and holds still as the room grows.
+- **Fast and small objects stop at walls, floors and the world mesh** instead of passing through.
+- **Saving a mesh no longer freezes the app,** and one made from depth has about a third of the triangles.
+- **Android: depth comes back after ARCore loses tracking,** and changing `worldMeshConfig` keeps the room.
 
 ### Fixes
 
-- **iOS: the phone auto-locks again after a Viro view closes.**
-- **Android 17: a camera refused for good is reported** instead of leaving the scene black.
-- **Android: a `ViroGeometry` no longer disappears** when its node's origin leaves the view.
-- **Android: a hit test that arrives during teardown resolves with no hits** instead of crashing.
+- **Android: entering and leaving scenes.** No more crashes when one AR screen replaces another, when a screen closes while its files load, or after a scene with looping model animations. A `Viro3DSceneNavigator` draws again after another screen covered it.
+- **iOS and Android: a `ViroARCamera` no longer pins the AR world to the phone.**
+- **iOS: taps and gestures land under the finger in landscape.**
+- **iOS: Viro no longer changes how the whole app removes its views,** so other views keep their gestures and interactions.
+- **iOS: a screenshot no longer freezes the camera,** and planes and markers survive turning `frontCameraEnabled` on or off.
+- **iOS: `ViroObjectDetector` sees the picture the right way up,** and finds more objects.
+- **Models with large textures no longer stop the scene while they load,** and a damaged file calls `onError` instead of crashing.
+- **Android: a plane's `vertices` and `center` match its anchor.**
+- **Web: a camera's children turn with the view in AR,** and `ViroARSceneNavigator` warns about props browsers cannot give.
+
+### Check when upgrading
+
+- **Textures on a `ViroSphere` are no longer mirrored seen from outside.** If you mirrored the picture to make up for it, stop. If you look at a texture from inside a sphere with a `cullMode` of `None` or `Front`, set `facesOutward={false}`. 360 images and videos look the same.
+- **iOS: `boundingBox` of `ViroObjectDetector` is upright in portrait.** Remove any code of your own that turned it. `screenBoundingBox` and `worldPosition` did not change.
+- **Android: the scene of a `Viro3DSceneNavigator` starts over after another screen covered it.** Keep state you need outside the scene.
+- **Android: lists inside a cloud or geospatial anchor are arrays,** as on iOS. Remove any `JSON.parse` of `tags` or `assets`.
+- **120 frames a second without the Expo plugin** needs `CADisableMinimumFrameDurationOnPhone` set to true in Info.plist.
+- **Code that measures a room from a saved mesh's vertices** has to weigh by area: they are no longer evenly spread.
+- **Web:** Draco, the chroma key range and the sphere texture need the `@reactvision/viro-web-renderer` released with this version.

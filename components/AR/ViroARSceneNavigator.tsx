@@ -99,6 +99,7 @@ import {
   ViroCameraFrameOptions,
   ViroCameraFrameResult,
   ViroCameraFramesOptions,
+  ViroCameraZoomResult,
   ViroTorchResult,
   ViroVPSQueryFrameResult,
   ViroVPSLocalizationResult,
@@ -1396,6 +1397,29 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
   };
 
   /**
+   * Enlarges the camera image and the scene over it around the center of the screen, 1
+   * (not at all) to 10 times; call it from a button or a pinch. Taps, hit tests and
+   * occlusion follow it. The image is cropped, not taken with another lens, so it gets
+   * softer, and tracking and the sizes in the scene stay as they are. iOS and Android;
+   * headsets answer `success: false`. In a scene without AR, change `fieldOfView` of a
+   * `ViroCamera` instead.
+   */
+  _setCameraZoom = async (zoom: number): Promise<ViroCameraZoomResult> => {
+    try {
+      const raw = await ViroARSceneNavigatorModule.setCameraZoom(
+        findNodeHandle(this._component),
+        Number.isFinite(zoom) ? zoom : 1
+      );
+      const result = typeof raw === "string" ? JSON.parse(raw) : raw;
+      return result?.success
+        ? { success: true, zoom: result.zoom }
+        : { success: false, error: String(result?.error ?? "Could not change the zoom") };
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
+  };
+
+  /**
    * One image of the AR camera, without the scene, with its intrinsics and the
    * camera's pose when it was taken; see {@link ViroCameraFrame}. By default a JPEG
    * file in the app's cache folder. iOS and Android; headsets answer `success: false`.
@@ -2338,6 +2362,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     captureVPSQueryFrame: this._captureVPSQueryFrame,
     getCameraIntrinsics: this._getCameraIntrinsics,
     setTorchEnabled: this._setTorchEnabled,
+    setCameraZoom: this._setCameraZoom,
     captureCameraFrame: this._captureCameraFrame,
     startCameraFrames: this._startCameraFrames,
     getVPSLocalization: this._getVPSLocalization,
@@ -2434,6 +2459,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     captureVPSQueryFrame: this._captureVPSQueryFrame,
     getCameraIntrinsics: this._getCameraIntrinsics,
     setTorchEnabled: this._setTorchEnabled,
+    setCameraZoom: this._setCameraZoom,
     captureCameraFrame: this._captureCameraFrame,
     startCameraFrames: this._startCameraFrames,
     getVPSLocalization: this._getVPSLocalization,

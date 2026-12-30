@@ -1592,6 +1592,24 @@ RCT_EXPORT_METHOD(captureCameraFrame:(nonnull NSNumber *)reactTag
     }];
 }
 
+// Enlarges the camera image and the scene; JSON like the rv* methods.
+RCT_EXPORT_METHOD(setCameraZoom:(nonnull NSNumber *)reactTag
+                             zoom:(double)zoom
+                          resolve:(RCTPromiseResolveBlock)resolve
+                           reject:(RCTPromiseRejectBlock)reject) {
+    [self rv_withViewForTag:reactTag block:^(RCTViewRegistry *viewRegistry) {
+        @try {
+            VRTView *view = (VRTView *)RCTPaperViewOrCurrentView([viewRegistry viewForReactTag:reactTag]);
+            if (![view isKindOfClass:[VRTARSceneNavigator class]]) {
+                resolve(RVJsonString(@{@"success": @NO, @"error": @"AR navigator is not mounted yet"})); return;
+            }
+            resolve(RVJsonString([(VRTARSceneNavigator *)view setCameraZoom:(float)zoom]));
+        } @catch (NSException *ex) {
+            resolve(RVJsonString(@{@"success": @NO, @"error": ex.reason ?: ex.name}));
+        }
+    }];
+}
+
 // Turns the AR camera's torch on or off; JSON like the rv* methods.
 RCT_EXPORT_METHOD(setTorchEnabled:(nonnull NSNumber *)reactTag
                           enabled:(BOOL)enabled

@@ -473,7 +473,8 @@ static NSString * const kRVWatermarkURL =
         postNotificationName:kVROARFrameNotification
                       object:nil
                     userInfo:@{@"session": nativeSession,
-                               @"viewport": [NSValue valueWithCGSize:viewAR.bounds.size]}];
+                               @"viewport": [NSValue valueWithCGSize:viewAR.bounds.size],
+                               @"zoom": @(sessioniOS->getCameraZoom())}];
 }
 
 - (void)startVideoRecording:(NSString *)fileName
@@ -2197,6 +2198,19 @@ static NSArray *rvParseAnchorArrayJson(NSString *json) {
         }
         completion(result);
     });
+}
+
+- (NSDictionary *)setCameraZoom:(float)zoom {
+    std::shared_ptr<VROARSession> arSession = _vroView ? [(VROViewAR *)_vroView getARSession] : nullptr;
+    if (!arSession) {
+        return @{@"success": @NO, @"error": @"No active AR session"};
+    }
+    if (!arSession->supportsCameraZoom()) {
+        return @{@"success": @NO, @"error": @"This AR session has no camera image to enlarge"};
+    }
+    // The main thread is iOS's render thread
+    arSession->setCameraZoom(zoom);
+    return @{@"success": @YES, @"zoom": @(arSession->getCameraZoom())};
 }
 
 - (NSDictionary *)setTorchEnabled:(BOOL)enabled {

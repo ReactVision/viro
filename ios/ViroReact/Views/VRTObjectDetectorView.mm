@@ -280,6 +280,7 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
     if (!snapshot) return;
     // The AR view's size in points, which is not the screen's when the window is resized.
     CGSize viewport = [note.userInfo[@"viewport"] CGSizeValue];
+    CGFloat zoom = note.userInfo[@"zoom"] ? [note.userInfo[@"zoom"] doubleValue] : 1;
 
     CFTimeInterval now = CACurrentMediaTime();
     CFTimeInterval minInterval = 1.0 / (double)(_maxFPS > 0 ? _maxFPS : kDefaultMaxFPS);
@@ -327,7 +328,7 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
             NSArray *detections = rawDetections;
             if (rawDetections.count > 0) {
                 ARFrame *fresh = arSession.currentFrame;
-                if (fresh) detections = [ss _addWorldPositions:rawDetections toFrame:fresh viewport:viewport];
+                if (fresh) detections = [ss _addWorldPositions:rawDetections toFrame:fresh viewport:viewport zoom:zoom];
             }
             ss->_onDetectionViro(@{@"detections": detections});
         });
@@ -430,7 +431,8 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
 //   landscape_x = cy_portrait,  landscape_y = 1 - cx_portrait  (inverse of 90° CW)
 - (NSArray<NSDictionary *> *)_addWorldPositions:(NSArray<NSDictionary *> *)dets
                                         toFrame:(ARFrame *)frame
-                                       viewport:(CGSize)vp {
+                                       viewport:(CGSize)vp
+                                           zoom:(CGFloat)zoom {
     if (!dets.count || vp.width <= 0 || vp.height <= 0) return dets;
 
     // Map detection boxes to screen pixels using ARKit's own displayTransform.
@@ -446,6 +448,9 @@ static inline VROCenterCrop VROCenterCropCompute(size_t srcW, size_t srcH) {
     CGAffineTransform displayTransform =
         [frame displayTransformForOrientation:UIInterfaceOrientationPortrait
                                  viewportSize:vp];
+    // The zoom enlarges the image around the center of the view
+    CGFloat margin = 0.5 * (1 - zoom);
+    displayTransform = CGAffineTransformConcat(displayTransform, CGAffineTransformMake(zoom, 0, 0, zoom, margin, margin));
 
     // Box coords are normalized within the centre-square crop [0,1]. Invert the crop
     // (recomputed identically to _preprocessARPixelBuffer:) to recover the

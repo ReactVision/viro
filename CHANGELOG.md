@@ -11,6 +11,8 @@
 - **How much a chroma key removes can be set (`chromaKeyFilteringThreshold`, `chromaKeyFilteringSmoothing` in `ViroMaterials`, #76).** They were fixed at 0.1, which is still the default. iOS, Android and, with a newer `@reactvision/viro-web-renderer`, the web.
 - **The AR camera's image can be read with its pose (`arSceneNavigator.captureCameraFrame()`, #21).** A JPEG file, base64 or raw RGBA pixels, without the scene, at the size asked for, with the intrinsics of that image, the camera's pose in the AR world and when it was taken. `displayRotation` says how far to turn it to be upright. iOS and Android.
 - **An app can read the camera's images while AR runs (`arSceneNavigator.startCameraFrames(options, onFrame)`, #471).** For reading text or codes, or for a model of the app's own: up to 30 a second, 5 by default. The next image is taken once `onFrame` is done, so a slow reader does not build up a queue. Returns the function that stops it.
+- **Real things can be measured (`ViroMeasure`, #217).** A component inside `ViroARScene`: `addPoint()` puts a point on the surface at the center of the view, or where the user tapped, and it draws the lines between the points with their lengths, in metric or imperial units. `undo()`, `clear()` and `onChange` with each length and the total in meters. The points go to detected planes or depth before feature points.
+- **The AR camera can zoom in (`arSceneNavigator.setCameraZoom(2)`, #219).** From 1 to 10 times, for a button or a pinch. The camera image and the scene grow together around the center of the screen, and taps, hit tests, occlusion and the object detector's boxes follow. It crops the image, so tracking does not change. iOS and Android.
 
 ### Changed
 

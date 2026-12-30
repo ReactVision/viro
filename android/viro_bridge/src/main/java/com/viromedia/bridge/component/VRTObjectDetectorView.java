@@ -583,6 +583,15 @@ public class VRTObjectDetectorView extends FrameLayout {
         double sw = fw / cw * viewW;
         double sh = fh / ch * viewH;
 
+        // The zoom enlarges what the view shows around its center
+        if (mViroView.getParent() instanceof VRTARSceneNavigator) {
+            double zoom = ((VRTARSceneNavigator) mViroView.getParent()).getCameraZoom();
+            sx = (sx - viewW / 2.0) * zoom + viewW / 2.0;
+            sy = (sy - viewH / 2.0) * zoom + viewH / 2.0;
+            sw *= zoom;
+            sh *= zoom;
+        }
+
         // React Native lays out the overlay in density-independent pixels (dp), and iOS already
         // emits points (dp-equivalent, via ARKit's point-based viewport). But viewW/viewH and thus
         // sx/sy above are PHYSICAL pixels (mViroView.getWidth()). Convert to dp so the boxes line up

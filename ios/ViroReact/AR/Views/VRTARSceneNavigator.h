@@ -307,6 +307,8 @@ typedef void (^GeospatialAnchorCompletionHandler)(BOOL success,
 // The AR camera's image with its intrinsics, pose and time. options: maxSide, quality (0 to 1),
 // format ("jpeg" or "rgba"), output ("file" or "base64") and fileName.
 - (void)captureCameraFrame:(NSDictionary *)options completion:(void (^)(NSDictionary *result))completion;
+// Enlarges the camera image and the scene, 1 to 10: {success, zoom} or {success, error}.
+- (NSDictionary *)setCameraZoom:(float)zoom;
 // Turns the camera's torch on or off: {success} or {success, error}.
 - (NSDictionary *)setTorchEnabled:(BOOL)enabled;
 - (void)getCameraIntrinsics:(void (^)(NSDictionary *result))completion;

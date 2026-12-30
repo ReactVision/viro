@@ -23,6 +23,7 @@ package com.viromedia.bridge.component;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -1691,6 +1692,7 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
     private float mWorldMeshRestitution = 0.3f;
     private String mWorldMeshCollisionTag = "world";
     private boolean mWorldMeshDebugDrawEnabled = false;
+    private int mWorldMeshDebugDrawColor = Color.RED;
 
     public void setWorldMeshEnabled(boolean enabled) {
         mWorldMeshEnabled = enabled;
@@ -1766,6 +1768,10 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
         if (config.hasKey("debugDrawEnabled")) {
             mWorldMeshDebugDrawEnabled = config.getBoolean("debugDrawEnabled");
         }
+        // A number, unless the app passed a PlatformColor, which arrives as a map.
+        if (config.hasKey("debugDrawColor") && config.getType("debugDrawColor") == com.facebook.react.bridge.ReadableType.Number) {
+            mWorldMeshDebugDrawColor = (int) config.getDouble("debugDrawColor");
+        }
         // Fusion across frames. Sent separately from the positional setWorldMeshConfig below,
         // whose signature is public API on ARScene.
         if (config.hasKey("accumulate")) {
@@ -1793,6 +1799,7 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
                 mWorldMeshDebugDrawEnabled
             );
             arScene.setWorldMeshFusion(mWorldMeshAccumulate, mWorldMeshVoxelSize, mWorldMeshMaxMemoryMB);
+            arScene.setWorldMeshDebugDrawColor(mWorldMeshDebugDrawColor);
         }
     }
 
@@ -1816,6 +1823,7 @@ public class VRTARSceneNavigator extends VRT3DSceneNavigator {
             mWorldMeshDebugDrawEnabled
         );
         arScene.setWorldMeshFusion(mWorldMeshAccumulate, mWorldMeshVoxelSize, mWorldMeshMaxMemoryMB);
+        arScene.setWorldMeshDebugDrawColor(mWorldMeshDebugDrawColor);
 
         // Then enable/disable
         arScene.setWorldMeshEnabled(mWorldMeshEnabled);

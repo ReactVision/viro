@@ -33,6 +33,7 @@
 #import "RVStudioWatermarkState.h"
 #import "VRTStudioModule.h"
 #import <React/RCTAssert.h>
+#import <React/RCTConvert.h>
 #import <React/RCTLog.h>
 #import "VRTARScene.h"
 #import "VRTNotifications.h"
@@ -2712,6 +2713,13 @@ static VROMatrix4f rvParseMatrixCsv(NSString *csv) {
         }
         if (worldMeshConfig[@"debugDrawEnabled"]) {
             _worldMeshConfigCpp.debugDrawEnabled = [worldMeshConfig[@"debugDrawEnabled"] boolValue];
+        }
+        if (worldMeshConfig[@"debugDrawColor"]) {
+            CGFloat red, green, blue, alpha;
+            UIColor *color = [RCTConvert UIColor:worldMeshConfig[@"debugDrawColor"]];
+            if ([color getRed:&red green:&green blue:&blue alpha:&alpha]) {
+                _worldMeshConfigCpp.debugDrawColor = VROVector3f(red, green, blue);
+            }
         }
         // Fusion across frames. Only the depth-image and monocular paths use these; on a LiDAR
         // device ARKit owns the accumulation and they are ignored. A voxel size or budget of 0

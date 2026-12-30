@@ -304,6 +304,11 @@ typedef void (^GeospatialAnchorCompletionHandler)(BOOL success,
  The camera image's focal length and principal point in pixels, with its size. The completion runs on
  a background queue with { success, fx, fy, cx, cy, width, height } or { success: NO, error }.
  */
+// The AR camera's image with its intrinsics, pose and time. options: maxSide, quality (0 to 1),
+// format ("jpeg" or "rgba"), output ("file" or "base64") and fileName.
+- (void)captureCameraFrame:(NSDictionary *)options completion:(void (^)(NSDictionary *result))completion;
+// Turns the camera's torch on or off: {success} or {success, error}.
+- (NSDictionary *)setTorchEnabled:(BOOL)enabled;
 - (void)getCameraIntrinsics:(void (^)(NSDictionary *result))completion;
 /** Latest continuous-localisation result as the renderer's JSON; `{"available":false}` with no session. */
 - (NSString *)rvGetVPSLocalizationJson;

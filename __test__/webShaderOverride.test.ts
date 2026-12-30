@@ -53,6 +53,8 @@ function fakeScene(effects = true) {
       setMaterialBloomThreshold: record("setMaterialBloomThreshold"),
       setMaterialColorWriteMask: record("setMaterialColorWriteMask"),
       setMaterialChromaKey: record("setMaterialChromaKey"),
+      supportsChromaKeyRange: true,
+      setMaterialChromaKeyRange: record("setMaterialChromaKeyRange"),
     }),
   };
   return { scene, calls };
@@ -184,6 +186,17 @@ describe("alpha, bloom, colour write mask and chroma key on the web", () => {
     expect(calls.setMaterialColorWriteMask?.[0]?.[1]).toBe(9);
     expect(calls.setMaterialChromaKey).toHaveLength(1);
     expect(calls.setMaterialAlpha).toBeUndefined();
+  });
+
+  test("sets the chroma key's range only when one is given, with native's default for the other", () => {
+    const key = { chromaKeyFilteringColor: "#00ff00" };
+    expect(buildDef(key).calls.setMaterialChromaKeyRange).toBeUndefined();
+    deleteViroMaterials([NAME]);
+    const { calls } = buildDef({ ...key, chromaKeyFilteringThreshold: 0.25 });
+    expect(calls.setMaterialChromaKeyRange?.[0]?.slice(1)).toEqual([0.25, 0.1]);
+    deleteViroMaterials([NAME]);
+    const zero = buildDef({ ...key, chromaKeyFilteringThreshold: 0, chromaKeyFilteringSmoothing: 0.3 });
+    expect(zero.calls.setMaterialChromaKeyRange?.[0]?.slice(1)).toEqual([0, 0.3]);
   });
 
   test("Studio's null bloom threshold writes nothing", () => {

@@ -231,7 +231,7 @@ export type {
   ViroVPSLocationFrameSource,
   ViroVPSVisualFrameOptions,
 } from "./components/AR/ViroVPSFrameSource";
-export type { ViroCameraIntrinsicsResult, ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
+export type { ViroCameraFrame, ViroCameraFrameOptions, ViroCameraFrameResult, ViroCameraFramesOptions, ViroCameraIntrinsicsResult, ViroTorchResult, ViroVPSQueryFrame, ViroVPSQueryFrameResult } from "./components/Types/ViroEvents";
 export type {
   Viro2DPoint,
   Viro3DPoint,

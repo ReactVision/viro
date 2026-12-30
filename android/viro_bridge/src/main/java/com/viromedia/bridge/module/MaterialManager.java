@@ -281,6 +281,8 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         int diffuseColor = Color.WHITE;
         int chromaKeyFilteringColor = Color.GREEN;
         boolean chromaFilteringEnabled = false;
+        float chromaKeyFilteringThreshold = 0.1f;
+        float chromaKeyFilteringSmoothing = 0.1f;
         Texture diffuseTexture = null;
         float diffuseIntensity = 1.0f;
         Texture specularTexture = null;
@@ -440,6 +442,10 @@ public class MaterialManager extends ReactContextBaseJavaModule {
                     diffuseIntensity = (float)materialMap.getDouble(materialPropertyName);
                 } else if ("bloomThreshold".equalsIgnoreCase(materialPropertyName)) {
                     bloomThreshold = (float)materialMap.getDouble(materialPropertyName);
+                } else if ("chromaKeyFilteringThreshold".equalsIgnoreCase(materialPropertyName)) {
+                    chromaKeyFilteringThreshold = (float)materialMap.getDouble(materialPropertyName);
+                } else if ("chromaKeyFilteringSmoothing".equalsIgnoreCase(materialPropertyName)) {
+                    chromaKeyFilteringSmoothing = (float)materialMap.getDouble(materialPropertyName);
                 }
             }
         }
@@ -470,6 +476,7 @@ public class MaterialManager extends ReactContextBaseJavaModule {
         if (chromaFilteringEnabled) {
             nativeMaterial.setChromaKeyFilteringEnabled(chromaFilteringEnabled);
             nativeMaterial.setChromaKeyFilteringColor(chromaKeyFilteringColor);
+            nativeMaterial.setChromaKeyFilteringRange(chromaKeyFilteringThreshold, chromaKeyFilteringSmoothing);
         }
         if (emissionColor != null) {
             nativeMaterial.setImmutableColor("emissionColor", emissionColor);

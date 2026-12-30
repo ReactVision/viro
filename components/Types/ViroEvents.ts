@@ -715,6 +715,61 @@ export type ViroCameraIntrinsicsResult =
     }
   | { success: false; error: string };
 
+/** What `setTorchEnabled()` answers. */
+export type ViroTorchResult = { success: true } | { success: false; error: string };
+
+/** What `captureCameraFrame()` takes. */
+export type ViroCameraFrameOptions = {
+  /** The longest side of the image, in pixels. The camera's own size at most. Default 1920. */
+  maxSide?: number;
+  /** JPEG quality, 0 to 1. Default 0.9. */
+  quality?: number;
+  /** "rgba" gives the raw pixels, 4 bytes each, always as base64. Default "jpeg". */
+  format?: "jpeg" | "rgba";
+  /** A file in the app's cache folder, which the app deletes, or base64. Default "file". */
+  output?: "file" | "base64";
+  /** The file's name, without a folder or extension. The same name replaces the file. */
+  fileName?: string;
+};
+
+/** What `startCameraFrames()` takes; the image is 640 pixels and base64 unless asked otherwise. */
+export type ViroCameraFramesOptions = ViroCameraFrameOptions & {
+  /** The most frames a second, up to 30. Default 5. */
+  fps?: number;
+};
+
+/**
+ * One image of the AR camera, without the scene, and where it was taken from. The
+ * image has the sensor's orientation, landscape on a phone, and `fx`, `fy`, `cx` and
+ * `cy` are in its pixels.
+ */
+export type ViroCameraFrame = {
+  /** The JPEG file, with `output: "file"`. */
+  uri?: string;
+  /** The JPEG or the raw pixels, with `output: "base64"` or `format: "rgba"`. */
+  base64?: string;
+  width: number;
+  height: number;
+  fx: number;
+  fy: number;
+  cx: number;
+  cy: number;
+  /**
+   * The camera's pose in the AR world when it took the image: a 4 x 4 matrix by
+   * columns, so the position is numbers 12, 13 and 14. The camera looks down its -Z,
+   * with +X to the right of the image and +Y up.
+   */
+  worldFromCamera: number[];
+  /** When the camera took it, in seconds of the AR session's clock. */
+  timestamp: number;
+  /** Degrees to turn the image clockwise for it to be upright on the screen. */
+  displayRotation: 0 | 90 | 180 | 270;
+};
+
+export type ViroCameraFrameResult =
+  | ({ success: true } & ViroCameraFrame)
+  | { success: false; error: string };
+
 export type ViroVPSQueryFrameResult =
   | ({ success: true } & ViroVPSQueryFrame)
   | { success: false; error: string };

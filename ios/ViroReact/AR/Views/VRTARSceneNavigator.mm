@@ -44,6 +44,7 @@
 #import <ViroKit/VROGeospatialAnchor.h>
 #import <ViroKit/VROSemantics.h>
 #import <ViroKit/VROARScene.h>
+#import <ViroKit/VROCameraImage.h>
 #import <ViroKit/VROARWorldMesh.h>
 
 // Notification name that VRTObjectDetectorView subscribes to in AR mode.
@@ -2137,6 +2138,77 @@ static NSArray *rvParseAnchorArrayJson(NSString *json) {
                      @"fx": @(fx), @"fy": @(fy), @"cx": @(cx), @"cy": @(cy),
                      @"worldFromCamera": pose});
     });
+}
+
+- (void)captureCameraFrame:(NSDictionary *)options completion:(void (^)(NSDictionary *result))completion {
+    std::shared_ptr<VROARScene> arScene = [self rv_currentARScene];
+    if (!arScene) {
+        completion(@{@"success": @NO, @"error": @"No AR scene"});
+        return;
+    }
+    int maxSide = options[@"maxSide"] ? [options[@"maxSide"] intValue] : 1920;
+    CGFloat quality = options[@"quality"] ? [options[@"quality"] doubleValue] : 0.9;
+    BOOL raw = [options[@"format"] isEqual:@"rgba"];
+    BOOL toFile = !raw && ![options[@"output"] isEqual:@"base64"];
+    NSString *name = [options[@"fileName"] isKindOfClass:[NSString class]] ? options[@"fileName"] : nil;
+    name = name.length > 0 ? name.lastPathComponent : [NSString stringWithFormat:@"camera-%@", [NSUUID UUID].UUIDString];
+
+    arScene->captureCameraFrame(maxSide, [=](std::shared_ptr<VROCameraFrame> frame) {
+        if (!frame || frame->rgba.empty()) {
+            completion(@{@"success": @NO, @"error": @"No camera frame yet"});
+            return;
+        }
+        NSMutableArray<NSNumber *> *pose = [NSMutableArray arrayWithCapacity:16];
+        for (int i = 0; i < 16; ++i) [pose addObject:@(frame->worldFromCamera.getArray()[i])];
+        NSMutableDictionary *result = [@{
+            @"success": @YES, @"width": @(frame->width), @"height": @(frame->height),
+            @"fx": @(frame->fx), @"fy": @(frame->fy), @"cx": @(frame->cx), @"cy": @(frame->cy),
+            @"worldFromCamera": pose, @"timestamp": @(frame->timestamp), @"displayRotation": @(frame->displayRotation)} mutableCopy];
+        NSData *pixels = [NSData dataWithBytesNoCopy:frame->rgba.data() length:frame->rgba.size() freeWhenDone:NO];
+        if (raw) {
+            result[@"base64"] = [pixels base64EncodedStringWithOptions:0];
+            completion(result);
+            return;
+        }
+        CGDataProviderRef provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)pixels);
+        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGImageRef cgImage = CGImageCreate(frame->width, frame->height, 8, 32, frame->width * 4, space,
+                                           kCGBitmapByteOrderDefault | kCGImageAlphaNoneSkipLast,
+                                           provider, NULL, false, kCGRenderingIntentDefault);
+        CGColorSpaceRelease(space);
+        CGDataProviderRelease(provider);
+        NSData *jpeg = cgImage ? UIImageJPEGRepresentation([UIImage imageWithCGImage:cgImage], quality) : nil;
+        if (cgImage) CGImageRelease(cgImage);
+        if (!jpeg) {
+            completion(@{@"success": @NO, @"error": @"JPEG encoding failed"});
+            return;
+        }
+        if (toFile) {
+            NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+            NSURL *url = [NSURL fileURLWithPath:[[caches stringByAppendingPathComponent:name] stringByAppendingPathExtension:@"jpg"]];
+            NSError *error = nil;
+            if (![jpeg writeToURL:url options:NSDataWritingAtomic error:&error]) {
+                completion(@{@"success": @NO, @"error": error.localizedDescription ?: @"Could not write the image"});
+                return;
+            }
+            result[@"uri"] = url.absoluteString;
+        } else {
+            result[@"base64"] = [jpeg base64EncodedStringWithOptions:0];
+        }
+        completion(result);
+    });
+}
+
+- (NSDictionary *)setTorchEnabled:(BOOL)enabled {
+    std::shared_ptr<VROARSession> arSession = _vroView ? [(VROViewAR *)_vroView getARSession] : nullptr;
+    if (!arSession) {
+        return @{@"success": @NO, @"error": @"No active AR session"};
+    }
+    std::string error;
+    if (arSession->setTorchEnabled(enabled, &error)) {
+        return @{@"success": @YES};
+    }
+    return @{@"success": @NO, @"error": [NSString stringWithUTF8String:error.c_str()] ?: @"Could not change the torch"};
 }
 
 - (void)getCameraIntrinsics:(void (^)(NSDictionary *result))completion {

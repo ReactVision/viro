@@ -41,6 +41,7 @@ import {
   withHostDiagnostics,
   withScanDiagnostics,
 } from "./ViroScanStatus";
+import { cameraFrameOptions, parseCameraFrame, runCameraFrames } from "./ViroCameraFrames";
 import {
   uploadScanRecording as vpsUploadScanRecording,
   ViroVPSScan,
@@ -94,6 +95,11 @@ import {
   ViroGeospatialSetupStatusResult,
   ViroVPSMapLoadResult,
   ViroCameraIntrinsicsResult,
+  ViroCameraFrame,
+  ViroCameraFrameOptions,
+  ViroCameraFrameResult,
+  ViroCameraFramesOptions,
+  ViroTorchResult,
   ViroVPSQueryFrameResult,
   ViroVPSLocalizationResult,
   ViroTrackingReason,
@@ -482,6 +488,7 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
   };
 
   componentWillUnmount() {
+    this._cameraFrameStops.forEach((stop) => stop());
     // Explicitly trigger native cleanup to prevent memory leaks
     // This ensures ARSession is properly paused and GL resources are released
     const nodeHandle = findNodeHandle(this._component);
@@ -1389,6 +1396,70 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
   };
 
   /**
+   * One image of the AR camera, without the scene, with its intrinsics and the
+   * camera's pose when it was taken; see {@link ViroCameraFrame}. By default a JPEG
+   * file in the app's cache folder. iOS and Android; headsets answer `success: false`.
+   */
+  _captureCameraFrame = async (options?: ViroCameraFrameOptions): Promise<ViroCameraFrameResult> => {
+    try {
+      return parseCameraFrame(
+        await ViroARSceneNavigatorModule.captureCameraFrame(
+          findNodeHandle(this._component),
+          cameraFrameOptions(options)
+        )
+      );
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
+  };
+
+  /**
+   * Hands the AR camera's images to `onFrame`, for reading text or codes, or a model of
+   * your own: `fps` a second at most (5 by default, up to 30), as base64 JPEGs of 640
+   * pixels unless the options say otherwise. The next one is taken once `onFrame` is
+   * done, its Promise included. Returns the function that stops it; unmounting the
+   * navigator stops it too. iOS and Android.
+   */
+  _startCameraFrames = (
+    options: ViroCameraFramesOptions,
+    onFrame: (frame: ViroCameraFrame) => void | Promise<void>,
+    onError?: (error: string) => void
+  ): (() => void) => {
+    const stopFrames = runCameraFrames(this._captureCameraFrame, options ?? {}, onFrame, onError);
+    const stop = () => {
+      this._cameraFrameStops.delete(stop);
+      stopFrames();
+    };
+    this._cameraFrameStops.add(stop);
+    return stop;
+  };
+  _cameraFrameStops = new Set<() => void>();
+
+  /**
+   * Turns the camera's torch on or off while AR runs. It stays as set until it is
+   * changed or the navigator unmounts, also when the app comes back from the
+   * background. The phone turns it off by itself when it gets hot.
+   *
+   * Answers `success: false` with the reason on a device without a torch, with the
+   * front camera, before the AR session starts and on headsets. On Android the
+   * camera image stops for a moment. iOS 16 and later, and Android.
+   */
+  _setTorchEnabled = async (enabled: boolean): Promise<ViroTorchResult> => {
+    try {
+      const raw = await ViroARSceneNavigatorModule.setTorchEnabled(
+        findNodeHandle(this._component),
+        !!enabled
+      );
+      const result = typeof raw === "string" ? JSON.parse(raw) : raw;
+      return result?.success
+        ? { success: true }
+        : { success: false, error: String(result?.error ?? "Could not change the torch") };
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
+  };
+
+  /**
    * The latest continuous VPS localisation result against the map loaded
    * with loadVPSMap(), as of this call — poll it on a timer while a map is
    * loaded. `renderPose` (once `converged` is true) is the smoothed
@@ -2266,6 +2337,9 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     unloadVPSMapMesh: this._unloadVPSMapMesh,
     captureVPSQueryFrame: this._captureVPSQueryFrame,
     getCameraIntrinsics: this._getCameraIntrinsics,
+    setTorchEnabled: this._setTorchEnabled,
+    captureCameraFrame: this._captureCameraFrame,
+    startCameraFrames: this._startCameraFrames,
     getVPSLocalization: this._getVPSLocalization,
     getWorldMeshStats: this._getWorldMeshStats,
     resetWorldMesh: this._resetWorldMesh,
@@ -2359,6 +2433,9 @@ export class ViroARSceneNavigator extends React.Component<Props, State> {
     unloadVPSMapMesh: this._unloadVPSMapMesh,
     captureVPSQueryFrame: this._captureVPSQueryFrame,
     getCameraIntrinsics: this._getCameraIntrinsics,
+    setTorchEnabled: this._setTorchEnabled,
+    captureCameraFrame: this._captureCameraFrame,
+    startCameraFrames: this._startCameraFrames,
     getVPSLocalization: this._getVPSLocalization,
     getWorldMeshStats: this._getWorldMeshStats,
     resetWorldMesh: this._resetWorldMesh,
